@@ -170,3 +170,14 @@ Python reports identical. Re-run 2026-11-10 with the two 2026-11-03 probes
 (a CDM step scored by an external judge through the unchanged wire; the
 authoring plane as provenance root): `RESULT: 17/17 probes passed` on
 Linux/WSL, `16/16 (1 skipped)` on Windows.
+
+The ladder is also the only place the gate runs as the built binary: it
+builds `core/cmd/server` to `bin/intent-gate`
+(`.exe` on Windows) and starts it, so `main()` (its environment reads for
+the data dir, spec store, trust root, force-scores flag and listen
+address, and the listener itself) executes there and nowhere else.
+`go test ./core/cmd/server` pins the routes, the `ACHIEVED`, `FAILED` and
+`FAILED_AT_DISPATCH` terminals, and the wire guards in-process (`newMux`
+driven through `httptest`) and never calls `main()`.
+This repo carries no CI, so that path is checked when the ladder is run,
+not on every change.

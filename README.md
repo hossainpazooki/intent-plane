@@ -322,9 +322,10 @@ There is also a one-command live demonstration — a real gate and scorer, a
 both SDK languages, a gated LangChain tool, a gated MCP server, a gated MCP
 proxy fronting a server the operator does not own, a live reporting-adapter
 submission refused for a same-identity retry and for an unresolved
-human-judgment obligation, a CDM step scored by an external judge, a
-rule-artifact citation verified against the authoring plane (Linux/WSL;
-skipped visibly on Windows), a scorer outage, and a
+human-judgment obligation, a CDM step scored by an external judge
+(TypeSafe AI's System One, model `jev-1.14.0`, replayed from a committed
+recording), a rule-artifact citation verified against the authoring plane
+(Linux/WSL; skipped visibly on Windows), a scorer outage, and a
 final recompute of the whole live feed by both verifier twins. It ships
 here now, with the showcase application in [`treasury/`](treasury/README.md),
 and boots both processes itself:
