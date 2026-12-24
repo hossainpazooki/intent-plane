@@ -324,3 +324,44 @@ def test_gate_cdm_event_without_a_rule_artifact_hash_posts_no_field():
     assert "businessEvent" in out
     posted = [json.loads(call[2]) for call in script.calls if call[0] == "POST"]
     assert posted and "rule_artifact_hash" not in posted[0]
+
+
+# --- a refusal that names a unit record, and a grant read back from the feed ------------
+
+
+def test_a_revoked_reason_reaches_the_step_unchanged_and_nothing_is_submitted():
+    # A tombstone whose reference is a unit record's address (CONTRACT.md
+    # section 2.6) arrives as revoked:<64 hex>, at declaration or at the edge.
+    reason = "revoked:" + "0123456789abcdef" * 4
+    for terminal in ("FAILED", "FAILED_AT_DISPATCH"):
+        c = _Counter()
+        script = _Script([(200, {"terminal": terminal, "reason": reason})])
+        server, url = _serve(script)
+        try:
+            out = gate_cdm_event(_step(), c.submit, Client(url), reporting_entity=LEI, rule_set=RULES,
+                                 intent_spec_hash=SPEC_HASH, scope=SCOPE, run_id=RUN_ID, timestamp_utc=TS)
+        finally:
+            server.shutdown()
+        assert c.n == 0
+        assert out["rejected"] is True and "businessEvent" not in out
+        assert out["messageInformation"]["messageId"] == "REVOKED:" + reason
+
+
+def test_a_grant_read_back_from_the_feed_is_already_achieved_and_nothing_is_submitted():
+    # The declare answers 500 and the intent's own feed holds a committed
+    # ACHIEVED record: the grant happened once, so the step says so and this
+    # call submits nothing. Its eventIdentifier still leads to that record.
+    c = _Counter()
+    achieved = {"intent_seq": 4, "type": "ACHIEVED", "detail": "", "trajectory_hash": "ab" * 32}
+    script = _Script([(500, {})], own_feed=[achieved])
+    server, url = _serve(script)
+    try:
+        out = gate_cdm_event(_step(), c.submit, Client(url), reporting_entity=LEI, rule_set=RULES,
+                             intent_spec_hash=SPEC_HASH, scope=SCOPE, run_id=RUN_ID, timestamp_utc=TS)
+    finally:
+        server.shutdown()
+    assert c.n == 0
+    assert out["rejected"] is True and "businessEvent" not in out
+    assert out["messageInformation"]["messageId"] == "ALREADY_ACHIEVED"
+    posted = [json.loads(call[2]) for call in script.calls if call[0] == "POST"]
+    assert out["eventIdentifier"] == [{"assignedIdentifier": [{"identifier": posted[0]["idempotency_key"]}]}]
