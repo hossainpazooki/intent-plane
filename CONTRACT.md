@@ -50,7 +50,8 @@ the core verifies what applications sign. The seats live in the APPLICATION
 built on the core, and since the 2026-09-15 fold that application tree — the
 plane table — ships here: the author chassis is `planetable/authoring`; the
 attester's seat — the only production importer of `planetable/authority`'s
-key operations — is `planetable/control` (attest, publish, revoke, promote);
+key operations — is `planetable/control` (attest, publish, revoke, promote;
+for unit records, §2.6, attest-record, publish-record, stop);
 `planetable/authority` holds every private-key operation, still under test-grade
 key authority (§2.6). The showcase application `treasury/` consumes what those
 seats publish. Declarants are external agents on the wire. The core structurally
@@ -518,7 +519,8 @@ the **stores are never per-request**).
 The signed artifact and its stores live in the top-level `plane` package
 (core-side, verification only); the application seats operate on it from
 outside the SDK packages — in this repository, the plane table:
-`planetable/control` (attest, publish, revoke, promote; the ONLY production
+`planetable/control` (attest, publish, revoke, promote, and for unit records
+attest-record, publish-record, stop; the ONLY production
 importer of `planetable/authority`) and `planetable/authoring`, which holds no
 keys by import graph. `TestKeyPossessionBoundary` pins that separation here and
 governs any other in-tree instantiation by the same name-free rule.
@@ -559,12 +561,78 @@ anywhere. Publish is verify-then-write: unverifiable envelopes never enter.
 **Resolution (hybrid rule).** Given a declared `intent_spec_hash` and an
 optional wire `spec_envelope`: (1) a verified tombstone ⟹ `RevokedError`;
 (2) the store's envelope, if it verifies against the trust root AND its
-payload hashes to the claimed hash ⟹ resolve, source `store`; (3) a wire
+payload hashes to the claimed hash ⟹ resolve, source `store`, except for a
+unit specification, below; (3) a wire
 envelope ⟹ resolve source `wire` ONLY if it verifies against the SAME trust
 root, hashes to the claimed hash, AND that hash is pinned in the store —
-the store stays authoritative; (4) otherwise `ErrUnattested` ⟹ the gate
+the store stays authoritative — except for a unit specification, below;
+(4) otherwise `ErrUnattested` ⟹ the gate
 refuses `unevaluable:unattested-spec`. Bare criteria cannot arrive at all:
 the wire DTO has no such field (§2.2).
+
+**Status of the unit-record amendment below.** The text is the rule and comes
+first. Its code follows after the commit that adds this paragraph, and when all
+of it is in, §5.4 gains its claim, with its tests. Until that row is there,
+nothing in the amendment is claimed as built, the control seat's
+`attest-record`, `publish-record` and `stop` included.
+
+**Unit records (amendment, 2026-12-24).**
+
+**The member.** A spec payload MAY carry one member `unit`, an object with exactly two members: `name`, 1 to 63
+characters of `a-z`, `0-9` and `-`, not starting with `-`; and `version`, an integer from 1. A payload that
+carries it is a *unit specification*.
+
+| Row | The payload's top-level members | `ParseSpecPayload` |
+|---|---|---|
+| P1 | none is named `unit`, compared without regard to ASCII letter case | as before this amendment |
+| P2 | exactly one is so named; its name is the four characters `unit` (a JSON escape that denotes the same characters is the same name); its value is an object with exactly the members `name` and `version`, each once, so named, neither null, both valid; and nothing follows the payload's object | every other member is parsed as before this amendment; if the payload parses, it is a unit specification |
+| P3 | one or more is so named, and the payload is not row P2 (the member is null, repeated, spelled in another letter case, not such an object, or followed by another value) | refuses |
+
+The rows read the payload's own object. A payload whose object has no such member and which is followed by
+another value is row P1, whatever that value holds: the plane does not read what follows the object.
+
+A gate built before this amendment refuses every row P2 payload, because the payload is strict-decoded and the
+member is unknown to it.
+
+**The record.** Payload type `application/vnd.intent-plane.unit-record+json`. The payload is an object with
+exactly these members, each once, spelled so, none null, and nothing after it: `record_version` (the integer
+1), `unit` and `version` (as in the member), `owner_keyid` (non-empty text), `specs` (one or more spec hashes,
+none repeated), and `statement` (a JSON object, which the plane carries and does not read). The record's
+*address* is the lowercase-hex sha256 of its raw payload bytes.
+
+**A record is honoured** for a unit `U` and version `n` when all of this holds: the store's file
+`unit.<U>.<n>.record.json` reads; it is an envelope of the record payload type whose payload parses as above
+and names `U` and `n`; and the envelope carries a signature whose key id is the payload's `owner_keyid` and
+which verifies under the key the trust root holds for that id. Other signatures on the envelope, their order,
+and other keys in the trust root do not change the answer.
+
+**Filing.** `PublishRecord` files a record only if it would be honoured for the unit and version it names; every
+hash it lists has a stored envelope that reads, verifies against the trust root, hashes to its name and is a
+unit specification naming that unit and version; `RevokedRef` answers not revoked for each listed hash; and no
+file is at the record's name. It writes the envelope whole under a fresh temporary name that matches no store
+pattern, syncs it to disk, links it to the record's name, and removes the temporary name; the link fails if
+the record's name exists. So a record that appears under its name was written whole, and `PublishRecord` never
+replaces one. The store has no call
+that changes or removes a record.
+
+**Resolution.** Step (1) of the hybrid rule is unchanged: a verified tombstone ⟹ `RevokedError`. Then:
+
+| Row | State | `Resolve` |
+|---|---|---|
+| C1 | the payload that would resolve under steps (2) or (3) is not a unit specification | as before this amendment |
+| C2 | the store's envelope for `H` reads, verifies, hashes to `H`, and is a unit specification naming `(U, n)`; the record for `(U, n)` is honoured and lists `H` | resolves, source `store` |
+| C3 | as C2, but the record for `(U, n)` is not honoured (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
+| C4 | step (3) is reached and the wire envelope's payload is a unit specification | `ErrUnattested`: a unit specification never resolves from the wire |
+
+`RevokedRef`, tombstones and their meaning are unchanged, for every specification.
+
+**The seats** (`planetable/control`): `attest-record` signs a record draft and refuses unless its key's id is
+the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honoured record for a unit
+and version from the store, refuses unless its key's id is the record's `owner_keyid`, and for each hash the
+record lists, in listed order, for which `RevokedRef` answers not revoked, signs a tombstone whose reference is
+the record's address and installs it with `Store.Revoke`. It then asks `RevokedRef` for every listed hash and
+exits zero only if each answers revoked. `promote` on a unit specification refuses unless it is given a unit
+version greater than the draft's, which it writes into the promoted payload.
 
 ### §2.7 The declarant discipline (2026-08-12)
 
@@ -1003,7 +1071,7 @@ four append `UNEVALUABLE` only, before any lifecycle transition):
 | Cause | Meaning |
 |---|---|
 | `unevaluable:absent-key` | no idempotency key |
-| `unevaluable:unattested-spec` | no VERIFIED spec for the claimed hash — not in the store, no pinned+verified wire envelope (§2.6). Criteria that did not survive signature verification + content-address equality never reach the scorer |
+| `unevaluable:unattested-spec` | no VERIFIED spec for the claimed hash — not in the store, no pinned+verified wire envelope, or a unit specification with no honoured record that lists it (§2.6). Criteria that did not survive signature verification + content-address equality never reach the scorer |
 | `unevaluable:invalid-posture` | the attested payload's `enforcement_posture` is neither `enforce` nor `shadow` — the zero value never silently becomes enforce |
 | `unevaluable:human-judgment:<name>` | the attested payload carries an unresolved deliberately-unquantified obligation; abstention is the plane working (P6) |
 | `unevaluable:empty-criteria`, `unevaluable:invalid-volatility:<name>` | thin-spec defense (§4.2 step 1b) — attestation does not launder vacuity |
@@ -1396,7 +1464,8 @@ seats live in the APPLICATION, and since the 2026-09-15 fold the application
 trees ship in this repo: the plane table `planetable/authority` (every
 private-key operation; production-importable ONLY from `planetable/control`,
 `TestKeyPossessionBoundary`), `planetable/control`
-(attest/publish/revoke/promote), `planetable/authoring` (drafting chassis;
+(attest/publish/revoke/promote, and for unit records
+attest-record/publish-record/stop), `planetable/authoring` (drafting chassis;
 holds no keys by import graph), and the showcase `treasury/`, each importing
 only `plane` from the SDK.
 The core never imports an application package — applications depend on the
