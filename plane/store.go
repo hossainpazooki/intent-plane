@@ -173,6 +173,11 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, ErrUnattested
 		}
+		if p.Unit != nil {
+			// Row C3 (§2.6): the store reads no record yet, so none lists this
+			// specification.
+			return Resolution{}, ErrUnattested
+		}
 		return Resolution{Payload: p, Source: "store", KeyID: keyid}, nil
 	}
 	// Wire path (hybrid): verified AND pinned, else unattested.
@@ -186,7 +191,8 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			return Resolution{}, ErrUnattested
 		}
 		p, err := ParseSpecPayload(payload)
-		if err != nil {
+		if err != nil || p.Unit != nil {
+			// Row C4 (§2.6): a unit specification never resolves from the wire.
 			return Resolution{}, ErrUnattested
 		}
 		return Resolution{Payload: p, Source: "wire", KeyID: keyid}, nil
