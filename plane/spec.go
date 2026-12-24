@@ -75,14 +75,18 @@ type UnitRef struct {
 	Version int    `json:"version"`
 }
 
+// MaxUnitVersion is the greatest unit version (§2.6): the largest value an int
+// holds on every build, so that no two builds part on one signed payload.
+const MaxUnitVersion = 2147483647
+
 var unitNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 
 func (u UnitRef) check() error {
 	if !unitNameRe.MatchString(u.Name) {
 		return fmt.Errorf("unit name %q: want 1 to 63 of a-z, 0-9 and '-', not starting with '-'", u.Name)
 	}
-	if u.Version < 1 {
-		return fmt.Errorf("unit version %d: want an integer from 1", u.Version)
+	if u.Version < 1 || u.Version > MaxUnitVersion {
+		return fmt.Errorf("unit version %d: want an integer from 1 to %d", u.Version, MaxUnitVersion)
 	}
 	return nil
 }

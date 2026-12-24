@@ -19,6 +19,7 @@ func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
 //	<hash>.env.json      published spec envelope (content-addressed)
 //	<hash>.pin           pin marker: {"pin": "<hash>", "keyid": "<attester>"}
 //	<hash>.revoked.json  SIGNED revocation tombstone envelope
+//	unit.<name>.<version>.record.json  SIGNED unit record envelope (unit.go)
 //
 // The store carries no wallclock anywhere, matching the plane's no-wallclock
 // determinism rule. Publish is attest-then-write: only verified envelopes

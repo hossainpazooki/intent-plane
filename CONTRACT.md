@@ -579,8 +579,8 @@ nothing in the amendment is claimed as built, the control seat's
 **Unit records (amendment, 2026-12-24).**
 
 **The member.** A spec payload MAY carry one member `unit`, an object with exactly two members: `name`, 1 to 63
-characters of `a-z`, `0-9` and `-`, not starting with `-`; and `version`, an integer from 1. A payload that
-carries it is a *unit specification*.
+characters of `a-z`, `0-9` and `-`, not starting with `-`; and `version`, an integer from 1 to 2147483647,
+written in digits only (no sign, no fraction, no exponent). A payload that carries it is a *unit specification*.
 
 | Row | The payload's top-level members | `ParseSpecPayload` |
 |---|---|---|
