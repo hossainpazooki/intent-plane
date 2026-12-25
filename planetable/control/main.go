@@ -1,5 +1,6 @@
 // Command control is the CONTROL role of the plane: attest, publish, revoke,
-// promote. It is the only production code allowed to import
+// promote, and for unit records attest-record, publish-record and stop
+// (CONTRACT.md §2.6). It is the only production code allowed to import
 // planetable/authority (TestKeyPossessionBoundary pins this): the sole holder
 // of signing operations. The authoring role drafts; nothing becomes
 // enforceable until this role's designated key attests it — maker-checker
@@ -19,12 +20,23 @@
 //	promote -key <path> -draft <path> -out <p>   re-attest a draft with enforcement_posture
 //	                                             flipped shadow->enforce (a NEW artifact with a
 //	                                             NEW hash: promotion is an authority act)
+//	        [-unit-version <n>]                  for a unit specification: the greater version it
+//	                                             is re-issued under (its new hash is in no record)
+//	attest-record  -key <path> -draft <path>     sign a unit record draft; refuses a key that is
+//	        -out <p>                             not the draft's owner_keyid
+//	publish-record -root <path> -store <dir>     file a signed unit record, once
+//	        -env <p>
+//	stop    -key <path> -root <path>             revoke every specification that record lists,
+//	        -store <dir> -unit <name>            one tombstone each, with the record owner's key;
+//	        -version <n>                         exit 0 only if every one then answers revoked
 package main
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/hossainpazooki/intent-plane/plane"
 	"github.com/hossainpazooki/intent-plane/planetable/authority"
@@ -66,9 +78,82 @@ func writeJSON(path string, v any) {
 	}
 }
 
+// number reads a flag that holds a unit version. An absent flag, and a number
+// above the contract's bound (§2.6), is an error.
+func number(a map[string]string, flag string) int {
+	n, err := strconv.Atoi(a[flag])
+	if err != nil || n > plane.MaxUnitVersion {
+		fail(fmt.Errorf("%s %q: want a whole number up to %d", flag, a[flag], plane.MaxUnitVersion))
+	}
+	return n
+}
+
+// reissue applies promote's rule for a unit specification (§2.6). Promotion
+// makes new bytes and so a hash the draft's record does not list, so the
+// promoted payload must name a later version, whose record can list it.
+func reissue(p *plane.SpecPayload, a map[string]string) {
+	_, given := a["-unit-version"]
+	if p.Unit == nil {
+		if given {
+			fail(fmt.Errorf("promote: -unit-version is given and the draft names no unit"))
+		}
+		return
+	}
+	if !given {
+		fail(fmt.Errorf("promote: the draft is issued under unit %s version %d; give a greater -unit-version", p.Unit.Name, p.Unit.Version))
+	}
+	next := number(a, "-unit-version")
+	if next <= p.Unit.Version {
+		fail(fmt.Errorf("promote: -unit-version %d is not greater than the draft's %d", next, p.Unit.Version))
+	}
+	p.Unit.Version = next
+}
+
+// stop revokes every specification the honored record for unit and version
+// lists, each by a tombstone whose reference is the record's address. It is as
+// many tombstones as that takes, one after another, not one act: a declaration
+// under a hash not yet reached can still be granted meanwhile. A hash that is
+// already revoked keeps its tombstone as it is.
+func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
+	rec, err := store.Record(unit, version)
+	if err != nil {
+		return err
+	}
+	if kf.KeyID != rec.Payload.OwnerKeyID {
+		return fmt.Errorf("stop: key %s is not the record's owner_keyid %q", kf.KeyID, rec.Payload.OwnerKeyID)
+	}
+	for _, hash := range rec.Payload.Specs {
+		if ref, revoked := store.RevokedRef(hash); revoked {
+			fmt.Printf("already revoked %s (ref %q)\n", hash, ref)
+			continue
+		}
+		tomb, err := kf.RevocationTombstone(hash, rec.Address)
+		if err == nil {
+			_, err = store.Revoke(tomb)
+		}
+		if err != nil {
+			// Go on with the rest; the read-back below decides the exit.
+			fmt.Fprintf(os.Stderr, "control: stop: %s: %v\n", hash, err)
+			continue
+		}
+		fmt.Printf("revoked %s (ref %q)\n", hash, rec.Address)
+	}
+	var live []string
+	for _, hash := range rec.Payload.Specs {
+		if _, revoked := store.RevokedRef(hash); !revoked {
+			live = append(live, hash)
+		}
+	}
+	if len(live) > 0 {
+		return fmt.Errorf("stop: the store does not answer revoked for %s", strings.Join(live, ", "))
+	}
+	fmt.Printf("the store answers revoked for every specification record %s lists\n", rec.Address)
+	return nil
+}
+
 func main() {
 	if len(os.Args) < 2 {
-		fail(fmt.Errorf("usage: control <keygen|root|attest|publish|revoke|promote> ..."))
+		fail(fmt.Errorf("usage: control <keygen|root|attest|publish|revoke|promote|attest-record|publish-record|stop> ..."))
 	}
 	a := args(os.Args[2:])
 	switch os.Args[1] {
@@ -112,6 +197,7 @@ func main() {
 				fail(fmt.Errorf("promote: draft posture is %q, not shadow", payload.Posture))
 			}
 			payload.Posture = plane.PostureEnforce
+			reissue(&payload, a)
 			// Promotion produces NEW payload bytes and hence a NEW hash: the
 			// shadow artifact stays what it was; enforcement is a fresh
 			// authority act, never an edit in place.
@@ -165,6 +251,61 @@ func main() {
 			fail(err)
 		}
 		fmt.Printf("revoked %s (ref %s)\n", rp.Revoke, rp.Ref)
+
+	case "attest-record":
+		kf, err := authority.LoadKey(a["-key"])
+		if err != nil {
+			fail(err)
+		}
+		draft, err := os.ReadFile(a["-draft"])
+		if err != nil {
+			fail(err)
+		}
+		rec, err := plane.ParseUnitRecordPayload(draft)
+		if err != nil {
+			fail(err)
+		}
+		if kf.KeyID != rec.OwnerKeyID {
+			fail(fmt.Errorf("attest-record: key %s is not the draft's owner_keyid %q", kf.KeyID, rec.OwnerKeyID))
+		}
+		env, err := kf.Sign(plane.UnitRecordPayloadType, draft)
+		if err != nil {
+			fail(err)
+		}
+		writeJSON(a["-out"], env)
+		fmt.Printf("attested record %s (unit %s version %d) by %s -> %s\n", plane.SpecHash(draft), rec.Unit, rec.Version, kf.KeyID, a["-out"])
+
+	case "publish-record":
+		store, err := plane.OpenStore(a["-store"], loadRoot(a["-root"]))
+		if err != nil {
+			fail(err)
+		}
+		raw, err := os.ReadFile(a["-env"])
+		if err != nil {
+			fail(err)
+		}
+		var env plane.Envelope
+		if err := json.Unmarshal(raw, &env); err != nil {
+			fail(err)
+		}
+		address, err := store.PublishRecord(env)
+		if err != nil {
+			fail(err)
+		}
+		fmt.Printf("filed record %s\n", address)
+
+	case "stop":
+		kf, err := authority.LoadKey(a["-key"])
+		if err != nil {
+			fail(err)
+		}
+		store, err := plane.OpenStore(a["-store"], loadRoot(a["-root"]))
+		if err != nil {
+			fail(err)
+		}
+		if err := stop(kf, store, a["-unit"], number(a, "-version")); err != nil {
+			fail(err)
+		}
 
 	default:
 		fail(fmt.Errorf("unknown subcommand %q", os.Args[1]))
