@@ -1,0 +1,389 @@
+// Tests for the read-only unit-record command. They build the REAL binary and
+// exec it over a store and a feed made here.
+package main_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"go/parser"
+	"go/token"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/hossainpazooki/intent-plane/plane"
+	"github.com/hossainpazooki/intent-plane/planetable/authority"
+	"github.com/hossainpazooki/intent-plane/planetable/unitrecord"
+)
+
+var bin string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "unit-record-bin")
+	if err != nil {
+		panic(err)
+	}
+	exe := ""
+	if runtime.GOOS == "windows" {
+		exe = ".exe"
+	}
+	bin = filepath.Join(dir, "unit-record"+exe)
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		panic("build unit-record: " + err.Error() + "\n" + string(out))
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+const statement = `{"accountable":{"title":"head of d\u00e9sk","organization":"Example Bank"},"previous_record":"",
+"classification":{"chooses_own_steps":true,"acts_without_a_human":true,"pursues_goal_with_tools":true,"operating_model":"agentic"},
+"permitted":["report valuations"],"risk":{"agents":[{"name":"reporter","tier":2}],"unit_tier":2,"amplifiers":[]},
+"validity":{"issued_on":"2026-12-23","valid_until":"2027-06-30"}}`
+
+// world is a store with two trusted keys, a unit desk-1 whose version 1 record
+// lists two specifications, a plain specification, and a feed.
+type world struct {
+	t             *testing.T
+	dir           string
+	store         *plane.Store
+	owner, b      authority.KeyFile
+	h1, h2, plain string
+	address       string
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	w := &world{t: t, dir: t.TempDir()}
+	var err error
+	if w.owner, err = authority.Keygen(w.path("owner.json")); err != nil {
+		t.Fatal(err)
+	}
+	if w.b, err = authority.Keygen(w.path("b.json")); err != nil {
+		t.Fatal(err)
+	}
+	root, _ := json.Marshal(map[string]any{"keys": map[string]string{w.owner.KeyID: w.owner.Public, w.b.KeyID: w.b.Public}})
+	w.write("root.json", string(root))
+	parsed, err := plane.ParseTrustRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.store, err = plane.OpenStore(w.path("store"), parsed); err != nil {
+		t.Fatal(err)
+	}
+	unit := &plane.UnitRef{Name: "desk-1", Version: 1}
+	w.h1, w.h2, w.plain = w.publish("one", unit), w.publish("two", unit), w.publish("plain", nil)
+	draft, err := unitrecord.Draft("desk-1", 1, w.owner.KeyID, []string{w.h1, w.h2}, []byte(statement))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.address = w.file(draft)
+	w.write("events.jsonl", "")
+	return w
+}
+
+func (w *world) path(name string) string { return filepath.Join(w.dir, name) }
+
+func (w *world) write(name, text string) {
+	w.t.Helper()
+	if err := os.WriteFile(w.path(name), []byte(text), 0o644); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *world) publish(action string, unit *plane.UnitRef) string {
+	w.t.Helper()
+	payload, err := json.Marshal(plane.SpecPayload{SpecVersion: 1, ActionClass: action, Posture: plane.PostureEnforce, Unit: unit,
+		Criteria: []plane.CriterionSpec{{Name: "alpha", Threshold: 1, Volatility: "stable"}}})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	env, _, err := w.b.Attest(payload)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	hash, err := w.store.Publish(env)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return hash
+}
+
+func (w *world) file(draft []byte) string {
+	w.t.Helper()
+	env, err := w.owner.Sign(plane.UnitRecordPayloadType, draft)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	address, err := w.store.PublishRecord(env)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return address
+}
+
+func (w *world) revoke(key authority.KeyFile, hash, ref string) {
+	w.t.Helper()
+	tomb, err := key.RevocationTombstone(hash, ref)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := w.store.Revoke(tomb); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// grant appends an ACHIEVED line for key and hash to the feed.
+func (w *world) grant(seq int, key, hash string) {
+	w.t.Helper()
+	f, err := os.OpenFile(w.path("events.jsonl"), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer f.Close()
+	fmt.Fprintf(f, `{"seq":%d,"intent_seq":4,"intent_id":"i%d","type":"ACHIEVED","idempotency_key":%q,"intent_spec_hash":%q,"trajectory_hash":"t"}`+"\n", seq, seq, key, hash)
+}
+
+// draws matches a line that would conclude something from what was printed.
+var draws = regexp.MustCompile(`(?i)\bstop|\bbecause\b|\bowner's\b|\bby (the|its) owner\b|\bwhy\b|\btherefore\b`)
+
+// run execs the command, holds every line of its output to the rules all of
+// them keep, and returns the output.
+func (w *world) run(args ...string) string {
+	w.t.Helper()
+	raw, err := exec.Command(bin, args...).CombinedOutput()
+	if err != nil {
+		w.t.Fatalf("unit-record %s: %v\n%s", strings.Join(args, " "), err, raw)
+	}
+	out := string(raw)
+	for _, line := range strings.Split(out, "\n") {
+		if m := draws.FindString(line); m != "" {
+			w.t.Errorf("the line %q concludes something (%q)", line, m)
+		}
+		for _, c := range line {
+			if c > 0x7e {
+				w.t.Errorf("the line %q is not ASCII", line)
+			}
+		}
+	}
+	return out
+}
+
+func (w *world) show(unit string) string {
+	w.t.Helper()
+	return w.run("show", "-store", w.path("store"), "-root", w.path("root.json"), "-unit", unit)
+}
+
+func (w *world) explain(step string) string {
+	w.t.Helper()
+	w.write("step.json", step)
+	return w.run("explain", "-step", w.path("step.json"), "-feed", w.path("events.jsonl"), "-store", w.path("store"), "-root", w.path("root.json"))
+}
+
+func (w *world) has(out string, wants ...string) {
+	w.t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(out, want) {
+			w.t.Errorf("the output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func (w *world) lacks(out string, texts ...string) {
+	w.t.Helper()
+	for _, text := range texts {
+		if strings.Contains(out, text) {
+			w.t.Errorf("the output holds %q:\n%s", text, out)
+		}
+	}
+}
+
+func identified(key, rest string) string {
+	return `{"eventIdentifier":[{"assignedIdentifier":[{"identifier":"` + key + `"}]}]` + rest + `}`
+}
+
+func rejected(message string) string {
+	return `,"rejected":true,"messageInformation":{"messageId":"` + message + `"}`
+}
+
+func TestShowPrintsWhatTheStoreHolds(t *testing.T) {
+	w := newWorld(t)
+	out := w.show("desk-1")
+	w.has(out, "unit desk-1 version 1\n", "record address: "+w.address, `owner_keyid: "`+w.owner.KeyID+`"`,
+		`"title":"head of d\u00e9sk"`, "specification "+w.h1+"\n    Resolve answers: resolves\n",
+		"specification "+w.h2+"\n    Resolve answers: resolves\n", "as of now")
+	w.lacks(out, "tombstone", w.plain, "not of the drafted shape")
+
+	// Two tombstones with one reference and two signers: each is printed as it is.
+	w.revoke(w.owner, w.h1, w.address)
+	w.revoke(w.b, w.h2, w.address)
+	out = w.show("desk-1")
+	w.has(out,
+		"specification "+w.h1+"\n    Resolve answers: revoked\n    tombstone: reference \""+w.address+"\", signed by key \""+w.owner.KeyID+"\"\n",
+		"specification "+w.h2+"\n    Resolve answers: revoked\n    tombstone: reference \""+w.address+"\", signed by key \""+w.b.KeyID+"\"\n")
+
+	w.has(w.show("desk-9"), `no record file for unit "desk-9"`)
+}
+
+func TestShowPrintsWhyThereIsNoRecord(t *testing.T) {
+	w := newWorld(t)
+	name := filepath.Join("store", "unit.desk-1.1.record.json")
+	raw, err := os.ReadFile(w.path(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.write(filepath.Join("store", "unit.desk-1.2.record.json"), string(raw)) // version 1's record at version 2's name
+	w.write(name, "torn")
+	out := w.show("desk-1")
+	w.has(out, "unit desk-1 version 1\n  no honored record: ", "unit desk-1 version 2\n  no honored record: ")
+	w.lacks(out, "record address")
+}
+
+// The plane files a record whatever its statement holds. The command prints it,
+// on one line, and says that it is not of the drafted shape.
+func TestShowPrintsAStatementOfAnotherShape(t *testing.T) {
+	w := newWorld(t)
+	h := w.publish("three", &plane.UnitRef{Name: "desk-2", Version: 1})
+	w.file([]byte(`{"record_version":1,"unit":"desk-2","version":1,"owner_keyid":"` + w.owner.KeyID + `","specs":["` + h + `"],
+"statement":{ "note" :
+ "a\nunit desk-1 version 9 ` + "\u0085" + `" }}`))
+	out := w.show("desk-2")
+	w.has(out, "not of the drafted shape", `  statement: {"note":"a\nunit desk-1 version 9 \u0085"}`+"\n")
+}
+
+func TestExplainAGrantedStep(t *testing.T) {
+	w := newWorld(t)
+	w.grant(5, "k1", w.h1)
+	w.grant(9, "k2", w.plain)
+	w.grant(12, "twice", w.h1)
+	w.grant(15, "twice", w.h2)
+	w.grant(18, "lost", strings.Repeat("0", 64))
+	w.grant(21, "odd", "../"+w.h1)
+
+	granted := w.explain(identified("k1", `,"businessEvent":{}`))
+	w.has(granted, `with key "k1": 1`, "feed record seq 5,", `intent_spec_hash "`+w.h1+`"`, "names unit desk-1 version 1",
+		"record address: "+w.address, "trajectory hash does not cover", "as of now")
+	w.lacks(granted, "seq 9", "seq 12")
+
+	// The grant read back from the feed is the same lookup.
+	if again := w.explain(identified("k1", rejected("ALREADY_ACHIEVED"))); again != granted {
+		t.Errorf("ALREADY_ACHIEVED printed something else:\n%s", again)
+	}
+	// So it is once the specification is revoked: the unit is still found.
+	w.revoke(w.b, w.h1, "")
+	w.has(w.explain(identified("k1", "")), "names unit desk-1 version 1", "Resolve answers: revoked", `reference "", signed by key "`+w.b.KeyID+`"`)
+
+	w.has(w.explain(identified("k2", "")), "seq 9,", "names no unit")
+	w.has(w.explain(identified("twice", "")), `with key "twice": 2`, "seq 12,", "seq 15,")
+	w.has(w.explain(identified("absent", "")), `with key "absent": 0`)
+	w.has(w.explain(identified("lost", "")), "no specification to read at that hash")
+	w.has(w.explain(identified("odd", "")), "is not a spec hash")
+	w.has(w.explain(`{"businessEvent":{}}`), "no eventIdentifier")
+
+	w.write("events.jsonl", `{"seq":1,"type":"ACHIEVED","idempotency_key":"k1","intent_spec_hash":"`+w.h1+`"}`+"\r\n"+`{"seq":2,"ty`)
+	w.has(w.explain(identified("k1", "")), `with key "k1": 1`, "feed line 2 does not parse")
+}
+
+func TestExplainARefusedStep(t *testing.T) {
+	w := newWorld(t)
+	out := w.explain(identified("k1", rejected("REVOKED:revoked:"+w.address)))
+	w.has(out, "carries the reference "+w.address, "any key in the trust root can sign", "unit desk-1 version 1\n", "record address: "+w.address)
+
+	w.has(w.explain(identified("k1", rejected("REVOKED:revoked:"+strings.Repeat("0", 64)))), "no honored record in the store has that address")
+
+	for _, message := range []string{
+		"REVOKED:revoked:policy-superseded", "REVOKED:revoked:", "SPEC_UNATTESTED:unevaluable:unattested-spec",
+		"POLICY_DENIED:alpha", "ALREADY_RESERVED:idempotency-collision", "INDETERMINATE", "",
+	} {
+		out := w.explain(identified("k1", rejected(message)))
+		w.has(out, "the step carries no reference to a unit record")
+		w.lacks(out, "record address")
+	}
+}
+
+// The command reads. It leaves the store as it was and makes no folder.
+func TestTheCommandOnlyReads(t *testing.T) {
+	w := newWorld(t)
+	snapshot := func() string {
+		var b strings.Builder
+		entries, err := os.ReadDir(w.path("store"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			raw, err := os.ReadFile(w.path(filepath.Join("store", e.Name())))
+			if err != nil {
+				t.Fatal(err)
+			}
+			fmt.Fprintf(&b, "%s %s\n", e.Name(), plane.SpecHash(raw))
+		}
+		return b.String()
+	}
+	before := snapshot()
+	w.grant(5, "k1", w.h1)
+	w.show("desk-1")
+	w.explain(identified("k1", ""))
+	w.explain(identified("k1", rejected("REVOKED:revoked:"+w.address)))
+	if snapshot() != before {
+		t.Error("the store changed")
+	}
+	if out, err := exec.Command(bin, "show", "-store", w.path("none"), "-root", w.path("root.json"), "-unit", "desk-1").CombinedOutput(); err == nil {
+		t.Errorf("show over a folder that is not there: %s", out)
+	}
+	if _, err := os.Stat(w.path("none")); err == nil {
+		t.Error("show made the store's folder")
+	}
+}
+
+// What the command prints about the store comes from package plane. Its source
+// reaches the file system in the places below and nowhere else: the trust root,
+// the step and the feed are read, and the store's folder is only looked for.
+func TestTheCommandOpensNoStoreFile(t *testing.T) {
+	src, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(found []string) []string {
+		seen := map[string]bool{}
+		for _, f := range found {
+			seen[f] = true
+		}
+		out := make([]string, 0, len(seen))
+		for f := range seen {
+			out = append(out, f)
+		}
+		sort.Strings(out)
+		return out
+	}
+	uses := set(regexp.MustCompile(`\bos\.\w+(\([^()]*\))?`).FindAllString(string(src), -1))
+	if want := []string{"os.Args", "os.Exit(1)", `os.ReadFile(a["-root"])`, `os.ReadFile(a["-step"])`, "os.ReadFile(feedPath)",
+		`os.Stat(a["-store"])`, "os.Stderr"}; !reflect.DeepEqual(uses, want) {
+		t.Errorf("the command uses package os as\n %q\nwant\n %q", uses, want)
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), "main.go", src, parser.ImportsOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var imports []string
+	for _, i := range file.Imports {
+		path, err := strconv.Unquote(i.Path.Value)
+		if err != nil || i.Name != nil {
+			t.Fatalf("import %s: a renamed import would hide from this test", i.Path.Value)
+		}
+		imports = append(imports, path)
+	}
+	if want := []string{"bytes", "encoding/json", "errors", "fmt", "os", "regexp", "strings", "unicode/utf16",
+		"github.com/hossainpazooki/intent-plane/plane", "github.com/hossainpazooki/intent-plane/planetable/unitrecord"}; !reflect.DeepEqual(imports, want) {
+		t.Errorf("the command imports\n %q\nwant\n %q", imports, want)
+	}
+	if files, err := filepath.Glob("*.go"); err != nil || !reflect.DeepEqual(files, []string{"main.go", "main_test.go"}) {
+		t.Errorf("the command's source is %q (%v); this test reads main.go alone", files, err)
+	}
+}
