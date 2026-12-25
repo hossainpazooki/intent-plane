@@ -600,13 +600,13 @@ exactly these members, each once, spelled so, none null, and nothing after it: `
 none repeated), and `statement` (a JSON object, which the plane carries and does not read). The record's
 *address* is the lowercase-hex sha256 of its raw payload bytes.
 
-**A record is honoured** for a unit `U` and version `n` when all of this holds: the store's file
+**A record is honored** for a unit `U` and version `n` when all of this holds: the store's file
 `unit.<U>.<n>.record.json` reads; it is an envelope of the record payload type whose payload parses as above
 and names `U` and `n`; and the envelope carries a signature whose key id is the payload's `owner_keyid` and
 which verifies under the key the trust root holds for that id. Other signatures on the envelope, their order,
 and other keys in the trust root do not change the answer.
 
-**Filing.** `PublishRecord` files a record only if it would be honoured for the unit and version it names; every
+**Filing.** `PublishRecord` files a record only if it would be honored for the unit and version it names; every
 hash it lists has a stored envelope that reads, verifies against the trust root, hashes to its name and is a
 unit specification naming that unit and version; `RevokedRef` answers not revoked for each listed hash; and no
 file is at the record's name. It writes the envelope whole under a fresh temporary name that matches no store
@@ -620,14 +620,14 @@ that changes or removes a record.
 | Row | State | `Resolve` |
 |---|---|---|
 | C1 | the payload that would resolve under steps (2) or (3) is not a unit specification | as before this amendment |
-| C2 | the store's envelope for `H` reads, verifies, hashes to `H`, and is a unit specification naming `(U, n)`; the record for `(U, n)` is honoured and lists `H` | resolves, source `store` |
-| C3 | as C2, but the record for `(U, n)` is not honoured (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
+| C2 | the store's envelope for `H` reads, verifies, hashes to `H`, and is a unit specification naming `(U, n)`; the record for `(U, n)` is honored and lists `H` | resolves, source `store` |
+| C3 | as C2, but the record for `(U, n)` is not honored (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
 | C4 | step (3) is reached and the wire envelope's payload is a unit specification | `ErrUnattested`: a unit specification never resolves from the wire |
 
 `RevokedRef`, tombstones and their meaning are unchanged, for every specification.
 
 **The seats** (`planetable/control`): `attest-record` signs a record draft and refuses unless its key's id is
-the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honoured record for a unit
+the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honored record for a unit
 and version from the store, refuses unless its key's id is the record's `owner_keyid`, and for each hash the
 record lists, in listed order, for which `RevokedRef` answers not revoked, signs a tombstone whose reference is
 the record's address and installs it with `Store.Revoke`. It then asks `RevokedRef` for every listed hash and
@@ -1071,7 +1071,7 @@ four append `UNEVALUABLE` only, before any lifecycle transition):
 | Cause | Meaning |
 |---|---|
 | `unevaluable:absent-key` | no idempotency key |
-| `unevaluable:unattested-spec` | no VERIFIED spec for the claimed hash — not in the store, no pinned+verified wire envelope, or a unit specification with no honoured record that lists it (§2.6). Criteria that did not survive signature verification + content-address equality never reach the scorer |
+| `unevaluable:unattested-spec` | no VERIFIED spec for the claimed hash — not in the store, no pinned+verified wire envelope, or a unit specification with no honored record that lists it (§2.6). Criteria that did not survive signature verification + content-address equality never reach the scorer |
 | `unevaluable:invalid-posture` | the attested payload's `enforcement_posture` is neither `enforce` nor `shadow` — the zero value never silently becomes enforce |
 | `unevaluable:human-judgment:<name>` | the attested payload carries an unresolved deliberately-unquantified obligation; abstention is the plane working (P6) |
 | `unevaluable:empty-criteria`, `unevaluable:invalid-volatility:<name>` | thin-spec defense (§4.2 step 1b) — attestation does not launder vacuity |

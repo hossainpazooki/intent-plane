@@ -79,7 +79,7 @@ func parseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 	return p, nil
 }
 
-// RecordView is an honoured unit record: its payload and its address, the
+// RecordView is an honored unit record: its payload and its address, the
 // lowercase-hex sha256 of its raw payload bytes.
 type RecordView struct {
 	Payload UnitRecordPayload
@@ -108,9 +108,9 @@ func (e Envelope) signedBy(root TrustRoot, keyid string, payload []byte) bool {
 	return false
 }
 
-// honoured applies the test of §2.6 to a record envelope for one unit and
+// honored applies the test of §2.6 to a record envelope for one unit and
 // version, and says why when it fails.
-func (s *Store) honoured(env Envelope, unit string, version int) (RecordView, error) {
+func (s *Store) honored(env Envelope, unit string, version int) (RecordView, error) {
 	if env.PayloadType != UnitRecordPayloadType {
 		return RecordView{}, fmt.Errorf("plane: payloadType %q, want %q", env.PayloadType, UnitRecordPayloadType)
 	}
@@ -135,7 +135,7 @@ func (s *Store) recordPath(unit string, version int) string {
 	return filepath.Join(s.dir, fmt.Sprintf("unit.%s.%d.record.json", unit, version))
 }
 
-// Record returns the honoured record for unit and version, or why there is
+// Record returns the honored record for unit and version, or why there is
 // none.
 func (s *Store) Record(unit string, version int) (RecordView, error) {
 	if err := (UnitRef{Name: unit, Version: version}).check(); err != nil {
@@ -152,14 +152,14 @@ func (s *Store) Record(unit string, version int) (RecordView, error) {
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return RecordView{}, fmt.Errorf("plane: record envelope: %w", err)
 	}
-	return s.honoured(env, unit, version)
+	return s.honored(env, unit, version)
 }
 
 // ErrExists is returned when a file already stands at a record's name.
 var ErrExists = errors.New("plane: a record is already filed for that unit and version")
 
 // PublishRecord files a unit record under the unit and version it names, once,
-// and returns its address. It files only a record the store would honour whose
+// and returns its address. It files only a record the store would honor whose
 // every listed hash is a stored, verified, unrevoked unit specification of that
 // unit and version. The file appears under its name already whole, and nothing
 // in the store changes or removes it afterwards.
@@ -172,7 +172,7 @@ func (s *Store) PublishRecord(env Envelope) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	rec, err := s.honoured(env, p.Unit, p.Version)
+	rec, err := s.honored(env, p.Unit, p.Version)
 	if err != nil {
 		return "", err
 	}
@@ -278,7 +278,7 @@ var recordFileRe = regexp.MustCompile(`^unit\.([a-z0-9][a-z0-9-]{0,62})\.([1-9][
 
 // Units lists every unit and version that has a file at a record's name, by
 // unit and then version; a name whose number is above MaxUnitVersion is no
-// record's name. It does not say that any of them is honoured: Record
+// record's name. It does not say that any of them is honored: Record
 // does.
 func (s *Store) Units() ([]UnitRef, error) {
 	entries, err := os.ReadDir(s.dir)

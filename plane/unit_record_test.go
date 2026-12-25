@@ -105,8 +105,8 @@ func TestUnitRecordVersionBound(t *testing.T) {
 	}
 }
 
-// "Honoured", in each part of the test the contract states.
-func TestRecordIsHonoured(t *testing.T) {
+// "Honored", in each part of the test the contract states.
+func TestRecordIsHonored(t *testing.T) {
 	keys := newKeys(t, 3)
 	owner, b, c := keys[0], keys[1], keys[2]
 	h := strings.Repeat("a", 64)
@@ -145,7 +145,7 @@ func TestRecordIsHonoured(t *testing.T) {
 			putRecord(t, dir, "desk-1", 1, tc.env)
 			rec, err := openAt(t, dir, tc.root...).Record("desk-1", 1)
 			if (err == nil) != tc.want {
-				t.Fatalf("err = %v, want honoured = %v", err, tc.want)
+				t.Fatalf("err = %v, want honored = %v", err, tc.want)
 			}
 			if tc.want && (rec.Address != plane.SpecHash(payload) || rec.Payload.OwnerKeyID != owner.KeyID) {
 				t.Fatalf("record = %+v", rec)
@@ -172,7 +172,7 @@ func TestRecordReadsOnlyItsOwnName(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := s.Record("desk-1", 1); err == nil {
-		t.Error("a half-written record was honoured")
+		t.Error("a half-written record was honored")
 	}
 	for _, name := range []string{"", "../desk-1", "Desk-1", "desk/1"} {
 		if _, err := s.Record(name, 1); err == nil || !strings.Contains(err.Error(), "unit name") {
