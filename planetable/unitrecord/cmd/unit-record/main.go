@@ -9,6 +9,9 @@
 //	unit-record show    -store <dir> -root <root.json> -unit <name>
 //	unit-record explain -step <cdm-step.json> -feed <events.jsonl> -store <dir> -root <root.json>
 //
+// Each command takes the flags above, all of them, each once and with a value,
+// and refuses any other argument.
+//
 // show prints every version of a unit the store has a record file for: the
 // record's address, owner_keyid and statement, or why there is none; and for
 // each specification it lists, what Resolve answers now and its tombstone.
@@ -42,22 +45,54 @@ func main() {
 	if len(os.Args) < 2 {
 		fail(errors.New("usage: unit-record <show|explain> ..."))
 	}
-	a := map[string]string{}
-	for i := 2; i+1 < len(os.Args); i += 2 {
-		a[os.Args[i]] = os.Args[i+1]
-	}
-	var err error
+	var command func(map[string]string) error
+	var names []string
 	switch os.Args[1] {
 	case "show":
-		err = show(a)
+		command, names = show, []string{"-store", "-root", "-unit"}
 	case "explain":
-		err = explain(a)
+		command, names = explain, []string{"-step", "-feed", "-store", "-root"}
 	default:
-		err = fmt.Errorf("unknown subcommand %q", os.Args[1])
+		fail(fmt.Errorf("unknown subcommand %q", os.Args[1]))
 	}
+	a, err := flags(os.Args[2:], names)
 	if err != nil {
+		fail(fmt.Errorf("%s: %w", os.Args[1], err))
+	}
+	if err := command(a); err != nil {
 		fail(err)
 	}
+}
+
+// flags pairs a command's arguments with their values. The command takes every
+// name in names and nothing else: whatever is missing, cannot be paired or is
+// not known is an error, so that a slip of the hand is not answered as if the
+// store had been asked something else.
+func flags(args, names []string) (map[string]string, error) {
+	known := map[string]bool{}
+	for _, name := range names {
+		known[name] = true
+	}
+	a := map[string]string{}
+	for i := 0; i < len(args); i += 2 {
+		flag := args[i]
+		if !known[flag] {
+			return nil, fmt.Errorf("unknown argument %+q: want %s, each with a value", flag, strings.Join(names, ", "))
+		}
+		if i+1 == len(args) || known[args[i+1]] {
+			return nil, fmt.Errorf("%s has no value", flag)
+		}
+		if _, given := a[flag]; given {
+			return nil, fmt.Errorf("%s is given twice", flag)
+		}
+		a[flag] = args[i+1]
+	}
+	for _, name := range names {
+		if a[name] == "" {
+			return nil, fmt.Errorf("%s is missing", name)
+		}
+	}
+	return a, nil
 }
 
 // reader prints what one spec store answers.

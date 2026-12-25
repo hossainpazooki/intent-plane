@@ -387,3 +387,91 @@ func TestTheCommandOpensNoStoreFile(t *testing.T) {
 		t.Errorf("the command's source is %q (%v); this test reads main.go alone", files, err)
 	}
 }
+
+// A mistyped command line is refused, not answered as if the store had been
+// asked something else. The command writes no file, so the exit and the message
+// are what there is to check.
+func TestArgumentsThatDoNotPairOrAreNotKnownAreRefused(t *testing.T) {
+	w := newWorld(t)
+	w.write("step.json", identified("k1", rejected("REVOKED:revoked:"+w.address)))
+	store, root, unit := []string{"-store", w.path("store")}, []string{"-root", w.path("root.json")}, []string{"-unit", "desk-1"}
+	step, feed := []string{"-step", w.path("step.json")}, []string{"-feed", w.path("events.jsonl")}
+	line := func(command string, parts ...[]string) []string {
+		args := []string{command}
+		for _, p := range parts {
+			args = append(args, p...)
+		}
+		return args
+	}
+	for _, tc := range []struct {
+		name string
+		args []string
+		says string
+	}{
+		{"show, a last flag with no value", line("show", store, root, []string{"-unit"}), "-unit has no value"},
+		{"show, a last argument past a full line", line("show", store, root, unit, []string{"-root"}), "-root has no value"},
+		{"show, a flag in the place of a value", line("show", store, []string{"-unit"}, root), "-unit has no value"},
+		{"show, a mistyped flag", line("show", store, root, []string{"-units", "desk-1"}), `unknown argument "-units"`},
+		{"show, a mistyped flag past a full line", line("show", store, root, unit, []string{"-version", "1"}), `unknown argument "-version"`},
+		{"show, one value with no flag", line("show", store, root, unit, []string{"desk-2"}), `unknown argument "desk-2"`},
+		{"show, a flag of explain", line("show", store, root, unit, step), `unknown argument "-step"`},
+		{"show, a flag given twice", line("show", store, root, unit, []string{"-unit", "desk-2"}), "-unit is given twice"},
+		{"show, no -unit", line("show", store, root), "-unit is missing"},
+		{"show, an empty -unit", line("show", store, root, []string{"-unit", ""}), "-unit is missing"},
+		{"show, no -store", line("show", root, unit), "-store is missing"},
+		{"show, no -root", line("show", store, unit), "-root is missing"},
+		{"explain, a last flag with no value", line("explain", step, store, root, []string{"-feed"}), "-feed has no value"},
+		{"explain, a flag in the place of a value", line("explain", store, root, []string{"-feed"}, step), "-feed has no value"},
+		{"explain, a mistyped flag past a full line", line("explain", step, feed, store, root, []string{"-steps", "x"}), `unknown argument "-steps"`},
+		{"explain, one value with no flag", line("explain", step, feed, store, root, []string{"desk-1"}), `unknown argument "desk-1"`},
+		{"explain, a flag of show", line("explain", step, feed, store, root, unit), `unknown argument "-unit"`},
+		{"explain, a flag given twice", line("explain", step, feed, store, root, feed), "-feed is given twice"},
+		{"explain, no -step", line("explain", feed, store, root), "-step is missing"},
+		{"explain, no -feed", line("explain", step, store, root), "-feed is missing"},
+		{"explain, no -store", line("explain", step, feed, root), "-store is missing"},
+		{"explain, no -root", line("explain", step, feed, store), "-root is missing"},
+	} {
+		cmd := exec.Command(bin, tc.args...)
+		out, err := cmd.CombinedOutput()
+		if _, exited := err.(*exec.ExitError); err != nil && !exited {
+			t.Fatal(err)
+		}
+		if exit := cmd.ProcessState.ExitCode(); exit != 1 || !strings.Contains(string(out), tc.says) {
+			t.Errorf("%s: exit %d, want 1 and %q:\n%s", tc.name, exit, tc.says, out)
+		}
+	}
+	// The same flags in another order are the same question.
+	if got, want := w.run(line("show", unit, root, store)...), w.show("desk-1"); got != want {
+		t.Errorf("show with its flags in another order:\n%s\nwant\n%s", got, want)
+	}
+	w.has(w.run(line("explain", root, feed, store, step)...), "record address: "+w.address)
+}
+
+// A listed specification whose stored envelope is gone is unattested, and show
+// says so in that word.
+func TestShowSaysUnattested(t *testing.T) {
+	w := newWorld(t)
+	if err := os.Remove(w.path(filepath.Join("store", w.h1+".env.json"))); err != nil {
+		t.Fatal(err)
+	}
+	w.has(w.show("desk-1"), "record address: "+w.address,
+		"specification "+w.h1+"\n    Resolve answers: unattested\n", "specification "+w.h2+"\n    Resolve answers: resolves\n")
+}
+
+// The unit asked for is one unit, not every unit whose name begins so.
+func TestShowMatchesTheWholeUnitName(t *testing.T) {
+	w := newWorld(t)
+	h := w.publish("three", &plane.UnitRef{Name: "desk-10", Version: 1})
+	draft, err := unitrecord.Draft("desk-10", 1, w.owner.KeyID, []string{h}, []byte(statement))
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := w.file(draft)
+	out := w.show("desk-1")
+	w.has(out, "unit desk-1 version 1\n", "record address: "+w.address)
+	w.lacks(out, "desk-10", address)
+	out = w.show("desk-10")
+	w.has(out, "unit desk-10 version 1\n", "record address: "+address)
+	w.lacks(out, "unit desk-1 version", w.address)
+	w.has(w.show("desk"), `no record file for unit "desk"`)
+}
