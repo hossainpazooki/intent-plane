@@ -597,7 +597,8 @@ member is unknown to it.
 **The record.** Payload type `application/vnd.intent-plane.unit-record+json`. The payload is an object with
 exactly these members, each once, spelled so (a JSON escape that denotes the same characters is the same name), none null, and nothing after it: `record_version` (the integer
 1), `unit` and `version` (as in the member), `owner_keyid` (non-empty text), `specs` (one or more spec hashes,
-none repeated), and `statement` (a JSON object, which the plane carries and does not read). The record's
+none repeated), and `statement` (a JSON object, which the plane carries and does not read). The payload's
+bytes are valid UTF-8, and a payload whose bytes are not is refused. The record's
 *address* is the lowercase-hex sha256 of its raw payload bytes.
 
 **A record is honored** for a unit `U` and version `n` when all of this holds: the store's file
@@ -624,14 +625,20 @@ that changes or removes a record.
 | C3 | as C2, but the record for `(U, n)` is not honored (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
 | C4 | step (3) is reached and the wire envelope's payload is a unit specification | `ErrUnattested`: a unit specification never resolves from the wire |
 
-`RevokedRef`, tombstones and their meaning are unchanged, for every specification.
+`RevokedRef`, tombstones and their meaning are unchanged, for every specification. A tombstone has force at a
+gate only while a key that signed it is in that gate's trust root, and whoever can write the store's folder
+can replace or remove any file in it; the plane trusts that folder's writers.
 
 **The seats** (`planetable/control`): `attest-record` signs a record draft and refuses unless its key's id is
 the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honored record for a unit
-and version from the store, refuses unless its key's id is the record's `owner_keyid`, and for each hash the
-record lists, in listed order, for which `RevokedRef` answers not revoked, signs a tombstone whose reference is
-the record's address and installs it with `Store.Revoke`. It then asks `RevokedRef` for every listed hash and
-exits zero only if each answers revoked. `promote` on a unit specification refuses unless it is given a unit
+and version from the store, refuses unless its key's id is the record's `owner_keyid`, and takes each hash the
+record lists, in listed order. A hash whose tombstone carries a signature under the record's `owner_keyid` that
+verifies with the key the trust root holds for that id it leaves as it is. For every other listed hash it signs
+a tombstone whose reference is the record's address and installs it with `Store.Revoke`, which replaces any
+file at the tombstone's name; when the file it replaces is a tombstone that verifies under the trust root, it
+first prints that tombstone's signing key id and its reference. It then asks of every listed hash, the ones it
+left as they were included, whether its tombstone carries such a signature by the owner, and exits zero only if
+each does. `promote` on a unit specification refuses unless it is given a unit
 version greater than the draft's, which it writes into the promoted payload.
 
 ### §2.7 The declarant discipline (2026-08-12)

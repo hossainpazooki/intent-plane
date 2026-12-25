@@ -28,7 +28,8 @@
 //	        -env <p>
 //	stop    -key <path> -root <path>             revoke every specification that record lists,
 //	        -store <dir> -unit <name>            one tombstone each, with the record owner's key;
-//	        -version <n>                         exit 0 only if every one then answers revoked
+//	        -version <n>                         exit 0 only if every one then carries a tombstone
+//	                                             that key signed
 package main
 
 import (
@@ -112,8 +113,14 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 // stop revokes every specification the honored record for unit and version
 // lists, each by a tombstone whose reference is the record's address. It is as
 // many tombstones as that takes, one after another, not one act: a declaration
-// under a hash not yet reached can still be granted meanwhile. A hash that is
-// already revoked keeps its tombstone as it is.
+// under a hash not yet reached can still be granted meanwhile.
+//
+// It asks of each hash whether the record's owner signed its tombstone, not
+// whether the store answers revoked: that answer rests on the trust root this
+// command was given, and a gate may hold another. A gate that honors the record
+// holds the owner's key. A tombstone the owner signed earlier stays as it is,
+// with its own reference. Any other file at that name is replaced, and what a
+// verified tombstone said is printed first, because the store keeps no copy.
 func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
 	rec, err := store.Record(unit, version)
 	if err != nil {
@@ -123,12 +130,15 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 		return fmt.Errorf("stop: key %s is not the record's owner_keyid %q", kf.KeyID, rec.Payload.OwnerKeyID)
 	}
 	for _, hash := range rec.Payload.Specs {
-		if ref, revoked := store.RevokedRef(hash); revoked {
-			fmt.Printf("already revoked %s (ref %q)\n", hash, ref)
+		if ref, ok := store.TombstoneBy(hash, rec.Payload.OwnerKeyID); ok {
+			fmt.Printf("already revoked by the owner %s (ref %q)\n", hash, ref)
 			continue
 		}
 		tomb, err := kf.RevocationTombstone(hash, rec.Address)
 		if err == nil {
+			if ref, keyid, ok := store.TombstoneOf(hash); ok {
+				fmt.Printf("replacing the tombstone on %s signed by %s (ref %q)\n", hash, keyid, ref)
+			}
 			_, err = store.Revoke(tomb)
 		}
 		if err != nil {
@@ -138,16 +148,16 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 		}
 		fmt.Printf("revoked %s (ref %q)\n", hash, rec.Address)
 	}
-	var live []string
+	var lacking []string
 	for _, hash := range rec.Payload.Specs {
-		if _, revoked := store.RevokedRef(hash); !revoked {
-			live = append(live, hash)
+		if _, ok := store.TombstoneBy(hash, rec.Payload.OwnerKeyID); !ok {
+			lacking = append(lacking, hash)
 		}
 	}
-	if len(live) > 0 {
-		return fmt.Errorf("stop: the store does not answer revoked for %s", strings.Join(live, ", "))
+	if len(lacking) > 0 {
+		return fmt.Errorf("stop: no tombstone by the record's owner on %s", strings.Join(lacking, ", "))
 	}
-	fmt.Printf("the store answers revoked for every specification record %s lists\n", rec.Address)
+	fmt.Printf("every specification record %s lists carries a tombstone by its owner %s\n", rec.Address, rec.Payload.OwnerKeyID)
 	return nil
 }
 

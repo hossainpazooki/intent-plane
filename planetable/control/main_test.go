@@ -198,7 +198,8 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 	}
 	address := d.file(specs...)
 
-	// B revoked the second specification earlier, for a reason of its own.
+	// B revoked the second specification earlier, for a reason of its own. The
+	// stop puts the owner's tombstone in the place of B's.
 	earlier, err := d.b.RevocationTombstone(specs[1], "earlier")
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +208,6 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 		t.Fatal(err)
 	}
 	tombstone := func(hash string) string { return filepath.Join("store", hash+".revoked.json") }
-	before := d.read(tombstone(specs[1]))
 
 	out, ok := d.stop("owner.json")
 	if !ok {
@@ -220,16 +220,9 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 			t.Errorf("specification %d is not reported in listed order:\n%s", i, out)
 		}
 		last = at
-		wantRef, wantKey := address, d.owner.KeyID
-		if i == 1 {
-			wantRef, wantKey = "earlier", d.b.KeyID
+		if ref, key, found := d.store.TombstoneOf(hash); !found || ref != address || key != d.owner.KeyID {
+			t.Errorf("specification %d: tombstone ref %q by %q (%v), want %q by the owner %q", i, ref, key, found, address, d.owner.KeyID)
 		}
-		if ref, key, found := d.store.TombstoneOf(hash); !found || ref != wantRef || key != wantKey {
-			t.Errorf("specification %d: tombstone ref %q by %q (%v), want %q by %q", i, ref, key, found, wantRef, wantKey)
-		}
-	}
-	if d.read(tombstone(specs[1])) != before {
-		t.Error("stop rewrote the tombstone of a specification that was already revoked")
 	}
 	if _, err := d.store.Resolve(plain, nil); err != nil {
 		t.Errorf("a specification the record does not list: %v", err)
@@ -264,8 +257,8 @@ func TestStopRefusesWithoutTheRecordOwnersKey(t *testing.T) {
 	}
 }
 
-// One tombstone cannot be written: the command says which hash is not revoked
-// and exits non-zero, having revoked the others.
+// One tombstone cannot be written: the command says which hash carries no
+// tombstone by the owner and exits non-zero, having revoked the others.
 func TestStopFailsWhenAHashDoesNotAnswerRevoked(t *testing.T) {
 	d := newDesk(t)
 	h1, h2 := d.publish(d.spec("one", 1)), d.publish(d.spec("two", 1))
@@ -277,7 +270,7 @@ func TestStopFailsWhenAHashDoesNotAnswerRevoked(t *testing.T) {
 	if ok {
 		t.Fatalf("stop exited zero with %s not revoked:\n%s", h1, out)
 	}
-	if !strings.Contains(out, "does not answer revoked for "+h1) || strings.Contains(out, "does not answer revoked for "+h2) {
+	if !strings.Contains(out, "no tombstone by the record's owner on "+h1) || strings.Contains(out, "no tombstone by the record's owner on "+h2) {
 		t.Errorf("the message does not name the one hash that is not revoked:\n%s", out)
 	}
 	if _, revoked := d.store.RevokedRef(h2); !revoked {

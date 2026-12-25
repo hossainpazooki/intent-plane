@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"unicode/utf8"
 )
 
 // UnitRecordPayloadType is the DSSE payloadType for a signed unit record
@@ -34,7 +35,8 @@ type UnitRecordPayload struct {
 }
 
 // ParseUnitRecordPayload strict-parses a unit record payload: exactly its six
-// members, each once, spelled so, none null, and nothing after the object.
+// members, each once, spelled so, none null, and nothing after the object, all
+// of it valid UTF-8.
 func ParseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 	p, err := parseUnitRecordPayload(b)
 	if err != nil {
@@ -45,6 +47,10 @@ func ParseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 
 func parseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 	var p UnitRecordPayload
+	// The decoder reads a byte that is not UTF-8 as U+FFFD, so it cannot refuse it.
+	if !utf8.Valid(b) {
+		return p, errors.New("the payload is not valid UTF-8")
+	}
 	if err := exactMembers(b, "record_version", "unit", "version", "owner_keyid", "specs", "statement"); err != nil {
 		return p, err
 	}
@@ -343,4 +349,32 @@ func (s *Store) TombstoneOf(hash string) (ref, keyid string, ok bool) {
 		return "", "", false
 	}
 	return rp.Ref, keyid, true
+}
+
+// TombstoneBy returns the reference of the tombstone for hash if that tombstone
+// carries a signature under keyid that verifies with the key the trust root
+// holds for that id. A tombstone may carry several signatures, and TombstoneOf
+// names only the first signer it can check, so whether one key signed is asked
+// here. The file is read by the tests RevokedRef applies.
+func (s *Store) TombstoneBy(hash, keyid string) (ref string, ok bool) {
+	if !hashRe.MatchString(hash) {
+		return "", false
+	}
+	raw, err := os.ReadFile(s.path(hash, ".revoked.json"))
+	if err != nil {
+		return "", false
+	}
+	var tomb Envelope
+	if err := json.Unmarshal(raw, &tomb); err != nil || tomb.PayloadType != RevocationPayloadType {
+		return "", false
+	}
+	payload, err := tomb.PayloadBytes()
+	if err != nil || !tomb.signedBy(s.root, keyid, payload) {
+		return "", false
+	}
+	rp, err := ParseRevocationPayload(payload)
+	if err != nil || rp.Revoke != hash {
+		return "", false
+	}
+	return rp.Ref, true
 }
