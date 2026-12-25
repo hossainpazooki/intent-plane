@@ -301,3 +301,123 @@ func TestAuthoringRefusals(t *testing.T) {
 		})
 	}
 }
+
+// TestUnitRecordFlow drives a unit record end to end through the real seat
+// binaries (CONTRACT.md §2.6): two unit specifications, the record that lists
+// them, resolution under it, the stop, and the same work re-issued under
+// version 2 with a record of its own.
+func TestUnitRecordFlow(t *testing.T) {
+	dir := t.TempDir()
+	p := func(name string) string { return filepath.Join(dir, name) }
+	mustRun(t, controlBin, "keygen", "-key", p("key.json"))
+	mustRun(t, controlBin, "root", "-key", p("key.json"), "-out", p("root.json"))
+	var key struct {
+		KeyID string `json:"keyid"`
+	}
+	raw, err := os.ReadFile(p("key.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &key); err != nil {
+		t.Fatal(err)
+	}
+	raw, err = os.ReadFile(p("root.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := plane.ParseTrustRoot(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store, err := plane.OpenStore(p("store"), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// draft writes a shadow draft for one action class under desk-1 version 1.
+	draft := func(action string) string {
+		writeFile(t, p(action+".policy.json"), []byte(`{"action_class":"`+action+`","provisions":[
+		 {"id":"p1","passage":"the limit is stated here","criterion":{"name":"within_limit","threshold":1.5,"volatility":"volatile"}}]}`))
+		mustRun(t, authoringBin, "draft", "-source", p(action+".policy.json"), "-out", p(action+".json"), "-unit", "desk-1", "-unit-version", "1")
+		return p(action + ".json")
+	}
+	// publish puts an envelope in the store and returns its specification hash.
+	publish := func(env string) string {
+		mustRun(t, controlBin, "publish", "-root", p("root.json"), "-store", p("store"), "-env", env)
+		return plane.SpecHash(verifyEnvelope(t, env, root))
+	}
+	// record drafts, signs and files a record, and returns its address.
+	record := func(version, previous string, specs ...string) string {
+		writeFile(t, p("statement.json"), []byte(`{"accountable":{"title":"head of desk","organization":"Example Bank"},
+		 "previous_record":"`+previous+`",
+		 "classification":{"chooses_own_steps":true,"acts_without_a_human":true,"pursues_goal_with_tools":true,"operating_model":"agentic"},
+		 "permitted":["report valuations within the limit"],
+		 "risk":{"agents":[{"name":"reporter","tier":2}],"unit_tier":2,"amplifiers":[]},
+		 "validity":{"issued_on":"2026-12-23","valid_until":"2027-06-30"}}`))
+		mustRun(t, authoringBin, "record", "-unit", "desk-1", "-version", version, "-owner", key.KeyID,
+			"-specs", strings.Join(specs, ","), "-statement", p("statement.json"), "-out", p("record.json"))
+		mustRun(t, controlBin, "attest-record", "-key", p("key.json"), "-draft", p("record.json"), "-out", p("record.env.json"))
+		mustRun(t, controlBin, "publish-record", "-root", p("root.json"), "-store", p("store"), "-env", p("record.env.json"))
+		body, err := os.ReadFile(p("record.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plane.SpecHash(body)
+	}
+	resolves := func(hash string) bool {
+		_, err := store.Resolve(hash, nil)
+		return err == nil
+	}
+
+	drafts := []string{draft("report"), draft("amend")}
+	var first []string
+	for _, d := range drafts {
+		mustRun(t, controlBin, "attest", "-key", p("key.json"), "-draft", d, "-out", p("env.json"))
+		first = append(first, publish(p("env.json")))
+	}
+	for _, hash := range first {
+		if resolves(hash) {
+			t.Fatalf("%s resolves before its record is filed", hash)
+		}
+	}
+	address := record("1", "", first...)
+	for _, hash := range first {
+		if !resolves(hash) {
+			t.Fatalf("%s does not resolve under the record that lists it", hash)
+		}
+	}
+
+	stop := func(version string) {
+		mustRun(t, controlBin, "stop", "-key", p("key.json"), "-root", p("root.json"), "-store", p("store"), "-unit", "desk-1", "-version", version)
+	}
+	stop("1")
+	for _, hash := range first {
+		if _, err := store.Resolve(hash, nil); err != (plane.RevokedError{Ref: address}) {
+			t.Fatalf("after the stop %s resolves as %v, want revoked with the record's address", hash, err)
+		}
+	}
+
+	// Version 2: the same drafts promoted under it have new bytes, new hashes
+	// and need a record of their own.
+	var second []string
+	for _, d := range drafts {
+		if out, ok := run(t, controlBin, "promote", "-key", p("key.json"), "-draft", d, "-out", p("env.json")); ok {
+			t.Fatalf("a unit specification was promoted under no greater version:\n%s", out)
+		}
+		mustRun(t, controlBin, "promote", "-key", p("key.json"), "-draft", d, "-out", p("env.json"), "-unit-version", "2")
+		second = append(second, publish(p("env.json")))
+	}
+	if resolves(second[0]) {
+		t.Fatal("a version 2 specification resolves under version 1's record")
+	}
+	record("2", address, second...)
+	for i, hash := range second {
+		res, err := store.Resolve(hash, nil)
+		if err != nil || res.Payload.Posture != plane.PostureEnforce || res.Payload.Unit.Version != 2 {
+			t.Fatalf("version 2 specification %d resolves as %+v, %v", i, res.Payload, err)
+		}
+		if _, err := store.Resolve(first[i], nil); err != (plane.RevokedError{Ref: address}) {
+			t.Fatalf("filing version 2 changed what version 1 answers: %v", err)
+		}
+	}
+}
