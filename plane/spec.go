@@ -76,7 +76,7 @@ type UnitRef struct {
 }
 
 // MaxUnitVersion is the greatest unit version (§2.6): the largest value an int
-// holds on every build, so that no two builds part on one signed payload.
+// holds on every build, so that no two builds part on a unit version.
 const MaxUnitVersion = 2147483647
 
 var unitNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -184,6 +184,24 @@ func checkUnitMember(b []byte) error {
 	}
 	if err := exactMembers(units[0].value, "name", "version"); err != nil {
 		return fmt.Errorf("unit member: %w", err)
+	}
+	return checkSpecVersion(members)
+}
+
+// checkSpecVersion refuses a unit specification unless exactly one of its
+// members is named spec_version, spelled so, and holds the digit 1 (§2.6, row
+// P2). It reads the member as written: what the decoder makes of another number
+// depends on the size of an int, and of a repeated member it keeps the last.
+// EqualFold matches every spelling the decoder does.
+func checkSpecVersion(members []member) error {
+	var found []member
+	for _, m := range members {
+		if strings.EqualFold(m.name, "spec_version") {
+			found = append(found, m)
+		}
+	}
+	if len(found) != 1 || found[0].name != "spec_version" || string(found[0].value) != "1" {
+		return errors.New("a unit specification has exactly one member \"spec_version\", the digit 1")
 	}
 	return nil
 }

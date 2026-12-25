@@ -306,6 +306,19 @@ func (s *Store) Units() ([]UnitRef, error) {
 	return units, nil
 }
 
+// StoredUnit returns the unit that the specification stored at hash names;
+// named is false if it names none. It says what is stored, not what resolves:
+// the store's own envelope is read by the tests Resolve's store path applies,
+// one that fails them is an error, and revocation, records and the wire are not
+// asked about.
+func (s *Store) StoredUnit(hash string) (unit UnitRef, named bool, err error) {
+	p, err := s.storedSpec(hash)
+	if err != nil || p.Unit == nil {
+		return UnitRef{}, false, err
+	}
+	return *p.Unit, true, nil
+}
+
 // TombstoneOf returns the reference and the signing key id of the verified
 // tombstone for hash. It finds one exactly when RevokedRef does; it adds only
 // who signed.

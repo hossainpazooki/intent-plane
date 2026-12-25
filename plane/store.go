@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 )
 
 func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
@@ -138,8 +139,9 @@ type Resolution struct {
 }
 
 // ErrUnattested means no verified, pinned spec exists for the claimed hash:
-// not in the store, and no wire envelope that verifies AND is pinned. The
-// gate maps this to `unevaluable:unattested-spec` — unevaluable never passes.
+// not in the store, and no wire envelope that verifies AND is pinned, or a unit
+// specification with no honored record that lists it. The gate maps this to
+// `unevaluable:unattested-spec` — unevaluable never passes.
 var ErrUnattested = errors.New("plane: unattested spec")
 
 // RevokedError carries the ref of a verified revocation tombstone.
@@ -152,7 +154,9 @@ func (e RevokedError) Error() string { return "plane: spec revoked: " + e.Ref }
 // wire envelope is accepted ONLY if it verifies against the same trust root,
 // its payload hashes to the claimed hash, AND that hash is pinned in the
 // store. Bare criteria cannot arrive here at all — the wire DTO has no such
-// field (P1 closed at the type level).
+// field (P1 closed at the type level). A unit specification is held to more:
+// it resolves from the store alone, under the honored record that lists it
+// (§2.6, rows C1 to C4).
 func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 	if !hashRe.MatchString(hash) {
 		return Resolution{}, ErrUnattested
@@ -175,9 +179,13 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			return Resolution{}, ErrUnattested
 		}
 		if p.Unit != nil {
-			// Row C3 (§2.6): the store reads no record yet, so none lists this
-			// specification.
-			return Resolution{}, ErrUnattested
+			// Rows C2 and C3 (§2.6): a unit specification resolves only under
+			// the honored record of its unit and version, and only if that
+			// record lists it.
+			rec, err := s.Record(p.Unit.Name, p.Unit.Version)
+			if err != nil || !slices.Contains(rec.Payload.Specs, hash) {
+				return Resolution{}, ErrUnattested
+			}
 		}
 		return Resolution{Payload: p, Source: "store", KeyID: keyid}, nil
 	}

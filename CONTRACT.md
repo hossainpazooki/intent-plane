@@ -585,8 +585,8 @@ written in digits only (no sign, no fraction, no exponent). A payload that carri
 | Row | The payload's top-level members | `ParseSpecPayload` |
 |---|---|---|
 | P1 | none is named `unit`, compared without regard to ASCII letter case | as before this amendment |
-| P2 | exactly one is so named; its name is the four characters `unit` (a JSON escape that denotes the same characters is the same name); its value is an object with exactly the members `name` and `version`, each once, so named, neither null, both valid; and nothing follows the payload's object | every other member is parsed as before this amendment; if the payload parses, it is a unit specification |
-| P3 | one or more is so named, and the payload is not row P2 (the member is null, repeated, spelled in another letter case, not such an object, or followed by another value) | refuses |
+| P2 | exactly one is so named; its name is the four characters `unit` (a JSON escape that denotes the same characters is the same name); its value is an object with exactly the members `name` and `version`, each once, so named, neither null, both valid; exactly one top-level member is named `spec_version`, compared without regard to letter case with U+017F (the long s) counted as `s`; that member's name is the twelve characters `spec_version` (a JSON escape that denotes the same characters is the same name) and its value is the integer 1, written as the digit `1`; and nothing follows the payload's object | every other member is parsed as before this amendment, `spec_version` excepted as this row says; if the payload parses, it is a unit specification |
+| P3 | one or more is so named, and the payload is not row P2 (the member is null, repeated, spelled in another letter case, not such an object, or followed by another value; or `spec_version` is absent, repeated, spelled in another letter case or with U+017F for an `s`, or anything but the digit `1`) | refuses |
 
 The rows read the payload's own object. A payload whose object has no such member and which is followed by
 another value is row P1, whatever that value holds: the plane does not read what follows the object.
@@ -595,7 +595,7 @@ A gate built before this amendment refuses every row P2 payload, because the pay
 member is unknown to it.
 
 **The record.** Payload type `application/vnd.intent-plane.unit-record+json`. The payload is an object with
-exactly these members, each once, spelled so, none null, and nothing after it: `record_version` (the integer
+exactly these members, each once, spelled so (a JSON escape that denotes the same characters is the same name), none null, and nothing after it: `record_version` (the integer
 1), `unit` and `version` (as in the member), `owner_keyid` (non-empty text), `specs` (one or more spec hashes,
 none repeated), and `statement` (a JSON object, which the plane carries and does not read). The record's
 *address* is the lowercase-hex sha256 of its raw payload bytes.
