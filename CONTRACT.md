@@ -640,13 +640,14 @@ that names the record's unit and version. Where it does, the command signs a tom
 record's address and installs it with `Store.Revoke`, which replaces any file at the tombstone's name; when the
 file it replaces is a tombstone that verifies under that trust root, it first prints that tombstone's signing
 key id and its reference; and after a write that fails it goes on to the next hash. Where the payload names no
-unit, or another unit or version, and where no such payload can be shown (the store has no envelope for the
-hash, or one that does not parse, or one whose payload does not hash to it), the command writes nothing and
-replaces nothing, whether or not a tombstone stands there, prints the hash and which of the two it is, and goes
-on. It then asks of every listed hash, the ones it left as they were included, whether its tombstone carries
-such a signature by the owner, and exits zero only if each does; it prints, apart from that, whether each
-listed hash shown to name the record's unit and version does. `promote` on a unit specification refuses unless
-it is given a unit version greater than the draft's, which it writes into the promoted payload.
+unit, or another unit or version, and where no such payload can be shown (the store's file for the hash cannot
+be read, or is not an envelope of the specification type, or its payload cannot be decoded, does not hash to
+the hash or is refused by the parser), the command writes nothing and replaces nothing, whether or not a
+tombstone stands there, prints the hash and which of these three it is (no unit; another unit or version; not
+shown), and goes on. It then asks of every listed hash, the ones it left as they were included, whether its
+tombstone carries such a signature by the owner, and exits zero only if each does; it prints, apart from that,
+whether each listed hash shown to name the record's unit and version does. `promote` on a unit specification
+refuses unless it is given a unit version greater than the draft's, which it writes into the promoted payload.
 
 ### §2.7 The declarant discipline (2026-08-12)
 

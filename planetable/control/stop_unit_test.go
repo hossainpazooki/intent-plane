@@ -45,9 +45,11 @@ func (d desk) putByHand(specs ...string) (address string) {
 	return plane.SpecHash(draft)
 }
 
-// foreign publishes the kinds of hash a record of desk-1 version 1 should not
-// list, and returns for each what the stop says of it.
-func (d desk) foreign() (hashes []string, says map[string]string) {
+// unwritten returns the kinds of listed hash on which a stop of desk-1 version
+// 1 writes nothing, and for each what the stop says of it: three published ones
+// whose payload names no unit, another unit or another version, and one with no
+// envelope in the store, of which the stop cannot say what it names.
+func (d desk) unwritten() (hashes []string, says map[string]string) {
 	d.t.Helper()
 	plain := d.publish(d.specUnder("plain", nil))
 	otherUnit := d.publish(d.specUnder("one", &plane.UnitRef{Name: "desk-2", Version: 1}))
@@ -70,7 +72,7 @@ func TestStopWritesOnlyOnItsOwnUnitsSpecifications(t *testing.T) {
 	t.Run("revoked by another key, or not at all", func(t *testing.T) {
 		d := newDesk(t)
 		onlyB := d.under("b.root", d.b)
-		four, says := d.foreign()
+		four, says := d.unwritten()
 		fifth := d.publish(d.specUnder("plain, not revoked", nil))
 		says[fifth] = "nothing written for " + fifth + ": its payload names no unit, and this stop is for unit desk-1 version 1\n"
 		own := d.publish(d.spec("own", 1))
@@ -132,7 +134,7 @@ func TestStopWritesOnlyOnItsOwnUnitsSpecifications(t *testing.T) {
 
 	t.Run("each revoked by the owner before", func(t *testing.T) {
 		d := newDesk(t)
-		listed, _ := d.foreign()
+		listed, _ := d.unwritten()
 		listed = append(listed, d.publish(d.spec("own", 1)))
 		before := map[string]string{}
 		for _, hash := range listed {

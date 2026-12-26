@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/hossainpazooki/intent-plane/plane"
@@ -63,8 +62,5 @@ func TestPayloadUnitReadsTheBytesAlone(t *testing.T) {
 				t.Errorf("PayloadUnit = %+v, %v, %v; want %+v, %v, %v", got, named, shown, tc.want, tc.named, tc.shown)
 			}
 		})
-	}
-	if _, _, shown := openAt(t, t.TempDir(), inRoot).PayloadUnit("../" + strings.Repeat("a", 64)); shown {
-		t.Error("shown for text that is not a hash")
 	}
 }

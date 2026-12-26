@@ -127,10 +127,13 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 // record holds the owner's key, so the owner's tombstone has force wherever the
 // specification could resolve. Any other file at that tombstone's name is
 // replaced, and what a verified tombstone said is printed first, because the
-// store keeps no copy. A listed hash that names no unit, or another one, or that
-// cannot be shown to name any, does not rest on this record: replacing another
-// key's tombstone there could lift a revocation. It is named and left alone, and
-// it keeps the exit from zero unless the owner's tombstone already stands on it.
+// store keeps no copy. A listed hash whose payload names no unit, or another
+// unit or version, does not rest on this record, and one whose payload the store
+// cannot show may not: replacing another key's tombstone there could lift a
+// revocation. Each is named and left alone, and keeps the exit from zero unless
+// the owner's tombstone already stands on it. For the first kind that is final,
+// since the hash fixes the payload. The second may be a specification of this
+// unit: once the store shows it, it can resolve until stop is run again.
 func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
 	rec, err := store.Record(unit, version)
 	if err != nil {
@@ -185,8 +188,9 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 			}
 		}
 	}
-	// Said apart from the exit, which a listed hash of another kind can keep from
-	// zero for good.
+	// Said apart from the exit. A listed hash whose payload names no unit, or
+	// another unit or version, can keep that from zero for good; one the store
+	// cannot show, until the store shows it and stop is run again.
 	switch {
 	case len(ownSpecs) == 0:
 		fmt.Printf("no listed hash is shown to be a specification of unit %s version %d\n", unit, version)
