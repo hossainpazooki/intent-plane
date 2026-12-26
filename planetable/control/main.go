@@ -26,16 +26,18 @@
 //	        -out <p>                             not the draft's owner_keyid
 //	publish-record -root <path> -store <dir>     file a signed unit record, once
 //	        -env <p>
-//	stop    -key <path> -root <path>             revoke every specification that record lists,
-//	        -store <dir> -unit <name>            one tombstone each, with the record owner's key;
-//	        -version <n>                         exit 0 only if every one then carries a tombstone
-//	                                             that key signed
+//	stop    -key <path> -root <path>             revoke the specifications of that unit and version
+//	        -store <dir> -unit <name>            that its record lists, one tombstone each, with the
+//	        -version <n>                         record owner's key; write on no other listed hash;
+//	                                             exit 0 only if every listed hash then carries a
+//	                                             tombstone that key signed
 package main
 
 import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -110,17 +112,25 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 	p.Unit.Version = next
 }
 
-// stop revokes every specification the honored record for unit and version
+// stop revokes the specifications of unit and version that their honored record
 // lists, each by a tombstone whose reference is the record's address. It is as
 // many tombstones as that takes, one after another, not one act: a declaration
 // under a hash not yet reached can still be granted meanwhile.
 //
 // It asks of each hash whether the record's owner signed its tombstone, not
 // whether the store answers revoked: that answer rests on the trust root this
-// command was given, and a gate may hold another. A gate that honors the record
-// holds the owner's key. A tombstone the owner signed earlier stays as it is,
-// with its own reference. Any other file at that name is replaced, and what a
-// verified tombstone said is printed first, because the store keeps no copy.
+// command was given, and a gate may hold another. A tombstone the owner signed
+// earlier stays as it is, with its own reference.
+//
+// Otherwise it writes only where the stored payload names unit and version. Such
+// a specification resolves under this record alone, and a gate that honors the
+// record holds the owner's key, so the owner's tombstone has force wherever the
+// specification could resolve. Any other file at that tombstone's name is
+// replaced, and what a verified tombstone said is printed first, because the
+// store keeps no copy. A listed hash that names no unit, or another one, or that
+// cannot be shown to name any, does not rest on this record: replacing another
+// key's tombstone there could lift a revocation. It is named and left alone, and
+// it keeps the exit from zero unless the owner's tombstone already stands on it.
 func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
 	rec, err := store.Record(unit, version)
 	if err != nil {
@@ -129,9 +139,27 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 	if kf.KeyID != rec.Payload.OwnerKeyID {
 		return fmt.Errorf("stop: key %s is not the record's owner_keyid %q", kf.KeyID, rec.Payload.OwnerKeyID)
 	}
+	own := plane.UnitRef{Name: unit, Version: version}
+	var ownSpecs []string
 	for _, hash := range rec.Payload.Specs {
+		names, named, shown := store.PayloadUnit(hash)
+		if shown && named && names == own {
+			ownSpecs = append(ownSpecs, hash)
+		}
 		if ref, ok := store.TombstoneBy(hash, rec.Payload.OwnerKeyID); ok {
 			fmt.Printf("already revoked by the owner %s (ref %q)\n", hash, ref)
+			continue
+		}
+		switch {
+		case !shown:
+			fmt.Printf("nothing written for %s: the store cannot show that it is a specification of unit %s version %d\n", hash, unit, version)
+			continue
+		case !named:
+			fmt.Printf("nothing written for %s: its payload names no unit, and this stop is for unit %s version %d\n", hash, unit, version)
+			continue
+		case names != own:
+			fmt.Printf("nothing written for %s: its payload names unit %s version %d, and this stop is for unit %s version %d\n",
+				hash, names.Name, names.Version, unit, version)
 			continue
 		}
 		tomb, err := kf.RevocationTombstone(hash, rec.Address)
@@ -148,11 +176,25 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 		}
 		fmt.Printf("revoked %s (ref %q)\n", hash, rec.Address)
 	}
-	var lacking []string
+	var lacking, ownLacking []string
 	for _, hash := range rec.Payload.Specs {
 		if _, ok := store.TombstoneBy(hash, rec.Payload.OwnerKeyID); !ok {
 			lacking = append(lacking, hash)
+			if slices.Contains(ownSpecs, hash) {
+				ownLacking = append(ownLacking, hash)
+			}
 		}
+	}
+	// Said apart from the exit, which a listed hash of another kind can keep from
+	// zero for good.
+	switch {
+	case len(ownSpecs) == 0:
+		fmt.Printf("no listed hash is shown to be a specification of unit %s version %d\n", unit, version)
+	case len(ownLacking) > 0:
+		fmt.Printf("listed specifications shown to be of unit %s version %d that carry no tombstone by the record's owner: %s\n",
+			unit, version, strings.Join(ownLacking, ", "))
+	default:
+		fmt.Printf("every listed specification shown to be of unit %s version %d carries a tombstone by the record's owner\n", unit, version)
 	}
 	if len(lacking) > 0 {
 		return fmt.Errorf("stop: no tombstone by the record's owner on %s", strings.Join(lacking, ", "))

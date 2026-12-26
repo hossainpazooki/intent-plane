@@ -76,9 +76,9 @@ func TestUnitSpecificationResolvesWithItsAttestersKey(t *testing.T) {
 	}
 }
 
-// A record's payload is valid UTF-8 (§2.6). A statement is read by people, and a
-// reader shows a byte that is not UTF-8 as U+FFFD, so without this rule two
-// different signed statements could read alike. The rows differ in the
+// A record's payload is valid UTF-8 (§2.6). The rule refuses bytes that are not,
+// which a reader would show as U+FFFD. It does not make every two payloads read
+// differently: an escape can still make them read alike. The rows differ in the
 // statement's last character alone.
 func TestUnitRecordPayloadIsValidUTF8(t *testing.T) {
 	keys := newKeys(t, 2)
@@ -125,5 +125,18 @@ func TestUnitRecordPayloadIsValidUTF8(t *testing.T) {
 			check("Record", err)
 			expect(t, s, "the listed specification", hash, nil, tc.want)
 		})
+	}
+}
+
+// The rule holds for the whole payload, not for the statement alone: the
+// decoder would read this owner_keyid as another text.
+func TestUnitRecordFieldsAreValidUTF8(t *testing.T) {
+	hash := strings.Repeat("a", 64)
+	if _, err := plane.ParseUnitRecordPayload(recordText("desk-1", 1, "k", hash)); err != nil {
+		t.Fatalf("owner_keyid in plain text: %v", err)
+	}
+	payload := []byte(strings.Replace(string(recordText("desk-1", 1, "k", hash)), `"owner_keyid":"k"`, "\"owner_keyid\":\"k\xff\"", 1))
+	if p, err := plane.ParseUnitRecordPayload(payload); err == nil || !strings.Contains(err.Error(), "not valid UTF-8") {
+		t.Errorf("owner_keyid holding the byte 0xFF: parsed as %+v, err = %v, want one that says not valid UTF-8", p, err)
 	}
 }

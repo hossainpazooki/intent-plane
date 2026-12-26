@@ -47,7 +47,9 @@ func ParseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 
 func parseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 	var p UnitRecordPayload
-	// The decoder reads a byte that is not UTF-8 as U+FFFD, so it cannot refuse it.
+	// The decoder reads a byte that is not UTF-8 as U+FFFD, so it cannot refuse
+	// it. This is about bytes alone: by an escape, two payloads can still read
+	// alike.
 	if !utf8.Valid(b) {
 		return p, errors.New("the payload is not valid UTF-8")
 	}
@@ -377,4 +379,37 @@ func (s *Store) TombstoneBy(hash, keyid string) (ref string, ok bool) {
 		return "", false
 	}
 	return rp.Ref, true
+}
+
+// PayloadUnit says what the store's own envelope at hash shows by its bytes.
+// shown is true only if that file reads, is an envelope of the specification
+// type whose payload hashes to hash, and the payload passes the parser Resolve
+// uses; named then says whether it names a unit, and unit which. It asks for no
+// signature and consults no trust root, where StoredUnit does: the hash fixes the
+// bytes, so whatever resolves at hash, at any gate, is this payload. It does
+// not say whether hash resolves anywhere.
+func (s *Store) PayloadUnit(hash string) (unit UnitRef, named, shown bool) {
+	if !hashRe.MatchString(hash) {
+		return UnitRef{}, false, false
+	}
+	raw, err := os.ReadFile(s.path(hash, ".env.json"))
+	if err != nil {
+		return UnitRef{}, false, false
+	}
+	var env Envelope
+	if err := json.Unmarshal(raw, &env); err != nil || env.PayloadType != PayloadType {
+		return UnitRef{}, false, false
+	}
+	payload, err := env.PayloadBytes()
+	if err != nil || SpecHash(payload) != hash {
+		return UnitRef{}, false, false
+	}
+	p, err := ParseSpecPayload(payload)
+	if err != nil {
+		return UnitRef{}, false, false
+	}
+	if p.Unit == nil {
+		return UnitRef{}, false, true
+	}
+	return *p.Unit, true, true
 }

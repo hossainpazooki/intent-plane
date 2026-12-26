@@ -633,13 +633,20 @@ can replace or remove any file in it; the plane trusts that folder's writers.
 the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honored record for a unit
 and version from the store, refuses unless its key's id is the record's `owner_keyid`, and takes each hash the
 record lists, in listed order. A hash whose tombstone carries a signature under the record's `owner_keyid` that
-verifies with the key the trust root holds for that id it leaves as it is. For every other listed hash it signs
-a tombstone whose reference is the record's address and installs it with `Store.Revoke`, which replaces any
-file at the tombstone's name; when the file it replaces is a tombstone that verifies under the trust root, it
-first prints that tombstone's signing key id and its reference. It then asks of every listed hash, the ones it
-left as they were included, whether its tombstone carries such a signature by the owner, and exits zero only if
-each does. `promote` on a unit specification refuses unless it is given a unit
-version greater than the draft's, which it writes into the promoted payload.
+verifies with the key the trust root the command was given holds for that id it leaves as it is. Of every other
+listed hash it asks what the store's own envelope for that hash shows by its bytes, and asks for no signature:
+whether the envelope's payload hashes to that hash and parses, by the parser `Resolve` uses, as a specification
+that names the record's unit and version. Where it does, the command signs a tombstone whose reference is the
+record's address and installs it with `Store.Revoke`, which replaces any file at the tombstone's name; when the
+file it replaces is a tombstone that verifies under that trust root, it first prints that tombstone's signing
+key id and its reference; and after a write that fails it goes on to the next hash. Where the payload names no
+unit, or another unit or version, and where no such payload can be shown (the store has no envelope for the
+hash, or one that does not parse, or one whose payload does not hash to it), the command writes nothing and
+replaces nothing, whether or not a tombstone stands there, prints the hash and which of the two it is, and goes
+on. It then asks of every listed hash, the ones it left as they were included, whether its tombstone carries
+such a signature by the owner, and exits zero only if each does; it prints, apart from that, whether each
+listed hash shown to name the record's unit and version does. `promote` on a unit specification refuses unless
+it is given a unit version greater than the draft's, which it writes into the promoted payload.
 
 ### §2.7 The declarant discipline (2026-08-12)
 
