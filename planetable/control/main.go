@@ -115,25 +115,29 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 // stop revokes the specifications of unit and version that their honored record
 // lists, each by a tombstone whose reference is the record's address. It is as
 // many tombstones as that takes, one after another, not one act: a declaration
-// under a hash not yet reached can still be granted meanwhile.
+// under a hash not yet reached, or one the gate last asked about before its
+// tombstone landed, can still be granted.
 //
 // It asks of each hash whether the record's owner signed its tombstone, not
-// whether the store answers revoked: that answer rests on the trust root this
-// command was given, and a gate may hold another. A tombstone the owner signed
-// earlier stays as it is, with its own reference.
+// whether the store answers revoked: that answer may rest on a key a gate does
+// not hold. What it asks rests on the trust root this command was given too,
+// on the key that root holds under the owner's id. A tombstone the owner
+// signed earlier stays as it is, with its own reference.
 //
 // Otherwise it writes only where the stored payload names unit and version. Such
 // a specification resolves under this record alone, and a gate that honors the
-// record holds the owner's key, so the owner's tombstone has force wherever the
-// specification could resolve. Any other file at that tombstone's name is
-// replaced, and what a verified tombstone said is printed first, because the
-// store keeps no copy. A listed hash whose payload names no unit, or another
+// record holds a key under the owner's id: where that is this command's key,
+// the owner's tombstone has force there. Any other file at that tombstone's
+// name is replaced, and what a verified tombstone for that hash said is
+// printed first, because the store keeps no copy.
+// A listed hash whose payload names no unit, or another
 // unit or version, does not rest on this record, and one whose payload the store
 // cannot show may not: replacing another key's tombstone there could lift a
 // revocation. Each is named and left alone, and keeps the exit from zero unless
-// the owner's tombstone already stands on it. For the first kind that is final,
-// since the hash fixes the payload. The second may be a specification of this
-// unit: once the store shows it, it can resolve until stop is run again.
+// the owner's tombstone already stands on it. Stop never writes on the first
+// kind, since the hash fixes the payload: while such a hash lacks the owner's
+// tombstone, no repeat of stop exits zero. The second may be a specification of
+// this unit: once the store shows it, it can resolve until stop is run again.
 func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
 	rec, err := store.Record(unit, version)
 	if err != nil {
@@ -188,9 +192,13 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 			}
 		}
 	}
-	// Said apart from the exit. A listed hash whose payload names no unit, or
-	// another unit or version, can keep that from zero for good; one the store
-	// cannot show, until the store shows it and stop is run again.
+	// Said apart from the exit. A listed hash that lacks the owner's tombstone
+	// keeps that from zero. Stop mends that for a hash of this unit and version,
+	// whose write failed or whose tombstone was lost, when a run writes it;
+	// never for one whose payload names no unit, or another unit or version,
+	// since it never writes there; and for one the store cannot show, only once
+	// the store shows a payload that names this unit and version and stop is
+	// run again.
 	switch {
 	case len(ownSpecs) == 0:
 		fmt.Printf("no listed hash is shown to be a specification of unit %s version %d\n", unit, version)

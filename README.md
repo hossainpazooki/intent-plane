@@ -359,8 +359,11 @@ intent-plane/
 ├── planetable/      # the plane table, one layer out from the core:
 │                    #   authoring/ (the drafting chassis — holds no keys),
 │                    #   control/ (the attester's seat: attest · publish ·
-│                    #   revoke · promote), authority/ (key operations —
-│                    #   only control/ may import it, pinned)
+│                    #   revoke · promote, and for unit records
+│                    #   attest-record · publish-record · stop), authority/
+│                    #   (key operations — in production code only
+│                    #   control/ may import it, pinned), unitrecord/ (a
+│                    #   record's statement, and a read-only command)
 ├── treasury/        # the showcase application: signed spec drafts, probe
 │                    #   payloads, the chassis flow test, and the quickstart
 │                    #   that runs the 17-probe ladder live
@@ -396,7 +399,15 @@ optional; each skips visibly without its framework). Beside them, folded in
 and building green here: the plane table's three seats — drafting, attester,
 key operations — with the key-possession boundary a fact of the import
 graph, and the showcase whose 17-probe ladder is now this repo's own live
-acceptance test. Key authority is test-grade until production key authority
+acceptance test. Unit records are built, test-grade (`CONTRACT.md` §2.6): a
+signed record for a unit and a record version, a resolution rule that asks for
+that record, a `stop` command for the record's owner, and a read-only command
+from a grant to the unit its specification names. What is claimed of them,
+with its limits and its tests, is `CONTRACT.md` §5.4 claim 22.
+The idea of a unit and of who answers for it is from "The Unit of Governance:
+Mapping Accountability for Agentic AI" (World Economic Forum, December 2026,
+p. 5), and no conformance to it is claimed.
+Key authority is test-grade until production key authority
 lands, and every signature says so. Workload identity and record signing are staged, not built — so the
 verifier proves the record *self-consistent*, not *never-rewritten*. The
 claim-by-claim standing — nothing here asks to be believed — is in

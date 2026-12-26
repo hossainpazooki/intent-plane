@@ -1,8 +1,10 @@
 // Command unit-record prints what a spec store and a feed hold about unit
 // records (CONTRACT.md §2.6). It only reads, opens no file of the store itself
 // but asks package plane, holds no keys and concludes nothing: a tombstone's reference is free text that any trust-root key can
-// write, so this command prints each answer of the store and the key that
-// signed each tombstone, and leaves what they mean to the reader.
+// write, so this command prints each answer of the store and, of a tombstone
+// for that hash that verifies under the trust root it is given, one signer
+// (the first whose signature verifies); otherwise it prints no tombstone
+// line. It leaves what they mean to the reader.
 //
 // Usage:
 //
@@ -14,12 +16,15 @@
 //
 // show prints every version of a unit the store has a record file for: the
 // record's address, owner_keyid and statement, or why there is none; and for
-// each specification it lists, what Resolve answers now and its tombstone.
+// each specification it lists, what the store alone resolves now (no envelope
+// is given on the wire) and its tombstone.
 //
 // explain starts from one CDM WorkflowStep the bridge returned (§2.7). A step
 // that was granted leads by its eventIdentifier, the idempotency key, to the
-// feed's ACHIEVED records and from their intent_spec_hash to a unit; a step
-// whose reason is revoked:<64 hex> leads to the record at that address.
+// feed's ACHIEVED records and from their intent_spec_hash to the unit, if the
+// stored specification verifies under the trust root given and names one; a
+// step whose reason is revoked:<64 hex> leads to the honored record at that
+// address, if the store holds one.
 package main
 
 import (

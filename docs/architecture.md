@@ -149,23 +149,28 @@ at-most-once holds end to end.
 - **Envelope.** DSSE-shaped JSON: `payloadType`, base64 `payload`,
   `signatures` (`keyid` = 16-hex sha256 prefix of the public key; ed25519
   over the v1 pre-authentication encoding; a `key_authority` stamp on every
-  signature). Spec payloads and revocation tombstones are the same envelope
-  with different payload types.
+  signature). Spec payloads, revocation tombstones and unit records are the
+  same envelope with different payload types.
 - **Content address.** The intent-spec hash is sha256 over the raw payload
   bytes inside the envelope. A declaration cites the hash; nothing else on
   the wire can carry policy content.
 - **Spec payload.** Strict-decoded: version, action class, enforcement
   posture (`enforce` | `shadow`), criteria (name / threshold / volatility),
   source pins (sha256 of the exact policy passage behind each value), named
-  unknowns, and human-judgment entries. Unknown fields refuse. (Thresholds
+  unknowns, human-judgment entries, and at most one `unit` member, a unit's
+  name and a record version, which makes the payload a unit specification.
+  Unknown fields refuse. (Thresholds
   are float64 today; the payload schema moves to exact decimal strings
   before R1 — a recorded binding trigger, because migrating
   content-addressed signed bytes later means re-attesting everything.)
 - **Resolution (hybrid rule).** The store is authoritative: a published,
   pinned envelope resolves; a wire-supplied envelope resolves only if it
   verifies against the same trust root, hashes to the claimed address, and
-  that address is pinned in the store. Everything else is unattested and
-  refuses before scoring. A verified tombstone wins over every other outcome.
+  that address is pinned in the store. A unit specification resolves from the
+  store alone, and only under the unit record filed there for its unit and
+  version that lists it and is signed by the owner key it names, as the gate's
+  trust root holds that key (`CONTRACT.md` §2.6). Everything else is unattested
+  and refuses before scoring. A verified tombstone wins over every other outcome.
 - **Terminals.** `ACHIEVED` (one byte-exact record), `FAILED` at scoring,
   `FAILED_AT_DISPATCH` at the edge (volatile drift, idempotency collision,
   or revocation — the cause class names where the error entered), and
