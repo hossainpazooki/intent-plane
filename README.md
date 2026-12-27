@@ -76,13 +76,6 @@ go run ./verifier/cmd/intent-verify core/contract/feed/events-good.jsonl
 go run ./verifier/cmd/intent-verify core/contract/feed/events-tampered.jsonl
 ```
 
-The [live demonstration](treasury/README.md) starts a real gate and scorer and runs a ladder of probes against them.
-
-```bash
-powershell -File treasury/quickstart.ps1   # Windows
-sh treasury/quickstart.sh                  # Linux, macOS, WSL
-```
-
 ## Layout
 
 ```text
@@ -91,7 +84,6 @@ intent-plane/
 ├── core/         # Go gate, Python scorer, wire and feed fixtures
 ├── plane/        # Signed envelopes, specification store and resolver (verification only)
 ├── planetable/   # Plane table seats (authoring/, control/, authority/) and unitrecord/
-├── treasury/     # Specification drafts, probe payloads, flow test and demo quickstarts
 ├── verifier/     # Audit package in Go, cmd/intent-verify and pyverifier/
 ├── declarant/    # Platform package in Go, cmd/intent-declare and pydeclarant/ with adapters
 ├── docs/         # Overview, architecture, assurance, integration and decision records
@@ -139,4 +131,4 @@ Proving that the record was not rewritten requires record signing for the feed, 
 - [Assurance](docs/assurance.md) identifies what is enforced, test-grade or staged and what an audit firm can re-run.
 - [Integration](docs/integration.md) covers the synchronous terminal response, idempotency keys, adapters and feed consumption. The Python declarant includes optional adapters for LangChain tools and MCP servers (your own or one you proxy unchanged), an adapter for submitting regulatory reports and a dictionary-based bridge for CDM `WorkflowStep`.
 - [Architecture](docs/architecture.md) explains the mechanism. [CONTRACT.md](CONTRACT.md) is the source the code is held to.
-- The [overview](docs/overview.md) covers four ways to gate a call, the two sides, all refusals, [distribution](docs/overview.md#distribution), the three commitments, the decision flow and the live demonstration.
+- The [overview](docs/overview.md) covers four ways to gate a call, the two sides, all refusals, [distribution](docs/overview.md#distribution), the three commitments and the decision flow.

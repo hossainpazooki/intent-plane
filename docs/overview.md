@@ -152,16 +152,12 @@ flowchart LR
 | **The examiner's kit** — `intent-verify` + frozen fixtures | **Build it: `scripts/release.sh`.** Cross-compiles for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64, and bundles the byte-frozen good/tampered feed pair with their expected reports ([`verifier/KIT.md`](../verifier/KIT.md)) | `SHA256SUMS` in the kit, plus three load-bearing build flags (`-trimpath -buildvcs=false -ldflags=-buildid=`) so an auditor can rebuild and match |
 | **The contract** — [`CONTRACT.md`](../CONTRACT.md) | Read it here. It is the source the code is held to, not a summary written after the fact | the pins in `core/internal/contractcheck` |
 
-Three things this section deliberately does not claim. The kit is **not
+Two things this section deliberately does not claim. The kit is **not
 published as a release artifact** — `dist/` is gitignored and there is no
 release automation, so today you build it and hand it to your auditor
-yourself. Release integrity stops at **checksums, not signatures**:
+yourself. And release integrity stops at **checksums, not signatures**:
 signing releases is a decision that has not been taken, and saying so is
-cheaper than implying a chain of custody this project does not have. And
-the showcase application (`treasury/`, below) is **not a fifth shipped
-piece**: nothing in it is meant to be embedded or vendored. It is a
-demonstration you run in place from this clone — which is a different
-claim, and a smaller one, than shipping.
+cheaper than implying a chain of custody this project does not have.
 
 ## Three commitments
 
@@ -244,35 +240,3 @@ completed authorization — grant, shadow, or refusal — carries its
 trajectory hash, so a trimmed or edited log is detectable by recomputation.
 The decision flow with every guard, branch by branch, is drawn in
 [`docs/architecture.md`](architecture.md).
-
-## The live demonstration
-
-There is also a one-command live demonstration — a real gate and scorer, a
-17-probe ladder running keygen, attestation, revocation, declarations from
-both SDK languages, a gated LangChain tool, a gated MCP server, a gated MCP
-proxy fronting a server the operator does not own, a live reporting-adapter
-submission refused for a same-identity retry and for an unresolved
-human-judgment obligation, a CDM step scored by an external judge
-(TypeSafe AI's System One, model `jev-1.14.0`, replayed from a committed
-recording), a rule-artifact citation verified against the authoring plane
-(Linux/WSL; skipped visibly on Windows), a scorer outage, and a
-final recompute of the whole live feed by both verifier twins. It ships
-here now, with the showcase application in [`treasury/`](../treasury/README.md),
-and boots both processes itself:
-
-```bash
-powershell -File treasury\quickstart.ps1   # Windows
-./treasury/quickstart.sh                   # Linux · macOS · WSL
-```
-
-Run from this tree on 2026-09-15 it printed `RESULT: 15/15 probes passed`,
-with exactly seven `ACHIEVED` records among the 149 events it wrote and both
-verifier twins recomputing that live feed to `VERIFIED intents=21
-verified=21 refuted=0 unverifiable=0` — Go and Python reports identical.
-Re-run 2026-11-10 with the two 2026-11-03 probes (a CDM step scored by an
-external judge through the unchanged wire; the authoring plane as provenance
-root): `RESULT: 17/17 probes passed` on Linux/WSL, `16/16 (1 skipped)` on
-Windows.
-Everything above runs here too: the full suite including every
-byte-comparison and mutant pin, and the examiner's kit against its frozen
-fixture pair ([`verifier/KIT.md`](../verifier/KIT.md)).

@@ -9,10 +9,7 @@ terminal, proceed on `ACHIEVED` or surface the refusal.
 classification with fail-closed `Unknown`, the 500-edge feed consult, and the
 cursor poll — plus the `intent-declare` CLI. `force_scores` exists in no
 declarant type. This page remains the normative walkthrough; the package is
-its executable form, proven live against a running gate by the quickstart
-probe ladder in `treasury/` — one each for the Go SDK, the Python twin, the
-LangChain adapter, the MCP middleware, the gated MCP proxy, and the
-regulatory-reporting gate.
+its executable form.
 
 ## The shape of the integration
 
