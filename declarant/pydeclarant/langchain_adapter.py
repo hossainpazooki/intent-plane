@@ -2,17 +2,16 @@
 adapter"; claim 16 of the published SDK's section 5.4 table -- claim numbers
 differ between the two repos by design; section 2.7 resolves in both).
 
-`gate_tool` wraps any LangChain tool so invocation becomes declare -> await
+`gate_tool` wraps a LangChain tool so invocation becomes declare -> await
 terminal -> proceed-or-refuse: the wrapped tool executes ONLY on PROCEED;
 every other class raises IntentRefused and the tool function is never
 called. The worst case is an action that wrongly waits, never one that
 wrongly executes.
 
-This module and its sibling `mcp_adapter.py` are the TWO exceptions to
-pydeclarant's stdlib-only rule (CONTRACT.md section 2.7): this one imports
-langchain_core, that one imports fastmcp. Both are optional -- nothing else
-in the tree imports either, and each one's tests skip visibly where its
-dependency is absent.
+This module is the ONE exception to pydeclarant's stdlib-only rule
+(CONTRACT.md section 2.7): it imports langchain_core. It is optional --
+nothing else in the tree imports that, and its tests skip visibly where it
+is absent.
 """
 
 from __future__ import annotations
@@ -150,8 +149,7 @@ def _refuse_unwrappable(tool) -> None:
         raise TypeError(
             "cannot gate tool %r: its args_schema is %s, not a pydantic model "
             "class, so its arguments would be neither checked nor keyed "
-            "reliably -- give it a pydantic args_schema; a tool that comes "
-            "from an MCP server is gated by mcp_adapter.py"
+            "reliably -- give it a pydantic args_schema"
             % (tool.name, "absent" if tool.args_schema is None
                else "a %s" % type(tool.args_schema).__name__)
         )
@@ -246,10 +244,12 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
     Raises TypeError at once for a tool that is gated already, one whose
     args_schema is not a pydantic model class, one that has no sync body, one
     whose class takes in its call in its own way, one with an argument named
-    `config` or `run_manager`, one that takes LangChain's id of the call, and one with an injected argument that its args_schema does not
-    name, or gives an alias. The gated tool raises ValueError, and declares nothing, for a call that
-    leaves out a field whose default_factory is not a plain empty constructor,
-    and for one whose arguments cannot be written the same way twice.
+    `config` or `run_manager`, one that takes LangChain's id of the call, and
+    one with an injected argument that its args_schema does not name, or gives
+    an alias. The gated tool raises ValueError, and declares nothing, for a
+    call that is seen to leave out a field whose default_factory is not a
+    plain empty constructor, and for one whose arguments cannot be written the
+    same way twice. Section 2.7 lists what is not seen.
     """
     _refuse_unwrappable(tool)
     _refuse_own_reading(tool)

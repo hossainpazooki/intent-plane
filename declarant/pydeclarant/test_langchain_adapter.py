@@ -760,7 +760,7 @@ def test_a_schema_that_is_no_pydantic_model_is_refused_at_wrapping(make):
     script = _Script([])
     server, url = _serve(script)
     try:
-        with pytest.raises(TypeError, match="not a pydantic model class.*mcp_adapter.py"):
+        with pytest.raises(TypeError, match="not a pydantic model class.*give it a pydantic args_schema$"):
             _gated(url, make(calls))
     finally:
         server.shutdown()

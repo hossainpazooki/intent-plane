@@ -1,8 +1,8 @@
-"""Framework-neutral refusal core shared by the pydeclarant framework
-adapters (CONTRACT.md section 2.7, "Framework adapter" and "MCP gate").
-It is shared by section 5.4 claims 16 (the LangChain adapter) and 17 (the
-MCP gate), so a change here moves BOTH claims. Stdlib-only: no adapter's
-framework dependency (langchain_core, fastmcp, ...) may ever appear here.
+"""Framework-neutral refusal core shared by the pydeclarant adapters
+(CONTRACT.md section 2.7). It is shared by section 5.4 claims 16 (the
+LangChain adapter) and 18 (the reporting adapter), so a change here moves
+BOTH claims. Stdlib-only: no adapter's framework dependency
+(langchain_core, ...) may ever appear here.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def require_fresh_proceed(res) -> None:
     )
 
 
-# --- what the framework adapters share: a default that may be new each time ---
+# --- for a framework adapter: a default that may be new each time ---
 
 # The default factories that give the same value on every call.
 PLAIN_FACTORIES = (list, dict, set, tuple, frozenset)
