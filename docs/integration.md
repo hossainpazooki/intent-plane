@@ -70,7 +70,7 @@ ordinary HTTP client downgrades that POST to a GET and DROPS the declaration
 body, so the redirect target receives no declaration at all — and an
 `ACHIEVED`-shaped 200 from that target would then read as authorization for
 an action nobody declared. A 3xx is therefore treated like any other
-non-200 status: the per-intent feed is consulted before anything is decided,
+unexpected status: the per-intent feed is consulted before anything is decided,
 and an unreachable feed decides nothing (`Indeterminate`). The gate's own
 outbound call to the scorer seam follows the same rule — a 3xx answer to
 `/ml/evaluate` is `Unevaluable`, never a criterion pass (`CONTRACT.md` §2.4;
@@ -81,7 +81,8 @@ path-rewriting proxy in front of the gate surfaces as refusals rather than
 as silent compliance. Point the SDK at the gate's final URL. **The rule
 dates from 2026-08-20** — it was added after a mutation pass found the hole
 in both shipped clients, so an SDK build older than that date does follow
-redirects.
+redirects. Until 2026-12-27 the Go client also followed them on an
+`http.Client` that the caller supplied.
 
 ## LangChain: gate a tool in one call
 
@@ -96,7 +97,7 @@ from langchain_adapter import gate_tool, IntentRefused
 
 gated = gate_tool(
     my_tool,                       # a LangChain tool with a pydantic args_schema
-    Client("http://127.0.0.1:8080"),   # bounded by default (30s per call)
+    Client("http://127.0.0.1:8080"),   # bounded by default (30s)
     intent_spec_hash=SPEC_HASH,    # content address of the attested spec
     scope="per-actor",
     run_id=agent_run_id,
@@ -135,7 +136,8 @@ adapter takes off your hands:
 - **Async**: `ainvoke` delegates to the gated sync path — the async route
   is gated by construction, not separately wired.
 
-Both SDK clients are bounded by default (30s per call); an unbounded
+Both SDK clients are bounded by default (30s; the Python client's bound is on
+each wait and not on the whole call); an unbounded
 client is an explicit opt-in (Go: supply your own `http.Client`; Python:
 `timeout=None`), never something you inherit by forgetting a parameter.
 

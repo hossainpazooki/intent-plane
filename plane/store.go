@@ -157,7 +157,8 @@ type Resolution struct {
 // `unevaluable:unattested-spec` — unevaluable never passes.
 var ErrUnattested = errors.New("plane: unattested spec")
 
-// RevokedError carries the ref of a verified revocation tombstone.
+// RevokedError carries the ref that RevokedRef gave: a verified tombstone's, or
+// unreadableTombstone.
 type RevokedError struct{ Ref string }
 
 func (e RevokedError) Error() string { return "plane: spec revoked: " + e.Ref }

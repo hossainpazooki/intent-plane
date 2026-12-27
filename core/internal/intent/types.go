@@ -49,8 +49,8 @@ const (
 // Resolution records how the spec content was obtained. Attested is set ONLY
 // by the plane resolver after signature verification and content-address
 // equality; the zero value refuses at the gate (P1: no verified spec, no
-// scoring). RevokedRef carries the ref of a verified revocation tombstone
-// found at declaration time.
+// scoring). RevokedRef carries the ref of a revocation found at declaration
+// time: a verified tombstone's, or the one for a file that cannot be read.
 type Resolution struct {
 	Attested   bool
 	Source     string // "store" | "wire" | "" when unattested

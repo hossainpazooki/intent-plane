@@ -26,8 +26,8 @@ unverifiable never passes), `2` usage/IO error.
 
 ## What a VERIFIED report proves — and what it does not, yet
 
-Proves today: the record is **self-consistent** — every per-intent
-trajectory hash recomputes from the record bytes, terminal commitments are
+Proves today: the record's **hashes recompute** — every per-intent
+trajectory hash from the record bytes; terminal commitments are
 present where required, and the verdict is tri-state fail-closed (an empty
 or unreadable feed is UNVERIFIABLE, never verified).
 

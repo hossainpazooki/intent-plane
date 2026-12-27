@@ -10,7 +10,7 @@ from client import Client
 from langchain_adapter import gate_tool  # needs langchain-core
 from reporting_adapter import ReportIdentity, gate_submission  # stdlib only
 
-client = Client("http://127.0.0.1:8080")     # bounded, 30s per call, by default
+client = Client("http://127.0.0.1:8080")     # bounded by default (30s)
 
 # (a) a LangChain tool — one call
 gated = gate_tool(my_tool, client,
@@ -37,7 +37,7 @@ is laid out for both:
 
 | | who | their question | their artifact |
 |---|---|---|---|
-| **audit side** (the verifier) | the accountability function — audit, compliance, model risk, a counterparty's diligence | "prove what your agents did, without asking us to trust your code" | **`verifier/`**: a Go package + CLI and a stdlib-only Python twin that re-derive every record from the feed alone — import-pinned to run none of the gate's code |
+| **audit side** (the verifier) | the accountability function — audit, compliance, model risk, a counterparty's diligence | "prove what your agents did, without asking us to trust your code" | **`verifier/`**: a Go package + CLI and a stdlib-only Python twin that re-derive every record from the feed alone — the Go package import-pinned to run none of the gate's code |
 | **platform side** (the declarant) | the platform team wrapping the agent runtime ("how our agents call tools") | "one integration point, every agent inherits it" | **`declarant/`**: exact wire marshal, derived idempotency keys, a total terminal classification, the 500-edge feed consult — plus the LangChain and regulatory-reporting adapters above, and a dict-shaped CDM `WorkflowStep` bridge |
 
 The audit side *requires*; the platform side *satisfies the requirement* by
@@ -196,7 +196,7 @@ DECLARED -> RESOLVING -> ACTIVE -> VERIFYING
 - **SHADOW_RECORDED** — fully scored, durably recorded, not authorized.
 - **FAILED_AT_DISPATCH** — a drifted fact, pulled spec, or duplicate key at
   the last moment before the consequence fires.
-- **FAILED** — anything unevaluable, at any step: missing key, unattested /
+- **FAILED** — anything unevaluable before the last re-check: missing key, unattested /
   revoked / thin spec, unreachable scorer, failed criterion.
 
 The state machine, exactly as the lifecycle table permits it (terminal
@@ -225,6 +225,7 @@ Every branch fails closed. No `FAILED` or `FAILED_AT_DISPATCH` intent ever
 leaves an `ACHIEVED` record in the feed — a refused or duplicate intent
 means **no value moved**. And the terminal-position record of *every*
 completed authorization — grant, shadow, or refusal — carries its
-trajectory hash, so a trimmed or edited log is detectable by recomputation.
+trajectory hash, so recomputation shows a changed event type or detail.
+(`CONTRACT.md` §2.3 says what it does not show.)
 The decision flow with every guard, branch by branch, is drawn in
 [`docs/architecture.md`](architecture.md).

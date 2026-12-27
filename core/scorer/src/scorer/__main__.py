@@ -15,7 +15,8 @@ hash is the plane's own payload hash). "rule" needs the resolver block.
 Facts: SCORER_FACTS_JSON (a criterion -> number JSON object) builds the static
 map; unset means an EMPTY map (every criterion UNEVALUABLE, fail-closed).
 SCORER_FACTS_MODULE names an importable module whose
-fact_source_from_env(fallback) receives that static map and returns the
+fact_source_from_env(fallback) receives that static map, or None where
+SCORER_FACTS_JSON is unset, and returns the
 FactSource the service scores from -- the only way a LIVE fact source enters
 this process. A module that does not import, or has no factory, refuses the
 boot.

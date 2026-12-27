@@ -268,7 +268,7 @@ func verifyIntent(id string, recs []record) Finding {
 		// ACHIEVED, so these two are nonempty on every grant.
 		// rule_artifact_hash is an opaque artifact-plane passthrough that a
 		// deployment may legitimately omit — absence is not contradiction
-		// (learned live: the verifier recompute probe's first run refuted a
+		// (learned live: the verifier's first live run refuted a
 		// correct feed on it).
 		// Fixed field order — the twins' first-missing-field reasons must
 		// agree byte-for-byte, so no map iteration here.

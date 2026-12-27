@@ -66,7 +66,7 @@ go test ./core/internal/contractcheck -count=1 -v                 # Contract and
 go test ./verifier -count=1 -v                                    # Go verifier
 core/scorer/.venv/Scripts/python -m pytest verifier/pyverifier    # Python verifier
 go test ./declarant -count=1 -v                                   # Go declarant
-core/scorer/.venv/Scripts/python -m pytest declarant/pydeclarant  # Python declarant and adapters
+core/scorer/.venv/Scripts/python -m pytest declarant/pydeclarant  # Python declarant and adapters (LangChain's tests skip without langchain-core)
 ```
 
 On the two frozen feeds, the verifier prints `RESULT: VERIFIED` for the good feed (exit 0) and `RESULT: REFUTED` for the tampered feed (exit 1).
@@ -103,7 +103,7 @@ Every completed authorization, including a refusal or shadow decision, ends with
 
 *Built, test-grade.* These mechanisms run with documented production blockers.
 They include signing envelopes, the Go and Python verifiers and declarants, and the Python adapters.
-This class also covers staged rollout through a signed enforcement posture, the plane table's maker-checker flow and the external judge hook.
+This class also covers staged rollout through a signed enforcement posture, the plane table's maker-checker flow and the hook for a live fact source.
 
 *Staged, not built.* This covers role separation by workload identity, record signing for the feed and push-based trace export.
 

@@ -92,8 +92,9 @@ flowchart TD
 ```
 
 The terminal-position record of every completed authorization — grant,
-shadow, or refusal — carries its trajectory hash (`CONTRACT.md` §2.3), so a
-trimmed or edited log is detectable by recomputation.
+shadow, or refusal — carries its trajectory hash (`CONTRACT.md` §2.3), so
+recomputation shows a changed event type or detail. §2.3 also says what it does
+not show, such as whole intents cut from the end of the log.
 
 ## At-most-once by construction
 

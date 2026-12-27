@@ -33,10 +33,10 @@ type Result struct {
 	AchievedSeq    int             // GlobalSeq of the emitted ACHIEVED record; 0 if not ACHIEVED
 }
 
-// RevocationChecker answers whether a spec hash has a VERIFIED revocation
-// tombstone. The gate consults it at declaration and re-consults it at the
-// dispatch edge — the same last-moment re-verification discipline as volatile
-// criteria, applied to authority itself.
+// RevocationChecker answers whether a spec hash has a verified revocation
+// tombstone, or a file at its name that cannot be read. The gate consults it at
+// declaration and re-consults it at the dispatch edge — the same last-moment
+// re-verification discipline as volatile criteria, applied to authority itself.
 type RevocationChecker interface {
 	RevokedRef(hash string) (ref string, revoked bool)
 }
@@ -217,7 +217,8 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 	}
 
 	// Step 1a2: revocation-at-resolution defense. The resolver may have found
-	// a verified tombstone and refused before producing any payload: that
+	// a verified tombstone, or a file at its name that it could not read, and
+	// refused before producing any payload: that
 	// arrives as Attested:false + RevokedRef, and the revocation must win the
 	// cause — `revoked:<ref>` names the tombstone; collapsing it into
 	// unattested-spec would erase a fact the feed exists to witness. (Ordering

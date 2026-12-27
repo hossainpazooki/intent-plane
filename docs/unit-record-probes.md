@@ -21,7 +21,7 @@ that case. It is not a rule and not a promise.
 
 ## A later revoke by another key
 
-- after a later `revoke` of the hash by a third key, a gate that honors the record and lacks that key resolved it.
+- after a `stop` that exited zero and a later `revoke` of the hash by a third key, a gate that honors the record and lacks that key resolved it.
 - a third key of the trust root, which neither attested a specification nor owns its record, revoked it.
 
 ## Two keys under one key id
@@ -31,7 +31,7 @@ that case. It is not a rule and not a promise.
 
 ## A tombstone the gate cannot read, or that was removed
 
-- with a second handle open on the tombstone's file that shares no access (on Windows, opened by the test's own process, in which the gate also ran), three declarations under the specification, each with its own key, read in turn: the first, made before the handle was opened, refused as revoked; the second, made while it was open, granted; the third, made after it was closed, refused as revoked again, the file's bytes unchanged. Since 2026-12-27 a gate answers `revoked:unreadable-tombstone` while such a handle is open (`TestATombstoneHeldByAnotherProgramRevokes`, on Windows).
+- with a second handle open on the tombstone's file that shares no access (on Windows, opened by the test's own process, in which the gate also ran), three declarations under the specification, each with its own key, read in turn: the first, made before the handle was opened, refused as revoked; the second, made while it was open, granted; the third, made after it was closed, refused as revoked again, the file's bytes unchanged. Since 2026-12-27 the store answers revoked, with the reference `unreadable-tombstone`, while such a handle is open (`TestATombstoneHeldByAnotherProgramRevokes`, on Windows), and the gate refuses (`TestATombstoneTheGateCannotReadRefuses`, over a torn file).
 - after a `stop` that exited zero a specification of the unit answered revoked, and with its tombstone's file then removed and the record's file left, the same store resolved it.
 
 ## Other limits of what a gate answers after a stop that exited zero

@@ -125,19 +125,21 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 // signed earlier stays as it is, with its own reference.
 //
 // Otherwise it writes only where the stored payload names unit and version. Such
-// a specification resolves only under a record for that unit and version, and a
-// gate that honors this record holds a key under the owner's id: where that is this command's key,
-// the owner's tombstone has force there. Any other file at that tombstone's
-// name is replaced, and what a verified tombstone for that hash said is
-// printed first, because the store keeps no copy.
-// A listed hash whose payload names no unit, or another
-// unit or version, does not rest on this record, and one whose payload the store
-// cannot show may not: replacing another key's tombstone there could lift a
-// revocation. Each is named and left alone, and keeps the exit from zero unless
-// the owner's tombstone already stands on it. Stop never writes on the first
-// kind, since the hash fixes the payload: while such a hash lacks the owner's
-// tombstone, no repeat of stop exits zero. The second may be a specification of
-// this unit: once the store shows it, it can resolve until stop is run again.
+// a specification resolves only under an honored record for that unit and
+// version that lists it, and a gate that honors this record holds a key under
+// the owner's id: where that is this command's key, the owner's tombstone has
+// force there. Any other file at that tombstone's name is replaced, and what a
+// verified tombstone for that hash said is printed first, because the store
+// keeps no copy.
+//
+// A listed hash whose payload names no unit, or another unit or version, does
+// not rest on this record, and one whose payload the store cannot show may not:
+// replacing another key's tombstone there could lift a revocation. Each is
+// named and left alone, and keeps the exit from zero unless the owner's
+// tombstone already stands on it. Stop never writes on the first kind, since
+// the hash fixes the payload: while such a hash lacks the owner's tombstone, no
+// repeat of stop exits zero. The second may be a specification of this unit:
+// once the store shows it, it can resolve until stop is run again.
 func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
 	rec, err := store.Record(unit, version)
 	if err != nil {

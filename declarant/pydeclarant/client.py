@@ -38,9 +38,10 @@ class Result:
     feed_records: list = field(default_factory=list)
 
 
-# DEFAULT_TIMEOUT bounds one declarant HTTP call (section 2.7 client-timeout
-# rule, mirrored by Go's DefaultTimeout): a hung gate hangs the one call,
-# never the declarant forever. An unbounded client is an explicit caller
+# DEFAULT_TIMEOUT bounds each wait on the connection of one declarant HTTP
+# call (section 2.7 client-timeout rule; Go's DefaultTimeout bounds the whole
+# request): a gate that goes silent ends the call, and an answer that keeps
+# arriving slowly can take longer. An unbounded client is an explicit caller
 # opt-in (timeout=None), never the default.
 DEFAULT_TIMEOUT = 30.0
 
@@ -75,8 +76,8 @@ _OPENER = urllib.request.build_opener(_NoRedirectHandler)
 
 class Client:
     """Mirror of Go client.Client. declare() drops the Go ctx param - Python
-    has no context.Context; the honest equivalent is the per-call timeout on
-    the Client (see __init__)."""
+    has no context.Context; the nearest thing is the Client's timeout, which
+    bounds each wait on the connection (see DEFAULT_TIMEOUT)."""
 
     def __init__(self, base_url: str, timeout: float | None = DEFAULT_TIMEOUT):
         self.base_url = base_url        # gate origin, e.g. "http://127.0.0.1:8080"; no trailing slash
@@ -84,8 +85,8 @@ class Client:
 
     def declare(self, r: Request) -> Result:
         """Mirror Go Client.Declare. No ctx param - Python has no
-        context.Context; the honest equivalent is the per-call timeout
-        configured on this Client (see __init__).
+        context.Context; the nearest thing is the timeout configured on this
+        Client, which bounds each wait on the connection.
 
         Order pin (the httptest mirror in test_client.py proves this): the
         POST to /v2/intents happens first; on the 500 edge, the GET to
@@ -108,7 +109,7 @@ class Client:
         except urllib.error.HTTPError as err:
             # Includes a declined 3xx (see _NoRedirectHandler): a redirect is
             # not an authorization, so it falls through to the unexpected-
-            # status path below like any other non-200.
+            # status path below.
             status = err.code
             err.read()  # discard body, mirror io.Copy(io.Discard, ...)
             err.close()
