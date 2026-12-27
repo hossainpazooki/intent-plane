@@ -19,8 +19,8 @@ the terminal — no asynchronous state machine to build. Refusal reasons form a
 table first), so the framework switches on stable strings and version skew
 fails loudly (`DisallowUnknownFields`: any speculative extra field is a 400).
 
-The declarant supplies: `episode_seed` (determinism source — derive it, never
-random it), the idempotency key and scope, the spec's content address
+The declarant supplies: `episode_seed` (a new one for each declaration, a retry
+included: the gate answers a seed it has seen with a 400), the idempotency key and scope, the spec's content address
 (`intent_spec_hash`), and optionally a `spec_envelope` (the hybrid wire path
 for attested specs). Criteria never ride the wire — the field does not exist.
 
