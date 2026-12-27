@@ -77,7 +77,7 @@ which is the honest boundary of that lane.
 
 The quickstart proves the *gate* half live. The seats themselves — authoring,
 authority, control, which live in the plane table at `planetable/` — are
-covered by `go test ./treasury` (`flow_test.go`),
+covered by `go test -count=1 ./treasury` (`flow_test.go`),
 which takes the **maker-checker chain as the unit**: one linear test builds
 the real seat binaries and execs them exactly as an operator would (no
 production code was refactored for testability), running

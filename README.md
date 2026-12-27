@@ -403,7 +403,8 @@ acceptance test. Unit records are built, test-grade (`CONTRACT.md` §2.6): a
 signed record for a unit and a record version, a resolution rule that asks for
 that record, a `stop` command for the record's owner, and a read-only command
 from a grant to the unit its specification names. What is claimed of them,
-with its limits and its tests, is `CONTRACT.md` §5.4 claim 22.
+with its tests, is `CONTRACT.md` §5.4 claim 22, and limits known of it are
+listed there and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md).
 The idea of a unit and of who answers for it is from "The Unit of Governance:
 Mapping Accountability for Agentic AI" (World Economic Forum, December 2026,
 p. 5), and no conformance to it is claimed.
