@@ -203,8 +203,9 @@ func TestUnitsListsRecordNamesInOrder(t *testing.T) {
 }
 
 // TombstoneOf adds the signer and nothing else: it finds a tombstone exactly
-// when RevokedRef does, with the same reference.
-func TestTombstoneOfAgreesWithRevokedRef(t *testing.T) {
+// when RevokedRef finds a verified one, with the same reference. Over a file
+// that says nothing readable RevokedRef answers revoked, and there is no signer.
+func TestTombstoneOfNamesASignerOfWhatRevokedRefVerified(t *testing.T) {
 	keys := newKeys(t, 2)
 	key, stranger := keys[0], keys[1]
 	h, other := strings.Repeat("a", 64), strings.Repeat("b", 64)
@@ -225,7 +226,8 @@ func TestTombstoneOfAgreesWithRevokedRef(t *testing.T) {
 		{"signed by a key outside the root", tomb(stranger, h, "r"), false, ""},
 		{"naming another hash", tomb(key, other, "r"), false, ""},
 		{"another payload type", specType, false, ""},
-		{"torn", tomb(key, h, "r")[:40], false, ""},
+		{"torn", tomb(key, h, "r")[:40], false, unreadable},
+		{"empty", nil, false, unreadable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -235,8 +237,11 @@ func TestTombstoneOfAgreesWithRevokedRef(t *testing.T) {
 			}
 			ref, keyid, ok := s.TombstoneOf(h)
 			wasRef, was := s.RevokedRef(h)
-			if ok != tc.want || ok != was || ref != wasRef || ref != tc.ref {
-				t.Fatalf("TombstoneOf = %q, %v; RevokedRef = %q, %v; want %q, %v", ref, ok, wasRef, was, tc.ref, tc.want)
+			if was != (tc.want || tc.ref == unreadable) || wasRef != tc.ref {
+				t.Fatalf("RevokedRef = %q, %v; want the reference %q", wasRef, was, tc.ref)
+			}
+			if ok != tc.want || ok && ref != wasRef || !ok && ref != "" {
+				t.Fatalf("TombstoneOf = %q, %v; RevokedRef = %q, %v; want found %v", ref, ok, wasRef, was, tc.want)
 			}
 			if ok && keyid != key.KeyID {
 				t.Fatalf("signer = %s, want %s", keyid, key.KeyID)

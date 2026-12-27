@@ -329,7 +329,8 @@ func (s *Store) StoredUnit(hash string) (unit UnitRef, named bool, err error) {
 
 // TombstoneOf returns the reference of the verified tombstone for hash and the
 // key id of one signer, the first whose signature verifies. It finds one exactly
-// when RevokedRef does; it adds only that key id.
+// when RevokedRef finds a verified one, and adds only that key id. A tombstone
+// it cannot read it does not find, where RevokedRef answers revoked.
 func (s *Store) TombstoneOf(hash string) (ref, keyid string, ok bool) {
 	if !hashRe.MatchString(hash) {
 		return "", "", false
@@ -357,7 +358,7 @@ func (s *Store) TombstoneOf(hash string) (ref, keyid string, ok bool) {
 // carries a signature under keyid that verifies with the key the trust root
 // holds for that id. A tombstone may carry several signatures, and TombstoneOf
 // names only the first signer it can check, so whether one key signed is asked
-// here. The file is read by the tests RevokedRef applies.
+// here. A tombstone it cannot read it does not find.
 func (s *Store) TombstoneBy(hash, keyid string) (ref string, ok bool) {
 	if !hashRe.MatchString(hash) {
 		return "", false

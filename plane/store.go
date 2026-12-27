@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -103,21 +104,33 @@ func (s *Store) Revoke(tomb Envelope) (RevocationPayload, error) {
 	return rp, nil
 }
 
-// RevokedRef returns (ref, true) iff a VERIFIED revocation tombstone exists
-// for hash. An unverifiable tombstone is ignored (it is not a revocation; it
-// is litter) — but the spec it fails to revoke still only authorizes if its
+// unreadableTombstone is the reference RevokedRef gives where a file stands at
+// a tombstone's name and what it says cannot be read.
+const unreadableTombstone = "unreadable-tombstone"
+
+// RevokedRef returns (ref, true) if a verified revocation tombstone exists for
+// hash, and (unreadableTombstone, true) if a file is there that cannot be read
+// or does not parse as an envelope: locked, not permitted, or torn while Revoke
+// writes it. What such a file says is unknown, and unknown never authorizes. An
+// envelope that parses and does not verify is ignored (it is not a revocation;
+// it is litter) — but the spec it fails to revoke still only authorizes if its
 // own envelope verifies.
 func (s *Store) RevokedRef(hash string) (string, bool) {
 	if !hashRe.MatchString(hash) {
 		return "", false
 	}
-	raw, err := os.ReadFile(s.path(hash, ".revoked.json"))
+	file := s.path(hash, ".revoked.json")
+	raw, err := os.ReadFile(file)
 	if err != nil {
-		return "", false
+		// Asked of the name itself, so that a link whose target is gone is a file.
+		if _, err := os.Lstat(file); errors.Is(err, fs.ErrNotExist) {
+			return "", false
+		}
+		return unreadableTombstone, true
 	}
 	var tomb Envelope
 	if err := json.Unmarshal(raw, &tomb); err != nil {
-		return "", false
+		return unreadableTombstone, true
 	}
 	payload, _, err := tomb.Verify(s.root, RevocationPayloadType)
 	if err != nil {
