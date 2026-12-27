@@ -154,7 +154,7 @@ def test_basis_absent_key_when_none():
 
 def test_default_facts_are_empty_fail_closed() -> None:
     """A scorer booted with no facts knows nothing: every criterion is
-    UNEVALUABLE. Demo facts live in a sibling facts file, injected via
+    UNEVALUABLE. Facts are the deployment's own, injected via
     SCORER_FACTS_JSON — never baked into core."""
     from fastapi.testclient import TestClient
 

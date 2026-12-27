@@ -1,8 +1,8 @@
 package contractcheck
 
 // Core-neutrality gate (repositioning design 2026-08-03 §7): core/ is the
-// domain-agnostic intent plane; treasury vocabulary lives only under
-// treasury/. "settlement" is ruled CORE vocabulary (the generic
+// domain-agnostic intent plane, and the vocabulary of a payments domain has no
+// place in it. "settlement" is ruled CORE vocabulary (the generic
 // consequence-commit named by invariants 4-5) and is deliberately not listed.
 //
 // Exemptions, each byte-pinned or fixture-coupled — NOT judgment calls:
@@ -61,7 +61,7 @@ func TestCoreNeutrality(t *testing.T) {
 			return err
 		}
 		if m := treasuryNouns.Find(b); m != nil {
-			t.Errorf("%s: treasury noun %q in core/ — domain vocabulary belongs under treasury/ (design 2026-08-03 §7)", relSlash, string(m))
+			t.Errorf("%s: treasury noun %q in core/ — domain vocabulary does not belong in core/ (design 2026-08-03 §7)", relSlash, string(m))
 		}
 		return nil
 	})
