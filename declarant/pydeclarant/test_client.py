@@ -153,6 +153,22 @@ def test_declare_400_is_sdk_bug():
     assert res.terminal is None
 
 
+def test_declare_400_is_not_followed_by_a_feed_read():
+    # A seed that was declared before is a 400 (CONTRACT.md section 2.2), and
+    # the feed holds the first declaration's ACHIEVED under the same intent id.
+    # Read, it would authorize a call that was refused.
+    iid = intent_id("golden-episode")
+    achieved = {"seq": 2, "intent_seq": 1, "intent_id": iid, "type": "ACHIEVED", "detail": iid,
+                "idempotency_key": "k", "intent_spec_hash": "h", "trajectory_hash": "th"}
+    feed_body = json.dumps({"intent_id": iid, "events": [achieved]}).encode("utf-8")
+    routes = {"post_intents": (400, b"declared before"), "get_events": (200, feed_body)}
+    with _running_server(routes) as (client, calls):
+        res = client.declare(golden_request())
+    assert res.class_ == SDK_BUG
+    assert res.feed_consulted is False and res.terminal is None
+    assert len(calls) == 1
+
+
 def test_declare_500_consults_feed_before_deciding():
     # THE ORDER PIN: the 500-edge must GET the per-intent feed before it
     # decides, and the decision must reflect the feed's committed terminal.

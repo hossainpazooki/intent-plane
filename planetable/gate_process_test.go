@@ -40,7 +40,7 @@ type gateProcess struct {
 // startGate runs the gate binary with env added to a clean environment, on a
 // port that was free a moment before, and returns once it answers /healthz. A
 // port that was taken in between is given up for another, three times at most.
-// The process is ended and waited for when the test ends, however it ends.
+// The process is ended and waited for when the test function returns or fails.
 func startGate(t *testing.T, bin string, env ...string) *gateProcess {
 	t.Helper()
 	for attempt := 1; ; attempt++ {

@@ -120,7 +120,9 @@ func (g *Gate) revokedRef(hash string) (string, bool) {
 //     Result.AchievedSeq to that record's GlobalSeq. Nothing settles in-process.
 //
 // Any feed.Append error aborts: the partial Result built so far is returned with
-// a non-nil error; no terminal guarantee is implied. Determinism: per-intent
+// a non-nil error; no terminal guarantee is implied. One of them is a refusal:
+// durable.ErrDeclaredBefore, for an intent id the feed already holds. It comes
+// from the first append, before any scoring and before any key is reserved. Determinism: per-intent
 // Events and TrajectoryHash are byte-identical across independent runs;
 // GlobalSeq never enters Events or the hash.
 func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {

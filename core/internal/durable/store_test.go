@@ -129,7 +129,8 @@ func TestSinceCursorAndTypeFilter(t *testing.T) {
 
 	types := []string{"DECLARED", "SCORED", "ACHIEVED", "DECLARED", "SCORED", "ACHIEVED"}
 	for i, typ := range types {
-		mustAppend(t, s, Record{IntentSeq: i, IntentID: "intent-a", Type: typ, Detail: "d"})
+		id := []string{"intent-a", "intent-b"}[i/3] // an intent is declared once
+		mustAppend(t, s, Record{IntentSeq: i % 3, IntentID: id, Type: typ, Detail: "d"})
 	}
 
 	// Cursor exactness: since=2 returns seq 3..6 only, ascending.
