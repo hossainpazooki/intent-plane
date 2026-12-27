@@ -1,4 +1,4 @@
-// Seat-owned tests for the authoring chassis. Like treasury/flow_test.go they
+// Seat-owned tests for the authoring chassis. Like planetable/flow_test.go they
 // build the REAL binary and exec it: no production code is imported from
 // this package main, and none was refactored for testability.
 package main_test

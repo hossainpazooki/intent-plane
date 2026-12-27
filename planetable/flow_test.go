@@ -27,7 +27,7 @@
 // plant-red runs (inject the defect into a temp copy, watch this test fail),
 // carried out when the claim was first written on 2026-08-12 and recorded in
 // the claim row this test backs — green-on-first-run alone proves nothing.
-package treasury
+package planetable
 
 import (
 	"crypto/sha256"
@@ -51,7 +51,7 @@ var (
 
 // TestMain builds the two seat binaries once; every leg execs them as built.
 func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "treasury-flow-bin")
+	dir, err := os.MkdirTemp("", "planetable-flow-bin")
 	if err != nil {
 		panic(err)
 	}
@@ -61,7 +61,7 @@ func TestMain(m *testing.M) {
 	}
 	authoringBin = filepath.Join(dir, "authoring"+exe)
 	controlBin = filepath.Join(dir, "control"+exe)
-	for bin, pkg := range map[string]string{authoringBin: "../planetable/authoring", controlBin: "../planetable/control"} {
+	for bin, pkg := range map[string]string{authoringBin: "./authoring", controlBin: "./control"} {
 		out, err := exec.Command("go", "build", "-o", bin, pkg).CombinedOutput()
 		if err != nil {
 			panic("build " + pkg + ": " + err.Error() + "\n" + string(out))
