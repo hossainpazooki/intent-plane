@@ -7,13 +7,15 @@ framework dependency (langchain_core, fastmcp, ...) may ever appear here.
 
 from __future__ import annotations
 
+import dataclasses
+
 from declare import PROCEED
 
 
 # Adapter-level refusal (CONTRACT.md section 2.7, framework-adapter
-# paragraph): a Proceed read back from the 500-edge feed consult is a
-# HISTORICAL ACHIEVED -- the consequence already fired once. Layered on top
-# of declare.py's closed class table, not part of it.
+# paragraph): a Proceed read back from the 500-edge feed consult. The action
+# was authorized; whether it ran is not known from here, and this call did not
+# run it. Layered on top of declare.py's closed class table, not part of it.
 ALREADY_ACHIEVED = "ALREADY_ACHIEVED"
 
 
@@ -49,7 +51,7 @@ RETRY_GUIDANCE = {
     "REVOKED": "only after a fresh attestation",
     "FACT_DRIFT": "retry permitted; the key was not reserved",
     "ALREADY_RESERVED": "NEVER retry with intent to execute; reconcile from the feed by key",
-    ALREADY_ACHIEVED: "already achieved on a prior attempt; the consequence fired once -- recover the outcome from the feed, never re-execute",
+    ALREADY_ACHIEVED: "the gate authorized this action, but its answer did not come back with this call, so this call did not execute it -- establish from your own records whether the action ran, never re-execute on this refusal",
     "INDETERMINATE": "no terminal observed and the feed decided nothing; investigate before retry",
     "UNKNOWN": "outside the closed vocabulary; surface, no auto-retry",
 }
@@ -60,15 +62,14 @@ def require_fresh_proceed(res) -> None:
     execute; otherwise raise IntentRefused. Execution requires a Proceed
     that arrived on THIS call's own synchronous response (HTTP 200 with a
     decoded terminal). A Proceed read back from the 500-edge feed consult
-    is a HISTORICAL ACHIEVED -- the consequence already fired once, and
-    re-firing it would break at-most-once at the adapter layer."""
+    says that the action was authorized, not that it ran: the answer was
+    lost on its way to the call that asked, and that call executed nothing.
+    Executing on a record read back could run one action twice."""
     if res.class_ == PROCEED:
         if res.http_status == 200 and res.terminal is not None:
             # A fresh synchronous authorization: execute, once.
             return
-        # A Proceed read back from the 500-edge feed consult is a
-        # HISTORICAL ACHIEVED: the consequence already fired once.
-        # Re-firing it here would break at-most-once at this layer.
+        # Read back from the feed: authorized, and not executed by this call.
         raise IntentRefused(
             ALREADY_ACHIEVED, "ACHIEVED", "",
             False, RETRY_GUIDANCE[ALREADY_ACHIEVED],
@@ -81,3 +82,75 @@ def require_fresh_proceed(res) -> None:
         res.same_key_retry_safe,
         RETRY_GUIDANCE.get(res.class_, RETRY_GUIDANCE["UNKNOWN"]),
     )
+
+
+# --- what the framework adapters share: a default that may be new each time ---
+
+# The default factories that give the same value on every call.
+PLAIN_FACTORIES = (list, dict, set, tuple, frozenset)
+
+
+def _of(given, *names):
+    """What the caller gave under one of `names`; None where that cannot be
+    followed, two of them given at once included."""
+    if not isinstance(given, dict):
+        return None
+    under = {name for name in names if isinstance(name, (str, int)) and name in given}
+    return given[under.pop()] if len(under) == 1 else None
+
+
+def fresh_default_left_out(value, given=None, path=""):
+    """The first field, nested ones included, that the caller left out and
+    whose default_factory may give another value on the next call; None when
+    there is none. `value` is a parsed pydantic model, v1 or v2, read by its
+    own attributes so that this module imports no pydantic; `given` is the raw
+    input it was parsed from. A dataclass does not say what it was given, so
+    that is read there, and one whose raw input cannot be followed counts as
+    left out. No factory is judged by calling it. Beside those, a list, a tuple, a
+    set and a dict are looked into, and a container of another kind is not."""
+    kind = type(value)
+    fields = getattr(kind, "model_fields", None)
+    if fields is None:
+        fields = getattr(kind, "__fields__", None)  # pydantic v1
+    if isinstance(fields, dict):
+        given = vars(given) if type(given) is kind else given  # handed over ready made
+        named = getattr(value, "model_fields_set", None)
+        if named is None:
+            named = value.__fields_set__  # pydantic v1
+        for name, field in fields.items():
+            if name in named:
+                found = fresh_default_left_out(getattr(value, name), _of(
+                    given, name, getattr(field, "validation_alias", None), field.alias), path + name + ".")
+                if found:
+                    return found
+            elif field.default_factory is not None and field.default_factory not in PLAIN_FACTORIES:
+                return path + name
+        return None
+    if dataclasses.is_dataclass(value):
+        ready = type(given) is type(value)  # handed over ready made: all of it is given
+        parts = []
+        for part in dataclasses.fields(value):
+            if ready or (isinstance(given, dict) and part.name in given):
+                raw = getattr(given, part.name, None) if ready else given[part.name]
+                parts.append((getattr(value, part.name, None), raw, path + part.name + "."))
+                continue
+            factory = getattr(part.default, "default_factory", None)  # pydantic's own Field()
+            if part.default_factory is not dataclasses.MISSING:
+                factory = part.default_factory
+            if factory is not None and factory not in PLAIN_FACTORIES:
+                return path + part.name
+            if getattr(value, part.name, None) is not part.default:
+                # Given in a way that cannot be followed, by an alias for one.
+                parts.append((getattr(value, part.name, None), None, path + part.name + "."))
+    elif isinstance(value, dict):
+        parts = [(item, _of(given, key, str(key)), path) for key, item in value.items()]
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        raws = given if isinstance(given, (list, tuple)) and len(given) == len(value) else [None] * len(value)
+        parts = [(item, raw, path) for item, raw in zip(value, raws)]
+    else:
+        return None
+    for item, raw, at in parts:
+        found = fresh_default_left_out(item, raw, at)
+        if found:
+            return found
+    return None
