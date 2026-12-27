@@ -1,7 +1,7 @@
 // Package authority holds every private-key operation of the plane: key
 // generation and envelope signing. ONLY the plane table's control seat
-// (planetable/control) may import it; the contractcheck key-possession
-// boundary (TestKeyPossessionBoundary) pins that planetable/authoring and ALL
+// (planetable/control) may import it in production code; the contractcheck
+// key-possession boundary (TestKeyPossessionBoundary) pins that planetable/authoring and ALL
 // of core/ + plane/ structurally cannot — "holds no keys" as a code-graph
 // fact. The deployment-graph half of that claim (workload identity) remains
 // ROADMAP R2 and is NOT claimed here.

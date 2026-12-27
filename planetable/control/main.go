@@ -125,8 +125,8 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 // signed earlier stays as it is, with its own reference.
 //
 // Otherwise it writes only where the stored payload names unit and version. Such
-// a specification resolves under this record alone, and a gate that honors the
-// record holds a key under the owner's id: where that is this command's key,
+// a specification resolves only under a record for that unit and version, and a
+// gate that honors this record holds a key under the owner's id: where that is this command's key,
 // the owner's tombstone has force there. Any other file at that tombstone's
 // name is replaced, and what a verified tombstone for that hash said is
 // printed first, because the store keeps no copy.

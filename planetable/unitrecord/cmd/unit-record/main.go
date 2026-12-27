@@ -1,8 +1,8 @@
 // Command unit-record prints what a spec store and a feed hold about unit
 // records (CONTRACT.md §2.6). It only reads, opens no file of the store itself
 // but asks package plane, holds no keys and concludes nothing: a tombstone's reference is free text that any trust-root key can
-// write, so this command prints each answer of the store and, of a tombstone
-// for that hash that verifies under the trust root it is given, one signer
+// write, so this command prints each answer of the store and, for each hash an
+// honored record lists, of a tombstone that verifies under the trust root it is given, one signer
 // (the first whose signature verifies); otherwise it prints no tombstone
 // line. It leaves what they mean to the reader.
 //

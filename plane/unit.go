@@ -327,9 +327,9 @@ func (s *Store) StoredUnit(hash string) (unit UnitRef, named bool, err error) {
 	return *p.Unit, true, nil
 }
 
-// TombstoneOf returns the reference and the signing key id of the verified
-// tombstone for hash. It finds one exactly when RevokedRef does; it adds only
-// who signed.
+// TombstoneOf returns the reference of the verified tombstone for hash and the
+// key id of one signer, the first whose signature verifies. It finds one exactly
+// when RevokedRef does; it adds only that key id.
 func (s *Store) TombstoneOf(hash string) (ref, keyid string, ok bool) {
 	if !hashRe.MatchString(hash) {
 		return "", "", false
