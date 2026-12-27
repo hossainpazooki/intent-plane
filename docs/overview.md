@@ -52,8 +52,8 @@ Fail-closed is a posture, and these are its teeth:
 
 - **Anything unevaluable.** Missing data, an unsigned, revoked, or thin
   spec, an unreachable scorer — all deny. "Cannot evaluate" never collapses
-  into a pass, and an empty criteria set refuses rather than vacuously
-  granting.
+  into a pass, a revocation that cannot be read counts as one, and an empty
+  criteria set refuses rather than vacuously granting.
 - **Duplicates.** The idempotency key is *derived* from
   the action's canonicalized identity, never remembered: an elided default
   and an explicit one, `500` and `500.0`, a nested object left empty and

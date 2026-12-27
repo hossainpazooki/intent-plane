@@ -22,7 +22,8 @@ holds no keys and cannot sign, publish, or activate anything; nothing becomes
 enforceable until a designated attester signs it — maker-checker discipline
 applied to what automated agents act on. Attested artifacts are sealed and
 revocable: a signed tombstone withdraws authority, the withdrawal is itself
-part of the record, and a tombstone signed by any other key does not revoke.
+part of the record, and a tombstone signed by a key outside the trust root does
+not revoke. A tombstone that cannot be read does (`CONTRACT.md` §2.6).
 This claim's structural half is an import-graph fact, in two parts. **The
 core holds no signing seat**: `core/` and `plane/` are verification-only and
 import no application package (`TestImportBoundary`), so the SDK verifies
@@ -170,7 +171,8 @@ at-most-once holds end to end.
   store alone, and only under the unit record filed there for its unit and
   version that lists it and is signed by the owner key it names, as the gate's
   trust root holds that key (`CONTRACT.md` §2.6). Everything else is unattested
-  and refuses before scoring. A verified tombstone wins over every other outcome.
+  and refuses before scoring. A verified tombstone, or one that cannot be read,
+  wins over every other outcome.
 - **Terminals.** `ACHIEVED` (one byte-exact record), `FAILED` at scoring,
   `FAILED_AT_DISPATCH` at the edge (volatile drift, idempotency collision,
   or revocation — the cause class names where the error entered), and

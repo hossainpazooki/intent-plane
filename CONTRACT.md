@@ -579,7 +579,8 @@ tombstone; a stranger-signed tombstone does not revoke). No wallclock
 anywhere. Publish is verify-then-write: unverifiable envelopes never enter.
 
 **Resolution (hybrid rule).** Given a declared `intent_spec_hash` and an
-optional wire `spec_envelope`: (1) a verified tombstone ⟹ `RevokedError`;
+optional wire `spec_envelope`: (1) a verified tombstone, or a file at the
+tombstone's name that cannot be read, below ⟹ `RevokedError`;
 (2) the store's envelope, if it verifies against the trust root AND its
 payload hashes to the claimed hash ⟹ resolve, source `store`, except for a
 unit specification, below; (3) a wire
@@ -634,7 +635,7 @@ the record's name exists. So a record that appears under its name was written wh
 replaces one. The store has no call
 that changes or removes a record.
 
-**Resolution.** Step (1) of the hybrid rule is unchanged: a verified tombstone ⟹ `RevokedError`. Then:
+**Resolution.** Step (1) of the hybrid rule comes first, for a unit specification too. Then:
 
 | Row | State | `Resolve` |
 |---|---|---|
@@ -643,9 +644,15 @@ that changes or removes a record.
 | C3 | as C2, but the record for `(U, n)` is not honored (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
 | C4 | step (3) is reached and the wire envelope's payload is a unit specification | `ErrUnattested`: a unit specification never resolves from the wire |
 
-`RevokedRef`, tombstones and their meaning are unchanged, for every specification. A tombstone has force at a
-gate only while a key that signed it is in that gate's trust root, and whoever can write the store's folder
-can replace or remove any file in it; the plane trusts that folder's writers.
+Tombstones mean the same for every specification, one of a unit or not. **A file at a tombstone's name that
+cannot be read counts as a revocation (2026-12-27):** where the gate finds a file there and cannot read it
+(another program holds it, or access is denied), or it does not parse as an envelope (it is empty, or torn while
+it is written), the specification is revoked with the reference `unreadable-tombstone`, at declaration and at
+the dispatch edge. Before, the gate took such a file for no tombstone and granted. An envelope that parses and
+does not verify is ignored, as before. No key is reserved, so the same call can be made again once the file
+reads or is gone. A tombstone has force at a gate only while a key that signed it is in that gate's trust root,
+and whoever can write the store's folder can replace or remove any file in it; the plane trusts that folder's
+writers.
 
 **The seats** (`planetable/control`): `attest-record` signs a record draft and refuses unless its key's id is
 the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honored record for a unit
@@ -711,7 +718,7 @@ section is the normative text it is held to.
 | `FAILED`, `unevaluable:invalid-posture` / `unevaluable:empty-criteria` / `unevaluable:invalid-volatility:<name>` | `SpecDefect` | route to the spec owner; never retry unchanged |
 | `FAILED`, `unevaluable:human-judgment:<name>` | `HumanJudgment` | after a human resolves it (new attestation) |
 | `FAILED`, `unevaluable:<criterion>` | `Unevaluable` | backoff retry; never treat as pass |
-| `FAILED` or `FAILED_AT_DISPATCH`, `revoked:<ref>` | `Revoked` | only after a fresh attestation |
+| `FAILED` or `FAILED_AT_DISPATCH`, `revoked:<ref>` | `Revoked` | only after a fresh attestation (for `revoked:unreadable-tombstone` that is stricter than needed: the key is free, and the call can be made again once the file reads, §2.6) |
 | `FAILED_AT_DISPATCH`, `volatile-recheck:<name>` | `FactDrift` | permitted (the key was NOT reserved) |
 | `FAILED_AT_DISPATCH`, `idempotency-collision` | `AlreadyReserved` | NEVER with intent to execute; reconcile from the feed by key |
 | `FAILED`, joined criterion names (no `unevaluable:`/`revoked:` prefix) | `PolicyDenied` | permitted after facts change |
@@ -740,19 +747,22 @@ is caller guidance layered on top of it.
   the default.
 - **Redirects are NEVER followed (2026-08-20).** A 301/302/303 answer to a
   declaration makes an ordinary HTTP client downgrade the POST to GET and
-  DROP the declaration body, so the redirect target receives no
-  declaration at all — and an `ACHIEVED`-shaped 200 from that target would
-  then be read as a fresh authorization for a call that was never
-  declared. Both SDK clients therefore decline redirects (Go:
-  `CheckRedirect` returning `http.ErrUseLastResponse`; Python: an opener
-  whose redirect handler declines), and a 3xx is treated like any other
-  non-200 status: the per-intent feed is consulted BEFORE anything is
-  decided, and an unreachable feed decides nothing (`Indeterminate`). The
-  realistic trigger is infrastructural rather than adversarial — an
-  https-upgrade redirect, a moved path, or a proxy in front of the gate
-  silently converting "declaring" into "not declaring". Found by the
-  2026-08-20 mutation pass, in BOTH clients, after the LangChain adapter
-  had already shipped on top of them.
+  DROP the declaration body, so the redirect target receives no declaration
+  at all — and an `ACHIEVED`-shaped 200 from that target would then be read
+  as a fresh authorization for a call that was never declared. Both SDK
+  clients therefore decline redirects (Go: `CheckRedirect` returning
+  `http.ErrUseLastResponse`; Python: an opener whose redirect handler
+  declines), the Go client also on an `http.Client` of the caller's own, of
+  which it uses the timeout, the transport and the cookie jar and not the
+  redirect policy (2026-12-27; a `Transport` that follows redirects by
+  itself is not seen), and a 3xx is treated like any other non-200 status:
+  the per-intent feed is consulted BEFORE anything is decided, and an
+  unreachable feed decides nothing (`Indeterminate`). The realistic trigger
+  is infrastructural rather than adversarial — an https-upgrade redirect, a
+  moved path, or a proxy in front of the gate silently converting
+  "declaring" into "not declaring". Found by the 2026-08-20 mutation pass,
+  in BOTH clients, after the LangChain adapter had already shipped on top
+  of them.
 
 **The discipline ships as code twice (Python twin added 2026-08-18):**
 `declarant/` (Go, the reference) and `declarant/pydeclarant/` (Python twin,
@@ -820,6 +830,9 @@ declared, for:
   ones keyed;
 - a tool with an argument named `config` or `run_manager`, which LangChain
   takes for itself and drops;
+- a tool with an argument named `args` or `kwargs` that has a default, unless
+  its function takes that name as its `*args` or `**kwargs`: LangChain does not
+  fill that default in, so leaving it out and giving it would be two actions;
 - a tool that takes LangChain's id of the call, which is new each time;
 - a tool with an injected argument that its `args_schema` does not name, or
   gives an alias, where LangChain sees the mark. It does not see one that the
@@ -831,17 +844,20 @@ A call is refused before any declaration when it leaves out a field, one of a
 model or dataclass nested in it or in a list, tuple, set or dict included,
 whose `default_factory` is not `list`, `dict`, `set`, `tuple` or `frozenset`:
 such a default may be new each time, and a retry would then be a new action.
-The list below has the places where the adapter does not see one. No factory is
-judged by calling it, so one that always gives the same value is refused too;
-the caller gives the value. A call is also refused when its arguments are
-written differently a second time (a computed field that is new each time),
-when JSON does not write one of them (a `Decimal`, a date or a set as an
-argument of its own; inside a model they are written), and when a
+That holds for a model that is itself made from a default (`{}`, where pydantic
+checks defaults) and for a factory written in the annotation of a dataclass's
+field itself, too. The list below has the places where the adapter does not see
+one. No factory is judged by calling it, so one that always gives the same
+value is refused too; the caller gives the value. A call is also refused when
+its arguments are written differently a second time (a computed field that is
+new each time), when JSON does not write one of them (a `Decimal`, a date or a
+set as an argument of its own; inside a model they are written), and when a
 single-argument `Tool` is given another number of arguments.
 
 **RECORDED RESIDUAL — LangChain, and FAIL-OPEN.** One action still makes two
 keys, and can run twice, in these cases. The list is what was found and is not
-claimed to be complete:
+claimed to be complete: a default that is new each time can be hidden in other
+ways of this kind:
 
 - a value typed `Any`, `dict` or `int | float`, given as `500` and as `500.0`;
 - inside a model, a `Decimal` given as `5` and as `5.0`, one instant given in
@@ -849,12 +865,16 @@ claimed to be complete:
 - a default that is not of its field's own type (`100` for a `float`), left out
   and then given;
 - a default that may be new each time, left out where the adapter does not see
-  it: in a model held by a container of another kind, a `deque` for one; in a
-  model that is made from a default (`default_factory=dict`, or `{}`, with
-  `validate_default`); and in a standard dataclass whose annotation holds a
-  pydantic `Field` with the factory;
-- an argument named `args` or `kwargs` that has a default, left out and then
-  given, since LangChain does not fill it in;
+  it: in a model held by a container of another kind, a `deque` for one; in the
+  annotation of a `TypedDict`; in an annotation reached through a `type` alias,
+  of a model's field or a dataclass's; in that of a dataclass's field that also
+  has a pydantic `Field` as its value; and in that of a dataclass whose
+  annotations Python cannot read back;
+- a default that the program makes when it starts and that is another one at the
+  next start, such as a ready-made model with such a field, where the retry
+  comes from another process;
+- a field named `args` or `kwargs` of a function that takes that name as its own
+  `*args` or `**kwargs`, left out and then given by that name;
 - a value that a validator makes new on each call, which the adapter does not
   see, also where it writes over a default from a factory.
 
@@ -1084,7 +1104,7 @@ a **closed set** of reason cause classes:
 |---|---|---|
 | `volatile-recheck:<name>` | volatile fact drifted between scoring and dispatch | built |
 | `idempotency-collision` | key already reserved (near-duplicate) | built |
-| `revoked:<ref>` | the pinned spec was revoked between verification and dispatch | **ACTIVATED 2026-08-04** — the gate re-consults the revocation signal (the spec store's verified tombstones) at the dispatch edge (`gate.go` step 4a2, `TestRevokedBetweenVerifyAndDispatch`). The key is NOT reserved on this path. When the gate is built without a revocation checker, no signal reaches it — signal absence is not non-revocation being proven |
+| `revoked:<ref>` | the pinned spec was revoked between verification and dispatch, or a file at its tombstone's name cannot be read (`unreadable-tombstone`, §2.6) | **ACTIVATED 2026-08-04** — the gate re-consults the revocation signal (the spec store's verified tombstones) at the dispatch edge (`gate.go` step 4a2, `TestRevokedBetweenVerifyAndDispatch`). The key is NOT reserved on this path. When the gate is built without a revocation checker, no signal reaches it — signal absence is not non-revocation being proven |
 
 Revocation observed at the edge IS a volatile-fact drift, routed exactly as
 the reserved row recorded. **Adding any other cause class means amending this
@@ -1100,7 +1120,7 @@ four append `UNEVALUABLE` only, before any lifecycle transition):
 | `unevaluable:invalid-posture` | the attested payload's `enforcement_posture` is neither `enforce` nor `shadow` — the zero value never silently becomes enforce |
 | `unevaluable:human-judgment:<name>` | the attested payload carries an unresolved deliberately-unquantified obligation; abstention is the plane working (P6) |
 | `unevaluable:empty-criteria`, `unevaluable:invalid-volatility:<name>` | thin-spec defense (§4.2 step 1b) — attestation does not launder vacuity |
-| `revoked:<ref>` | a verified tombstone existed at declaration (resolver or live checker); the ref names it. Ordering: a revoked resolution WINS over unattested — collapsing it into `unevaluable:unattested-spec` would erase a fact the feed exists to witness (`TestRevokedResolutionWinsOverUnattested`) |
+| `revoked:<ref>` | a verified tombstone existed at declaration (resolver or live checker) and the ref names it, or a file at its name could not be read (`unreadable-tombstone`, §2.6). Ordering: a revoked resolution WINS over unattested — collapsing it into `unevaluable:unattested-spec` would erase a fact the feed exists to witness (`TestRevokedResolutionWinsOverUnattested`) |
 
 ---
 
@@ -1163,7 +1183,8 @@ preserving the per-intent `Seq` and `TrajectoryHash` exactly.
    terminal `FAILED`, reason `unevaluable:absent-key`, no settlement. Return.
 
    **1a2. Revocation-at-resolution.** `Resolution.RevokedRef != ""` (the
-   resolver found a verified tombstone) ⟹ append `REVOKED` detail `<ref>`,
+   resolver found a verified tombstone, or a file at its name that it could
+   not read, §2.6) ⟹ append `REVOKED` detail `<ref>`,
    terminal `FAILED`, reason `revoked:<ref>`. Revocation WINS over unattested
    (§3.3 ordering note).
 
@@ -1228,7 +1249,8 @@ preserving the per-intent `Seq` and `TrajectoryHash` exactly.
       event before the terminal transition. **Stable criteria are NOT
       re-scored.**)
    2. **Revocation re-check (4a2).** Re-consult the `RevocationChecker` at the
-      last moment before the consequence: a verified tombstone ⟹ append
+      last moment before the consequence: a verified tombstone, or a file at
+      its name that cannot be read (§2.6) ⟹ append
       `REVOKED`, transition to `FAILED_AT_DISPATCH`, reason `revoked:<ref>`,
       no settlement, **key NOT reserved** (re-declaring after a fresh
       attestation is legitimate). This is the §3.3 reserved cause class,
