@@ -1,14 +1,13 @@
 # Overview
 
-## Gate the call, four ways
+## Gate the call, two ways
 
 The gate sits at the tool-call seam, not in the prompt. Embed it once and
 every agent inherits it:
 
 ```python
 from client import Client
-from langchain_adapter import gate_tool                    # needs langchain-core
-from mcp_adapter import IntentGateMiddleware, gated_proxy  # needs fastmcp
+from langchain_adapter import gate_tool  # needs langchain-core
 from reporting_adapter import ReportIdentity, gate_submission  # stdlib only
 
 client = Client("http://127.0.0.1:8080")     # bounded, 30s per call, by default
@@ -17,15 +16,7 @@ client = Client("http://127.0.0.1:8080")     # bounded, 30s per call, by default
 gated = gate_tool(my_tool, client,
                   intent_spec_hash=SPEC_HASH, scope="per-actor", run_id=run_id)
 
-# (b) an MCP server you OWN — attach the middleware
-server.add_middleware(IntentGateMiddleware(
-    client, intent_spec_hash=SPEC_HASH, scope="per-actor", run_id=run_id))
-
-# (c) an MCP server you do NOT own — front it, unchanged
-gated = gated_proxy(backend, client,
-                    intent_spec_hash=SPEC_HASH, scope="per-actor", run_id=run_id)
-
-# (d) a regulatory-report submission — the plane never sees the report
+# (b) a regulatory-report submission — the plane never sees the report
 done = gate_submission(ReportIdentity(reporting_entity=LEI, uti=uti, action_type="VALU",
                                       rule_set=RULES, as_of="2026-08-21"),
                        lambda: tr.submit(xml), client,
@@ -35,10 +26,7 @@ done = gate_submission(ReportIdentity(reporting_entity=LEI, uti=uti, action_type
 The tool body runs **only** on a fresh synchronous `Proceed`. Everything
 else — a failed criterion, an unsigned or revoked spec, a duplicate action,
 an outage, an outcome outside the closed vocabulary — surfaces as a
-classified refusal with the body never called. Path (c) is the one the
-others cannot do: the fronted server never learns the gate exists, and a
-refused call never reaches it at all — governance imposed by the operator,
-with **no cooperation from the tool's owner**. Or skip the adapters and
+classified refusal with the body never called. Or skip the adapters and
 speak the wire directly: the Go and Python declarant SDKs are the same
 discipline as plain libraries ([`docs/integration.md`](integration.md)).
 
@@ -50,7 +38,7 @@ is laid out for both:
 | | who | their question | their artifact |
 |---|---|---|---|
 | **audit side** (the verifier) | the accountability function — audit, compliance, model risk, a counterparty's diligence | "prove what your agents did, without asking us to trust your code" | **`verifier/`**: a Go package + CLI and a stdlib-only Python twin that re-derive every record from the feed alone — import-pinned to run none of the gate's code |
-| **platform side** (the declarant) | the platform team wrapping the agent runtime ("how our agents call tools") | "one integration point, every agent inherits it" | **`declarant/`**: exact wire marshal, derived idempotency keys, a total terminal classification, the 500-edge feed consult — plus the LangChain, MCP, and regulatory-reporting adapters above, and a dict-shaped CDM `WorkflowStep` bridge |
+| **platform side** (the declarant) | the platform team wrapping the agent runtime ("how our agents call tools") | "one integration point, every agent inherits it" | **`declarant/`**: exact wire marshal, derived idempotency keys, a total terminal classification, the 500-edge feed consult — plus the LangChain and regulatory-reporting adapters above, and a dict-shaped CDM `WorkflowStep` bridge |
 
 The audit side *requires*; the platform side *satisfies the requirement* by
 embedding once. What connects them is not a report either side writes — it
@@ -66,18 +54,18 @@ Fail-closed is a posture, and these are its teeth:
   spec, an unreachable scorer — all deny. "Cannot evaluate" never collapses
   into a pass, and an empty criteria set refuses rather than vacuously
   granting.
-- **Duplicates, however spelled.** The idempotency key is *derived* from
+- **Duplicates.** The idempotency key is *derived* from
   the action's canonicalized identity, never remembered: an elided default
   and an explicit one, `500` and `500.0`, a nested object left empty and
-  spelled out — one action, one key, and the repeat is refused with the
-  consequence fired exactly once. That also makes replicas free: a retry
-  landing on a different instance derives the same key and is refused just
-  as correctly, with no shared state.
-- **Calls it cannot key honestly.** An unreadable schema, an absent
-  required argument, or (on the proxy path) an omitted property whose
-  effective value no schema can reveal — refused *before* anything is
-  declared, so the record never carries an authorization for a call that
-  never ran.
+  spelled out — one action, one key, and the repeat is refused. That also
+  makes replicas free: a retry landing on a different instance derives the
+  same key and is refused just as correctly, with no shared state.
+  (`CONTRACT.md` §2.7 lists where one action still makes two keys.)
+- **Calls it cannot key honestly.** A tool without a pydantic argument schema,
+  an absent required argument, or a left-out default that may be new each
+  time — refused *before* anything is declared, so the record carries no
+  authorization for them. (`CONTRACT.md` §2.7 has the defaults it does not
+  see.)
 - **Redirects.** Neither SDK client, nor the gate's own scorer call, ever
   follows a 3xx — a followed redirect silently swaps the origin and (for
   301/302/303) drops the request body, which would let an unrelated origin's
@@ -148,7 +136,7 @@ flowchart LR
 | piece | how you get it | integrity |
 |---|---|---|
 | **Go packages** — `verifier/`, `declarant/` | `go get github.com/hossainpazooki/intent-plane`. Public module, Go 1.26, **stdlib-only on the Go side** — no transitive dependency to review | the module proxy's checksum database |
-| **Python twin + adapters** — `declarant/pydeclarant/` | **Vendored: copy the tree.** There is no PyPI package — packaging is not built. `declare.py`, `client.py`, `gating.py` are stdlib-only; the LangChain and MCP adapters are optional and need `langchain-core` / `fastmcp` respectively | the frozen golden request bytes both languages are held to |
+| **Python twin + adapters** — `declarant/pydeclarant/` | **Vendored: copy the tree.** There is no PyPI package — packaging is not built. `declare.py`, `client.py`, `gating.py` are stdlib-only; the LangChain adapter is optional and needs `langchain-core` | the frozen golden request bytes both languages are held to |
 | **The examiner's kit** — `intent-verify` + frozen fixtures | **Build it: `scripts/release.sh`.** Cross-compiles for linux/amd64, linux/arm64, darwin/arm64 and windows/amd64, and bundles the byte-frozen good/tampered feed pair with their expected reports ([`verifier/KIT.md`](../verifier/KIT.md)) | `SHA256SUMS` in the kit, plus three load-bearing build flags (`-trimpath -buildvcs=false -ldflags=-buildid=`) so an auditor can rebuild and match |
 | **The contract** — [`CONTRACT.md`](../CONTRACT.md) | Read it here. It is the source the code is held to, not a summary written after the fact | the pins in `core/internal/contractcheck` |
 

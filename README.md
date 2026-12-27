@@ -47,7 +47,7 @@ A test fails if the Go verifier imports any gate code.
 
 - The gate refuses an intent if required data is missing, the scorer is unreachable or the specification is unsigned, revoked or empty.
 - The declarant derives an idempotency key from the action's canonical identity. The gate refuses a repeat once that key is reserved.
-- Before declaring anything, the declarant's MCP adapter refuses calls it cannot key, including those with unreadable schemas or missing required arguments.
+- Before declaring anything, the declarant's LangChain adapter refuses tools and calls it cannot key, including tools without a pydantic argument schema and calls that are missing a required argument.
 - The built-in Go and Python SDK clients decline HTTP redirects, as does the gate when it calls the scorer.
 - The declarant classifies outcomes outside the contract's closed vocabulary as `Unknown` and treats them as refusals.
 - The reporting adapter keys regulatory reports by identity. The gate refuses a second submission under the same key even if the content changes.
@@ -129,6 +129,6 @@ Proving that the record was not rewritten requires record signing for the feed, 
 ## Read next
 
 - [Assurance](docs/assurance.md) identifies what is enforced, test-grade or staged and what an audit firm can re-run.
-- [Integration](docs/integration.md) covers the synchronous terminal response, idempotency keys, adapters and feed consumption. The Python declarant includes optional adapters for LangChain tools and MCP servers (your own or one you proxy unchanged), an adapter for submitting regulatory reports and a dictionary-based bridge for CDM `WorkflowStep`.
+- [Integration](docs/integration.md) covers the synchronous terminal response, idempotency keys, adapters and feed consumption. The Python declarant includes an optional adapter for LangChain tools, an adapter for submitting regulatory reports and a dictionary-based bridge for CDM `WorkflowStep`.
 - [Architecture](docs/architecture.md) explains the mechanism. [CONTRACT.md](CONTRACT.md) is the source the code is held to.
-- The [overview](docs/overview.md) covers four ways to gate a call, the two sides, all refusals, [distribution](docs/overview.md#distribution), the three commitments and the decision flow.
+- The [overview](docs/overview.md) covers two ways to gate a call, the two sides, all refusals, [distribution](docs/overview.md#distribution), the three commitments and the decision flow.

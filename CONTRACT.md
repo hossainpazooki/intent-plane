@@ -692,7 +692,10 @@ section is the normative text it is held to.
   stable byte serialization); the SDK hashes the bytes it is given. A fresh
   UUID per attempt deletes the dedup property the gate exists to enforce; a
   too-coarse key bricks a genuinely distinct call forever (reservations
-  never expire, §7.2).
+  never expire, §7.2). The two faults are not alike. One action that makes two
+  keys is **fail-open**: the second key has no reservation to collide with, and
+  the action runs twice. Two actions that share one key are fail-closed: the
+  second is refused.
 - **Terminal classification is TOTAL** over the closed §3.2/§3.3 vocabulary,
   by prefix parsing (specific prefixes before generic; no regex), and
   carries retry-by-reservation-position semantics. Anything outside the
@@ -701,7 +704,7 @@ section is the normative text it is held to.
 
 | Terminal / reason shape | Class | Same-key retry |
 |---|---|---|
-| `ACHIEVED` | `Proceed` | collides (correctly — the action happened) |
+| `ACHIEVED` | `Proceed` | collides (correctly — the action was authorized) |
 | `SHADOW_RECORDED` | `ShadowRecorded` | permitted (nothing reserved, nothing authorized) |
 | `FAILED`, `unevaluable:absent-key` | `SDKBug` | key not reserved — but never auto-retry; fix the caller |
 | `FAILED`, `unevaluable:unattested-spec` | `SpecUnattested` | after attestation |
@@ -755,8 +758,8 @@ is caller guidance layered on top of it.
 `declarant/` (Go, the reference) and `declarant/pydeclarant/` (Python twin,
 mirroring the `verifier/pyverifier/` precedent; its core modules
 `declare.py` and `client.py` are stdlib-only — the
-TWO exceptions in the tree are the optional adapters below, which import
-`langchain_core` and `fastmcp` respectively). Both are held
+ONE exception in the tree is the optional LangChain adapter below, which
+imports `langchain_core`). Both are held
 to the same frozen golden request bytes
 (`declarant/testdata/request-golden.json`), the same total classification
 table with the same fail-closed `Unknown`, and the same 500-edge call order
@@ -765,7 +768,7 @@ twin's lane: `python -m pytest declarant/pydeclarant`. Like the verifier's
 twin, it imports nothing from this module outside its own tree (§7.1).
 
 **Framework adapter (`langchain_adapter.py`, 2026-08-18).** `gate_tool`
-wraps any LangChain tool so invocation becomes declare → await terminal →
+wraps a LangChain tool so invocation becomes declare → await terminal →
 proceed-or-refuse: the wrapped tool executes ONLY on `Proceed`; every
 other class — `ShadowRecorded` (recorded, NOT authorized),
 `Indeterminate`, the fail-closed `Unknown` included — raises a structured
@@ -784,110 +787,95 @@ canonicalization duty for this framework with a fixed recipe: pydantic
 model values are converted recursively via `model_dump(mode="json")`, then
 the schema-validated keyword args are serialized as sorted-key compact
 JSON. Non-keyword (string) input is refused BEFORE any declaration rather
-than being given a second key. A `Proceed` read back from the 500-edge
-feed consult is a HISTORICAL `ACHIEVED`, not a fresh synchronous
-authorization: the consequence already fired once, so the adapter refuses
-to re-fire it (adapter-level refusal `ALREADY_ACHIEVED` — recover the
-outcome from the feed, never re-execute). Execution requires a synchronous
-`Proceed`, nothing less. The adapter is optional: hosts without
-`langchain_core` skip its tests visibly and lose nothing else.
+than being given a second key; for a tool that takes no arguments LangChain
+drops it, and the call is that tool's one action. A `Proceed` read back from the 500-edge
+feed consult is not a fresh synchronous authorization. It says that the
+action was authorized and that the answer was lost on its way back: the call
+that asked executed nothing, and the feed cannot say whether the action ever
+ran. The adapters refuse (`ALREADY_ACHIEVED`) and tell the caller to
+establish that from their own records. Until 2026-12-27 the refusal said that
+the consequence had already fired, which was false for the call it answered.
+Execution requires a synchronous `Proceed`, nothing less.
 
-**MCP gate (`mcp_adapter.py`, 2026-08-20).** `IntentGateMiddleware`
-gates tool calls on a `fastmcp` server through the same declare → await
-terminal → proceed-or-refuse discipline as the framework adapter above:
-the tool body runs ONLY on a fresh synchronous `Proceed`, and every
-other class — `ShadowRecorded`, `Indeterminate`, the fail-closed
-`Unknown`, and the adapter-level `ALREADY_ACHIEVED` — raises a
-`ToolError` whose message carries the class, terminal, reason, and
-same-key-retry position, with the tool body never called. `gated_proxy`
-attaches the SAME middleware to a proxy front end, so a server the
-operator does NOT own is gated without any change to it: the fronted
-server never learns the gate exists. Each call declares under its own
-FRESH intent (episode seed = idempotency key + per-invocation nonce, the
-fresh-episode rule above); because the gate holds no state between
-calls, a retry that lands on a DIFFERENT replica is
-same-key/fresh-episode by construction — that is what makes the
-middleware safe under stateless HTTP, where no session binds a retry to
-the replica that saw the original. Run identity (`scope`, `run_id`,
-`intent_spec_hash`) is middleware configuration, never session state.
-The MCP canonicalization recipe is governed by a rule this section now
-states outright, because an earlier draft of it got the direction
-backwards. A key FORK — one logical action canonicalizing to two
-different keys — is FAIL-OPEN: the gate deduplicates BY KEY, so a
-second, never-seen key has no reservation to collide with, and the
-consequence fires twice. A key COLLISION — two distinct actions sharing
-one key — is fail-closed instead, bricking the second action
-permanently (§7.2: reservations never expire). Forks are therefore the
-direction to engineer against. **Withdrawn (2026-08-20):** the claim
-that an un-normalized nested default "yields a duplicate declaration
-(refused) and never a double execution, so the residual errs
-fail-closed" was inverted reasoning — a fork is precisely the case where
-no duplicate declaration can occur — and the residual it excused was
-demonstrated to double-execute. It is closed on the direct path and
-refused on the proxy path, as follows.
+The adapter is optional: hosts without `langchain_core` skip its tests visibly
+and lose nothing else.
 
-The recipe has two tiers, because the two deployment shapes expose
-different information about the action:
+**What a gated LangChain tool runs, and what is refused (2026-12-27).** The
+tool is handed the arguments that were read, checked and keyed, once, and its
+schema is not applied to them again. Before, LangChain applied it a second
+time: a validator that multiplies by 100 ran 50000 on a grant for 500, and an
+argument with an alias and no default was granted and never ran.
 
-- **Tier 1, a tool the gated server owns** (its callable is reachable):
-  the raw arguments are validated against a model rebuilt from the
-  tool's own signature, then serialized `model_dump(mode="json")` and
-  sorted-key compact JSON. The key is thus a function of the EFFECTIVE
-  action — nested defaults, an omitted `default_factory` value, and
-  equivalent JSON numeric forms (`500` and `500.0` for one float
-  parameter) all normalize to one key. This is deliberately the
-  framework adapter's recipe: the same normalization, reached a
-  different way.
-- **Tier 2, a tool reached only through a proxy** (a fronted server the
-  operator does not own exposes a JSON Schema and nothing else): schema
-  defaults are injected RECURSIVELY, resolving `$defs`/`$ref`, and
-  values are coerced to their declared numeric type, then the same
-  sorted-key compact JSON. What Tier 2 cannot recover is a default the
-  schema never declares — a remote `default_factory` is invisible in
-  JSON Schema — so an OMITTED, non-required property with no
-  discoverable default is REFUSED before any declaration rather than
-  guessed at. An operator fronting a loose-schema backend may opt out
-  (`strict_args=False`) and thereby accept, explicitly and in writing,
-  that such a call is keyed AS SPELLED and that two spellings of one
-  action would fork.
+`gate_tool` raises `TypeError` when it wraps the tool, before anything can be
+declared, for:
 
-Two asymmetries between the tiers are deliberate, and recorded here
-rather than smoothed over. First, Tier 1 rebuilds the model with extra
-arguments FORBIDDEN, so an argument the tool does not declare is refused
-before anything is declared; otherwise the gate would authorize a call
-the framework then rejects, leaving a committed `ACHIEVED` in the feed
-for a consequence that never fired — and §5.3 consumers settle from that
-feed. Tier 2 cannot do the same: a fronted schema that does not set
-`additionalProperties: false` may legitimately accept extra properties,
-so Tier 2 keys them as spelled. Cross-tier byte equality therefore holds
-for DECLARED arguments, which is what the pinned test asserts. Second,
-Tier 1 refuses (rather than silently downgrading to Tier 2) when a
-tool's annotations cannot be resolved: a downgrade would change the key
-recipe without the operator knowing.
+- a tool that is gated already;
+- a tool whose `args_schema` is not a pydantic model class (v1 or v2), such as
+  a JSON-schema dict: LangChain would check nothing, and `500` and `500.0`
+  would be two keys;
+- a tool made from a function that has only a coroutine, since the gated tool
+  runs the sync body, from `ainvoke` too;
+- a tool whose class has an `invoke`, `run`, `_parse_input` or
+  `_to_args_and_kwargs` of its own, since it could run other values than the
+  ones keyed;
+- a tool with an argument named `config` or `run_manager`, which LangChain
+  takes for itself and drops;
+- a tool that takes LangChain's id of the call, which is new each time;
+- a tool with an injected argument that its `args_schema` does not name, or
+  gives an alias, where LangChain sees the mark. It does not see one that the
+  `args_schema` leaves out while the function's annotations are text (`from
+  __future__ import annotations`): that tool is wrapped, and the argument is
+  dropped before the key and the run, as without the gate.
 
-**RECORDED RESIDUAL — proxy path only, and FAIL-OPEN by the rule above,
-not excused as anything safer.** Tier 2 recurses into an `anyOf`/`oneOf`
-only when exactly one branch is non-`null`, which covers `Optional[T]`.
-A genuine union such as `float | str` is left as spelled, so two
-equivalent JSON spellings of one value would fork the key on that path.
-Tier 1 is unaffected — the framework resolves the union. Closing this
-requires either refusing ambiguous unions under `strict_args` or
-declaring a normalization order for them; neither is adopted here, so
-the residual stands stated.
+A call is refused before any declaration when it leaves out a field, one of a
+model or dataclass nested in it or in a list, tuple, set or dict included,
+whose `default_factory` is not `list`, `dict`, `set`, `tuple` or `frozenset`:
+such a default may be new each time, and a retry would then be a new action.
+The list below has the places where the adapter does not see one. No factory is
+judged by calling it, so one that always gives the same value is refused too;
+the caller gives the value. A call is also refused when its arguments are
+written differently a second time (a computed field that is new each time),
+when JSON does not write one of them (a `Decimal`, a date or a set as an
+argument of its own; inside a model they are written), and when a
+single-argument `Tool` is given another number of arguments.
 
-A property the schema lists as `required` that is ABSENT is refused before declaring in BOTH tiers, and that refusal is NOT subject to `strict_args`: such a call cannot be canonicalized honestly, and letting it through earns a durable `ACHIEVED` for a call the framework then rejects.
+**RECORDED RESIDUAL — LangChain, and FAIL-OPEN.** One action still makes two
+keys, and can run twice, in these cases. The list is what was found and is not
+claimed to be complete:
 
-If the tool's schema cannot be read, the call is refused
-BEFORE any declaration — an unknown schema cannot be canonicalized
-honestly, so nothing is declared and nothing executes. The optional
-`tools=` filter narrows gating to named tools; an unlisted tool passes
-UNGATED, which is the operator's explicit choice and never a silent
-default (the default, `tools=None`, gates every tool). A bare STRING is refused at construction: `tools="transfer"` is a collection of CHARACTERS, so the tool it names would not match and every tool would pass ungated — measured before the guard existed at zero declarations and one execution, from a one-character-class operator mistake with no error and no log line. Like the
-framework adapter, the MCP gate is optional: hosts without `fastmcp`
-skip its tests visibly and lose nothing else.
+- a value typed `Any`, `dict` or `int | float`, given as `500` and as `500.0`;
+- inside a model, a `Decimal` given as `5` and as `5.0`, one instant given in
+  two time zones, and a set of text, whose order can change with the process;
+- a default that is not of its field's own type (`100` for a `float`), left out
+  and then given;
+- a default that may be new each time, left out where the adapter does not see
+  it: in a model held by a container of another kind, a `deque` for one; in a
+  model that is made from a default (`default_factory=dict`, or `{}`, with
+  `validate_default`); and in a standard dataclass whose annotation holds a
+  pydantic `Field` with the factory;
+- an argument named `args` or `kwargs` that has a default, left out and then
+  given, since LangChain does not fill it in;
+- a value that a validator makes new on each call, which the adapter does not
+  see, also where it writes over a default from a factory.
+
+The other way round, two actions share one key, and the second is refused,
+where their JSON form hides the difference: inside a model, a `SecretStr` or a
+field that the model excludes. An excluded argument of the tool itself is not
+handed to the tool, whose own default runs; where it has none, the call is
+granted and fails. State that the runtime injects is part of the key, so the
+same action one message later is another action. In a tool made from a function
+that names an argument `callbacks`, LangChain puts its own in place of it
+before the tool runs. The gated tool does not return an artifact. A `BaseTool`
+subclass whose sync body only raises cannot be told from one that works: it is
+granted and does not run.
+
+**What a grant does not say (2026-12-27).** An `ACHIEVED` says that the action
+was authorized. It does not say that it ran: the tool can raise or be
+cancelled, and the answer to the declaration can be lost. The key stays
+reserved then, so a retry is refused.
 
 **Regulatory-reporting adapter (2026-08-21).** `declarant/pydeclarant/reporting_adapter.py`
-gates an agent's regulatory-report SUBMISSIONS. It is stdlib-only (no third
+gates an agent's regulatory-report SUBMISSIONS. It is stdlib-only (no
 dependency exception) and reuses the framework-adapter refusal core
 (`gating.py`): execution — the caller's `submit()` — happens ONLY on a fresh
 synchronous `Proceed`; every other outcome raises `IntentRefused` with the
@@ -1440,8 +1428,7 @@ first made, not a re-run.
 | 13 | Refusal-hash commitment: the terminal-position record of EVERY completed authorization carries `trajectory_hash`, it recomputes from the per-intent records, and no non-terminal record carries one. | `go test ./core/internal/gate -run TerminalHash` — drive one intent per terminal class (ACHIEVED, SHADOW_RECORDED, criteria-FAILED, volatile-recheck, idempotency-collision, and a step-1 refusal) and assert the hash placement + recompute. Mutant: stamp the hash one event early. |
 | 14 | Verifier twins agree and are non-vacuous: Go and Python produce byte-identical reports on the frozen feed fixtures, `VERIFIED` on the good fixture, `REFUTED` on the tampered one. | §9 feed-fixture tests green in BOTH lanes against the SAME bytes. Mutant: the tampered fixture IS the standing mutant — one flipped detail byte must refute. |
 | 15 | Declarant discipline (§2.7): the SDK marshals exactly the declarant-owned §2.2 fields (golden request bytes), `force_scores` exists in no declarant type, terminal classification is total with a fail-closed `Unknown`, and the 500 edge consults the per-intent feed before deciding. | `go test ./declarant -count=1` — golden-bytes marshal test; classification table test covering every §3.2/§3.3 cause class AND an out-of-vocabulary reason; an `httptest` 500-edge test proving the feed consult precedes the decision. Mutant: drop the `Unknown` fallback (default to retry) → classification test red. Redirect rule (2026-08-20): a 301/302/303 answer to a declaration is NOT followed in either client — a test in each lane answers the declaration POST with a 3xx pointing at a second origin that serves an `ACHIEVED`-shaped 200, and asserts the outcome is NOT a Proceed and that the second origin received no declaration body. Mutant: allow redirects again ⇒ that test goes red. What was green over the redirect-following clients was the PRE-EXISTING suite, which asserted nothing about a 3xx at all — which is how the hole shipped. Python twin (2026-08-18): `python -m pytest declarant/pydeclarant` — the SAME golden bytes byte-compared, the same classification totality incl. out-of-vocabulary, and an in-process-HTTP 500-edge call-order proof. |
-| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other outcome — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`. Mutant: make the adapter execute on `Indeterminate` → the call-count test goes red. |
-| 17 | MCP gate fail-closed (§2.7): every gated MCP tool call — on a server you own via `IntentGateMiddleware`, or on one you merely front via `gated_proxy` — executes ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises a `ToolError` carrying the class with the tool's call count unchanged; and the idempotency key is invariant across EVERY SPELLING of one logical action — a nested object left empty or spelled out, an omitted `default_factory` value, and equivalent JSON numeric forms all derive ONE key — while two genuinely different actions still derive different keys, and every call carries its OWN fresh episode seed, including across independent middleware instances (the stateless multi-replica case). | `python -m pytest declarant/pydeclarant` (the MCP tests skip VISIBLY where `fastmcp` is absent) — a call-counting refusal matrix incl. an out-of-vocabulary terminal; a KEY-FORK regression battery covering nested-object defaults, a partially spelled nested object, a top-level `default_factory`, and `500` vs `500.0`, each run against a KEY-AWARE gate double that refuses a key it has already reserved, so the battery asserts NON-DUPLICATION — one key, an `ALREADY_RESERVED` refusal on the second spelling, and a tool-body execution count of exactly 1 — rather than the weaker key-equality the old key-BLIND double already satisfied; with mirrored negative controls asserting that genuinely different arguments still execute twice; a proxy-path test that an omitted property with no schema-discoverable default is REFUSED before any declaration under the default `strict_args`; a two-instance same-key/different-seed test; a consult-URL pin asserting the 500-edge GET carries the calling call's OWN intent id; an unreadable-schema call refused with no declaration POST observed; and a proxy test whose INNER server's call counter proves the pass-through fired exactly once. Mutants: make the middleware execute on `Indeterminate` ⇒ the call-count test goes red; revert the canonicalization to raw-args-plus-top-level-defaults ⇒ the fork battery goes red (the suite before 2026-08-20 was green over that recipe, which is how the fork shipped); force the double back to KEY-BLIND ⇒ eight tests go red with "the repeat was authorized" (the same two calls execute once against the key-aware double and TWICE against the key-blind one — measured, not argued). |
+| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other terminal — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal; the tool is handed, once, the arguments that were checked and keyed; a tool that cannot be gated so is refused at wrapping, and a call that the adapter sees leave out a default which may be new each time is refused before any declaration. §2.7 lists both, what the adapter does not see, and where one action still makes two keys. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a converting validator and an alias run with the value the ungated tool gets; each refusal at wrapping, and a left-out fresh default, nested ones included, with no POST observed; limits of §2.7 pinned as they are; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`. Mutants: make the adapter execute on `Indeterminate` → the call-count test goes red; apply the schema a second time, or drop a whole refusal → its test goes red. |
 | 18 | Reporting adapter fail-closed and content-blind (§2.7): `gate_submission` invokes the caller's `submit()` ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises `IntentRefused` with `submit` never called; the key is a function of the report's regulatory IDENTITY alone — two submissions with the same identity and DIFFERENT content derive ONE key and the second is refused `ALREADY_RESERVED` against a key-aware gate, while two identities differing only in `rule_set`, `as_of`, `event_ref`, or `prior_ref` derive different keys; a non-keyed discriminator that is non-empty, an unknown action type, or an empty base field is refused BEFORE any declaration POST; an erasure declares under the action type's own spec hash; `reconcile` recomputes keys from a submission log and reports exactly the bijection defects. | `python -m pytest declarant/pydeclarant` — the refusal matrix incl. an out-of-vocabulary terminal; a same-identity/different-content pair against the KEY-AWARE double (`_Script(key_aware=True)`) asserting one key, `ALREADY_RESERVED`, and a submit count of exactly 1; mirrored negative controls for each keyed discriminator; a strictness battery in which each unkeyable identity is refused with its reason named, and zero POSTs asserted for each of them and for an action type that has no spec; a spec-mapping pin asserting the POSTed `intent_spec_hash` for `EROR`; a batch test with an unkeyable middle record (two POSTs, three outcomes, order preserved); reconcile fixtures for each defect class. Mutants: execute `submit()` on `Indeterminate` ⇒ the refusal matrix goes red; include the non-keyed discriminator in the canonical payload instead of refusing ⇒ the strictness battery goes red; drop `rule_set` or `prior_ref` from the payload ⇒ its negative control goes red; declare before the identity is checked ⇒ the strictness battery goes red. |
 | 19 | Maker-checker chassis, end to end: authoring pins every provision to the sha256 of its EXACT source passage and defaults a new draft to SHADOW; the attested bytes are the executed bytes — the envelope payload is byte-identical to the draft file, its hash IS the content address, and store resolution returns that same payload; promotion is a NEW artifact, never an edit in place, and leaves the shadow artifact untouched; revocation is scoped to exactly one content address, so a promoted sibling still resolves. | `go test -count=1 ./planetable` — `flow_test.go` builds the REAL seat binaries and execs them as an operator would (author → keygen → root → attest → publish → promote → revoke; no production code is imported from the two `package main` seats), asserting each refusal edge at the point in the chain where it naturally occurs: keygen refuses overwrite right after keygen, wrong-root publish right after publish, double promotion right after promote. Non-vacuity: three plant-red runs recorded when the claim was first written (2026-08-12) — a defect injected into a temp copy, this test watched to fail; they have NOT been re-run since, and green-on-first-run alone proves nothing. |
 | 20 | Name rules are enforced at parse (§2.6, 2026-09-22): a criterion or human-judgment name that is empty, contains `:`, or repeats within its list is refused by `ParseSpecPayload`, and therefore by every seal point that calls it — `control attest`, `Store.Publish`, `Store.Resolve` — and by the authoring chassis before a draft is written. Zero criteria still parse (thinness stays the gate's refusal, step 1b). | `go test ./plane -run TestParseSpecPayloadNameRules` (six refusals, two parses); `go test ./planetable/authoring` (`TestDraftRefusesDuplicateCriterionName` execs the real seat binary and asserts no file is written). Mutant: delete the `validateNames` call ⇒ both go red. Consequence for pre-rule payloads: resolve returns `ErrUnattested` ⇒ `unevaluable:unattested-spec` (fail-closed). |

@@ -87,16 +87,15 @@ redirects.
 
 For LangChain runtimes the embedding discipline ships pre-wired
 (`declarant/pydeclarant/langchain_adapter.py`, optional — it imports
-`langchain_core`, one of the two sanctioned exceptions to pydeclarant's
-stdlib-only rule; the other is the MCP gate below, and `declare.py`,
-`client.py`, and `gating.py` are stdlib-only):
+`langchain_core`, the one sanctioned exception to pydeclarant's stdlib-only
+rule; `declare.py`, `client.py`, and `gating.py` are stdlib-only):
 
 ```python
 from client import Client
 from langchain_adapter import gate_tool, IntentRefused
 
 gated = gate_tool(
-    my_tool,                       # any LangChain tool
+    my_tool,                       # a LangChain tool with a pydantic args_schema
     Client("http://127.0.0.1:8080"),   # bounded by default (30s per call)
     intent_spec_hash=SPEC_HASH,    # content address of the attested spec
     scope="per-actor",
@@ -116,101 +115,29 @@ adapter takes off your hands:
   `model_dump(mode="json")`, then sorted-key compact JSON), so
   omit-vs-explicit defaults and dict-vs-model inputs derive the SAME
   idempotency key. String/positional input is refused before any
-  declaration — it would fork the key.
+  declaration — it would fork the key — except for a tool that takes no
+  arguments, where LangChain drops it. The tool runs once, with the arguments
+  that were keyed. `CONTRACT.md` §2.7 lists where one action still makes two
+  keys.
+- **Refusals before anything is declared.** `gate_tool` raises `TypeError` for
+  a tool it cannot gate, such as one whose `args_schema` is not a pydantic
+  model class; §2.7 has the list. A call that leaves out a field whose
+  `default_factory` may give a new value each time is refused, with the
+  exceptions that §2.7 names: give the value.
 - **Per-call intent scoping**: each invocation declares under its own
   FRESH intent (episode seed = the idempotency key plus a per-invocation
   nonce — same-key retries never reuse an intent id), so the 500-edge
   feed consult reads the calling intent's records, never another call's.
-  And a `Proceed` read back from that consult is HISTORICAL — the
-  consequence already fired once — so the adapter refuses
-  (`ALREADY_ACHIEVED`) instead of re-firing it; execution requires a fresh
-  synchronous `Proceed`.
+  A `Proceed` read back from that consult means that the action was
+  authorized and the answer was lost: this call did not execute it, and the
+  adapter refuses (`ALREADY_ACHIEVED`). Establish from your own records
+  whether the action ran; execution requires a fresh synchronous `Proceed`.
 - **Async**: `ainvoke` delegates to the gated sync path — the async route
   is gated by construction, not separately wired.
 
 Both SDK clients are bounded by default (30s per call); an unbounded
 client is an explicit opt-in (Go: supply your own `http.Client`; Python:
 `timeout=None`), never something you inherit by forgetting a parameter.
-
-## MCP: gate a server you own — or one you don't
-
-For MCP runtimes the same discipline ships as middleware
-(`declarant/pydeclarant/mcp_adapter.py`, optional — it imports `fastmcp`,
-the second sanctioned exception to the stdlib-only rule). Two entry points,
-ONE gate implementation:
-
-```python
-from client import Client
-from mcp_adapter import IntentGateMiddleware, gated_proxy
-
-client = Client("http://127.0.0.1:8080")   # bounded by default (30s per call)
-
-# (a) a server you OWN — attach the middleware
-server.add_middleware(
-    IntentGateMiddleware(
-        client,
-        intent_spec_hash=SPEC_HASH,    # content address of the attested spec
-        scope="per-actor",
-        run_id=agent_run_id,
-        tools={"wire_transfer"},       # optional; omit to gate every tool
-    )
-)
-
-# (b) a server you do NOT own — front it, unchanged
-gated = gated_proxy(
-    backend,                           # whatever fastmcp's create_proxy accepts
-    client,
-    intent_spec_hash=SPEC_HASH,
-    scope="per-actor",
-    run_id=agent_run_id,
-)
-```
-
-`gated_proxy` attaches that same middleware to a proxy front end, which is
-what makes it usable against a backend you cannot modify: the fronted server
-never learns the gate exists, and **a refused call never reaches it at all**
-— the gate declares and refuses before the pass-through fires. That is the
-capability the framework adapter does not have, and it is the reason to
-front a third-party MCP server rather than ask its owner to integrate.
-
-- **Refusals arrive as `ToolError`.** The tool body runs ONLY on a fresh
-  synchronous `Proceed`; every other outcome — `ShadowRecorded`,
-  `Indeterminate`, the fail-closed `Unknown`, and the adapter-level
-  `ALREADY_ACHIEVED` — raises `ToolError` with the body never called. MCP
-  gives you no structured error channel, so the classification rides the
-  message as literal substrings: `class=<CLASS>`, `terminal=`, `reason=`,
-  and `retry_safe=<true|false>` (the §2.7 same-key retry position). Match on
-  those, not on prose.
-- **The `tools=` filter is opt-in narrowing, and an unlisted tool passes
-  UNGATED.** The default (`tools=None`) gates every tool; naming a subset is
-  the operator's explicit choice to leave the rest ungoverned. Pass a
-  collection of names — a bare string is refused at construction, because
-  `tools="wire_transfer"` is a collection of CHARACTERS that no tool name
-  matches, which would silently leave everything ungated.
-- **`strict_args`: a refusal you will meet in practice.** On the proxy path
-  the gate sees a JSON Schema and no callable, so a call that OMITS a
-  non-required property whose schema declares no default is REFUSED before
-  anything is declared — the effective value is unknowable from a schema
-  alone (a remote `default_factory` is invisible in JSON Schema), and
-  guessing it would fork the idempotency key. The remedy is to pass the
-  property explicitly. `strict_args=False` is the explicit opt-out, and it
-  is a written acceptance that such a call is keyed AS SPELLED. A `required`
-  property that is absent is refused in both paths regardless of this flag.
-  Recorded residual, on the proxy path only: a genuine union
-  (`anyOf`/`oneOf` with more than one non-null branch) is left as spelled,
-  so two equivalent spellings of one value would fork the key — `CONTRACT.md`
-  §2.7 records this as a standing fail-open.
-- **Stateless deployment — replicas need no shared state.** The gate holds
-  nothing between calls. The idempotency key is DERIVED from the action's
-  identity, so a retry that lands on a different replica derives the same
-  key and is refused just as correctly as on the original; each call still
-  mints its OWN fresh episode seed (key + per-invocation nonce), so no
-  intent id is ever redeclared. Run identity — `scope`, `run_id`,
-  `intent_spec_hash` — is middleware CONFIGURATION, not session state:
-  configure every replica identically and scale horizontally.
-
-Like the LangChain adapter, the MCP gate is optional: on a host without
-`fastmcp` its tests skip visibly and nothing else in the tree changes.
 
 ## Regulatory reporting (stdlib-only)
 
