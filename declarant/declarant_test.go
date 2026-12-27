@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -341,6 +342,53 @@ func TestDefaultClientIsBounded(t *testing.T) {
 	}
 	unbounded := &Client{HTTP: &http.Client{}}
 	if got := unbounded.httpClient().Timeout; got != 0 {
-		t.Fatalf("caller-supplied client must be honored verbatim, got timeout %v", got)
+		t.Fatalf("the timeout of a caller-supplied client must be used, got %v", got)
 	}
+}
+
+// A caller's own client is used without its redirect policy, whether it states
+// one or has Go's default. Before 2026-12-27 it followed a redirect, and an
+// ACHIEVED-shaped 200 at the other end read as Proceed for an action nobody
+// had declared.
+func TestACallersOwnClientFollowsNoRedirect(t *testing.T) {
+	follow := func(*http.Request, []*http.Request) error { return nil }
+	for i, code := range []int{301, 302, 303, 307, 308, 301, 302, 303, 307, 308} {
+		stated := i >= 5
+		t.Run(fmt.Sprintf("%d, a policy of its own: %v", code, stated), func(t *testing.T) {
+			var elsewhere atomic.Int32
+			other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				elsewhere.Add(1)
+				w.Write([]byte(`{"terminal":"ACHIEVED","reason":"","trajectory_hash":"aa","achieved_seq":7}`))
+			}))
+			t.Cleanup(other.Close)
+			gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Redirect(w, r, other.URL, code)
+			}))
+			t.Cleanup(gate.Close)
+
+			var used atomic.Int32
+			own := &http.Client{Transport: counting{&used}}
+			if stated {
+				own.CheckRedirect = follow
+			}
+			res, err := (&Client{BaseURL: gate.URL, HTTP: own}).Declare(context.Background(), goldenRequest())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res.Class != Indeterminate || res.HTTPStatus != code || elsewhere.Load() != 0 {
+				t.Fatalf("a %d: %+v, %d requests at the other origin; want Indeterminate and none", code, res, elsewhere.Load())
+			}
+			if used.Load() == 0 || (own.CheckRedirect != nil) != stated || stated && own.CheckRedirect(nil, nil) != nil {
+				t.Fatalf("the caller's transport was used %d times; its own client was changed", used.Load())
+			}
+		})
+	}
+}
+
+// counting is a transport of the caller's own.
+type counting struct{ n *atomic.Int32 }
+
+func (c counting) RoundTrip(r *http.Request) (*http.Response, error) {
+	c.n.Add(1)
+	return http.DefaultTransport.RoundTrip(r)
 }

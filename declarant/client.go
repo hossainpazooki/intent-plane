@@ -58,34 +58,33 @@ const DefaultTimeout = 30 * time.Second
 // (e.g. "http://127.0.0.1:8080"); HTTP nil means a client bounded by
 // DefaultTimeout that declines redirects (§2.7).
 //
-// A caller-supplied HTTP client is honored verbatim — including its redirect
-// policy. Supply one with a CheckRedirect that returns
-// http.ErrUseLastResponse, or the declaration can be redirected away from the
-// gate (see httpClient below for what that costs).
+// Of a caller-supplied HTTP client the timeout, the transport and the cookie jar
+// are used and the redirect policy is not: redirects are declined there too (see
+// httpClient below for what following one costs). A Transport that follows
+// redirects by itself is not seen.
 type Client struct {
 	BaseURL string
 	HTTP    *http.Client
 }
 
 func (c *Client) httpClient() *http.Client {
+	client := http.Client{Timeout: DefaultTimeout}
 	if c.HTTP != nil {
-		return c.HTTP
+		client = *c.HTTP // a copy: the caller's own client keeps its policy
 	}
-	return &http.Client{
-		Timeout: DefaultTimeout,
-		// Redirects are NEVER followed (§2.7 redirect rule, 2026-08-20).
-		// Following a 301/302/303 answer to the declaration POST downgrades
-		// it to a GET and DROPS the declaration body: the redirect target
-		// receives no declaration at all, and its ACHIEVED-shaped 200 would
-		// then be read back as a fresh synchronous authorization for an
-		// action that was never declared. ErrUseLastResponse hands the 3xx
-		// back verbatim so it flows down the same path as any other
-		// unexpected status — feed consult first, Indeterminate when the
-		// feed decides nothing. Do not "simplify" this away; the realistic
-		// trigger is infrastructural (https upgrade, moved path, proxy),
-		// not adversarial.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	// Redirects are NEVER followed (§2.7 redirect rule, 2026-08-20).
+	// Following a 301/302/303 answer to the declaration POST downgrades
+	// it to a GET and DROPS the declaration body: the redirect target
+	// receives no declaration at all, and its ACHIEVED-shaped 200 would
+	// then be read back as a fresh synchronous authorization for an
+	// action that was never declared. ErrUseLastResponse hands the 3xx
+	// back verbatim so it flows down the same path as any other
+	// unexpected status — feed consult first, Indeterminate when the
+	// feed decides nothing. Do not "simplify" this away; the realistic
+	// trigger is infrastructural (https upgrade, moved path, proxy),
+	// not adversarial.
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &client
 }
 
 // Declare POSTs one declaration and classifies the outcome (§2.7).
