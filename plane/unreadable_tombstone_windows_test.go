@@ -6,8 +6,9 @@ import (
 	"testing"
 )
 
-// The case it was found by: another program holds the tombstone's file open and
-// shares no access to it. The tombstone counts again once the file reads.
+// The case it was found by: a second handle, here of the test's own process, is
+// open on the tombstone's file and shares no access to it. The tombstone counts
+// again once the file reads.
 func TestATombstoneHeldByAnotherProgramRevokes(t *testing.T) {
 	key := newKeys(t, 1)[0]
 	dir := t.TempDir()

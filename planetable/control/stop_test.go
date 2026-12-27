@@ -104,8 +104,8 @@ func TestStopHoldsUnderOtherTrustRoots(t *testing.T) {
 }
 
 // Another key's tombstone leaves the store when the stop replaces it, so its
-// signer and reference are printed, and before the write. A file that is no
-// verified tombstone is replaced without that line.
+// signer and reference are printed, and before the line on the new one. A file
+// that is no verified tombstone is replaced without that line.
 func TestStopPrintsATombstoneBeforeItReplacesIt(t *testing.T) {
 	d := newDesk(t)
 	c, err := authority.Keygen(d.path("c.json"))

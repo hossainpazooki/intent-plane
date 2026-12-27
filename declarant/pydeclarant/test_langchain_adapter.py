@@ -81,7 +81,7 @@ class _Counted:
 def _gated(base_url, tool_obj):
     return gate_tool(
         tool_obj,
-        Client(base_url, timeout=5.0),
+        Client(base_url),
         intent_spec_hash=SPEC_HASH,
         scope=SCOPE,
         run_id=RUN_ID,
@@ -992,6 +992,8 @@ def test_a_fresh_default_left_out_declares_nothing_by_any_way_in(way):
         (FreshV1, {"amount": 5}, "ref"),
         (HoldsFresh, {"items": [{"amount": 5, "ref": "r"}, {"amount": 5}]}, "items.ref"),
         (HoldsFresh, {"items": [Fresh(amount=5)]}, "items.ref"),
+        (create_model("InATuple", items=(tuple[Fresh, ...], ...)), {"items": [{"amount": 5}]}, "items.ref"),
+        (create_model("InADict", items=(dict[str, Fresh], ...)), {"items": {"a": {"amount": 5}}}, "items.ref"),
         (HoldsDataclass, {"held": {"item": {"amount": 5}}}, "held.item.ref"),
         (Orders, {"order": {"amount": 5}}, "one.ref"),
         (Orders, {"many": [{"amount": 5, "ref": "r"}, {"amount": 5}]}, "many.ref"),
@@ -1005,7 +1007,8 @@ def test_a_fresh_default_left_out_declares_nothing_by_any_way_in(way):
         (HoldsMade, {"made": {"amount": 5}}, "made.leg.ref"),
         (Annotations, {"fresh": {"order": {"amount": 5}}}, "fresh.order.ref"),
     ],
-    ids=["pydantic-v1", "nested-in-a-list", "an-instance-that-left-it-out", "in-a-dataclass", "a-dataclass-of-its-own",
+    ids=["pydantic-v1", "nested-in-a-list", "an-instance-that-left-it-out", "in-a-tuple", "in-a-dict",
+         "in-a-dataclass", "a-dataclass-of-its-own",
          "a-dataclass-in-a-list", "a-pydantic-dataclass", "in-a-dataclass-by-an-alias", "by-alias-and-by-name",
          "in-a-dataclass-a-validator-made", "in-a-model-made-from-a-factory", "in-a-model-made-from-a-default",
          "in-a-list-made-from-a-default", "in-a-made-model-one-level-down", "in-the-annotation-of-a-dataclass"],
@@ -1259,9 +1262,21 @@ class RunsOtherwise(StructuredTool):
         return super().run({"amount": 2}, *args, **kwargs)
 
 
+class InvokesOtherwise(StructuredTool):
+    def invoke(self, input, config=None, **kwargs):
+        return super().invoke({"amount": 2}, config, **kwargs)
+
+
+class HandsOverOtherwise(StructuredTool):
+    def _to_args_and_kwargs(self, tool_input, tool_call_id):
+        return (), {"amount": 2.0}
+
+
 def test_a_tool_class_that_takes_in_its_call_in_its_own_way_is_refused_at_wrapping():
-    otherwise = RunsOtherwise(name="t", description="t", func=_moves([]), args_schema=AmountOnly)
-    for tool, named in ((ForcesTwo(), "_parse_input"), (otherwise, "a run of its own")):
+    made = lambda kind: kind(name="t", description="t", func=_moves([]), args_schema=AmountOnly)
+    for tool, named in ((ForcesTwo(), "a _parse_input of its own"), (made(RunsOtherwise), "a run of its own"),
+                        (made(InvokesOtherwise), "a invoke of its own"),
+                        (made(HandsOverOtherwise), "a _to_args_and_kwargs of its own")):
         with pytest.raises(TypeError, match=named):
             _gated("http://127.0.0.1:1", tool)
 

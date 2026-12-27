@@ -79,7 +79,11 @@ func TestAFileAtTheTombstonesNameThatCannotBeReadRevokes(t *testing.T) {
 
 // Text that is not a hash names no file, whatever stands in the folder.
 func TestNoTombstoneIsReadForTextThatIsNotAHash(t *testing.T) {
-	s := openAt(t, t.TempDir(), newKeys(t, 1)[0])
+	dir := t.TempDir()
+	s := openAt(t, filepath.Join(dir, "store"), newKeys(t, 1)[0])
+	if err := os.WriteFile(filepath.Join(dir, "x.revoked.json"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if ref, revoked := s.RevokedRef("../x"); revoked || ref != "" {
 		t.Fatalf("RevokedRef = %q, %v", ref, revoked)
 	}
