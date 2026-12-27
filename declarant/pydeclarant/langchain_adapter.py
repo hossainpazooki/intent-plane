@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import json
 import uuid
-from inspect import signature
+from inspect import Parameter, signature
 from typing import get_args
 
 from langchain_core.tools import BaseTool, InjectedToolArg, InjectedToolCallId, StructuredTool, Tool
@@ -195,6 +195,23 @@ def _refuse_taken_names(tool) -> None:
         )
 
 
+def _refuse_unfilled_names(tool) -> None:
+    """LangChain gives a function with *args or **kwargs fields of those names,
+    and so does not fill in the default of any field named so: left out, and
+    given its default, it would be two actions. A tool that does take *args or
+    **kwargs under that name stays as it is."""
+    body = tool.func if type(tool)._run in (StructuredTool._run, Tool._run) else tool._run
+    taken = {(one.name, one.kind) for one in signature(body).parameters.values()}
+    for name, field in get_fields(tool.args_schema).items():
+        kind = {"args": Parameter.VAR_POSITIONAL, "kwargs": Parameter.VAR_KEYWORD}.get(name)
+        needed = field.is_required() if hasattr(field, "is_required") else field.required  # pydantic v1
+        if kind is not None and not needed and (name, kind) not in taken:
+            raise TypeError(
+                "cannot gate tool %r: LangChain does not fill in the default of an argument named %r, "
+                "so leaving it out and giving it would be two actions -- rename it" % (tool.name, name)
+            )
+
+
 def _refuse_call_id(tool) -> None:
     """LangChain's own id of a call is new for each call, so with it in the key
     a retry would be a new action."""
@@ -244,8 +261,9 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
     Raises TypeError at once for a tool that is gated already, one whose
     args_schema is not a pydantic model class, one that has no sync body, one
     whose class takes in its call in its own way, one with an argument named
-    `config` or `run_manager`, one that takes LangChain's id of the call, and
-    one with an injected argument that its args_schema does not name, or gives
+    `config` or `run_manager`, or with a default on one named `args` or `kwargs`
+    that is not its *args or **kwargs, one that takes LangChain's id of the call,
+    and one with an injected argument that its args_schema does not name, or gives
     an alias. The gated tool raises ValueError, and declares nothing, for a
     call that is seen to leave out a field whose default_factory is not a
     plain empty constructor, and for one whose arguments cannot be written the
@@ -254,6 +272,7 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
     _refuse_unwrappable(tool)
     _refuse_own_reading(tool)
     _refuse_taken_names(tool)
+    _refuse_unfilled_names(tool)
     _refuse_call_id(tool)
     _refuse_unnamed_injection(tool)
 

@@ -648,7 +648,7 @@ def test_an_injected_argument_runs_as_the_value_it_was_checked_to():
 class CallShaped(BaseModel):
     to: str
     type: str = ""
-    args: dict = {}
+    args: dict
 
 
 def test_a_tool_whose_own_arguments_are_shaped_like_a_call_runs_them():
@@ -903,6 +903,72 @@ class Tagged(BaseModel):
     tags: list = Field(default_factory=list)
 
 
+def _new_each_time() -> str:
+    return uuid.uuid4().hex
+
+
+class Stamped(BaseModel):
+    ref: str = Field(default_factory=_new_each_time)
+
+
+class MadeFromAFactory(BaseModel):
+    amount: float
+    leg: Stamped = Field(default_factory=dict, validate_default=True)
+
+
+class MadeFromADefault(BaseModel):
+    amount: float
+    leg: Stamped = Field({}, validate_default=True)
+
+
+class MadeInAList(BaseModel):
+    model_config = ConfigDict(validate_default=True)
+    amount: float
+    legs: list[Stamped] = [{}]
+
+
+class HoldsMade(BaseModel):
+    made: MadeFromADefault
+
+
+@dataclass
+class AnnotatedFresh:
+    amount: float
+    ref: Annotated[str, Field(default_factory=_new_each_time)]
+
+
+class HoldsAnnotated(BaseModel):
+    order: AnnotatedFresh
+
+
+class ReadyMade(BaseModel):
+    amount: float
+    leg: Stamped = Stamped()
+    legs: list[Stamped] = [Stamped()]
+    checked: Stamped = Field(Stamped(), validate_default=True)
+
+
+class NotChecked(BaseModel):
+    amount: float
+    leg: Stamped = {}
+
+
+@dataclass
+class AnnotatedPlain:
+    amount: float
+    tags: Annotated[list, Field(default_factory=list)]
+    unit: Annotated[str, Field(default="usd")]
+
+
+class HoldsAnnotatedPlain(BaseModel):
+    order: AnnotatedPlain
+
+
+class Annotations(BaseModel):  # a dataclass that is an argument of its own is not written by JSON
+    fresh: HoldsAnnotated | None = None
+    plain: HoldsAnnotatedPlain | None = None
+
+
 @pytest.mark.parametrize("way", ["invoke", "ainvoke", "run", "arun"])
 def test_a_fresh_default_left_out_declares_nothing_by_any_way_in(way):
     calls = []
@@ -933,10 +999,16 @@ def test_a_fresh_default_left_out_declares_nothing_by_any_way_in(way):
         (Orders, {"aliased": {"i": {"amount": 5}}}, "aliased.item.ref"),
         (Orders, {"order": {"amount": 5}, "one": {"amount": 5, "ref": "r"}}, "one.ref"),
         (Rewritten, {"held": {"amount": 5}}, "held.item.ref"),
+        (MadeFromAFactory, {"amount": 5}, "leg.ref"),
+        (MadeFromADefault, {"amount": 5}, "leg.ref"),
+        (MadeInAList, {"amount": 5}, "legs.ref"),
+        (HoldsMade, {"made": {"amount": 5}}, "made.leg.ref"),
+        (Annotations, {"fresh": {"order": {"amount": 5}}}, "fresh.order.ref"),
     ],
     ids=["pydantic-v1", "nested-in-a-list", "an-instance-that-left-it-out", "in-a-dataclass", "a-dataclass-of-its-own",
          "a-dataclass-in-a-list", "a-pydantic-dataclass", "in-a-dataclass-by-an-alias", "by-alias-and-by-name",
-         "in-a-dataclass-a-validator-made"],
+         "in-a-dataclass-a-validator-made", "in-a-model-made-from-a-factory", "in-a-model-made-from-a-default",
+         "in-a-list-made-from-a-default", "in-a-made-model-one-level-down", "in-the-annotation-of-a-dataclass"],
 )
 def test_a_fresh_default_left_out_is_named_wherever_it_stands(schema, call, named):
     calls = []
@@ -961,9 +1033,15 @@ def test_a_fresh_default_left_out_is_named_wherever_it_stands(schema, call, name
         (Holder, {"orders": {"order": Order(5)}}),
         (Holder, {"orders": Orders(many=[Order(5, "r")])}),
         (create_model("Outer", inner=(create_model("Inner", tags=(list, Field(default_factory=list))), ...)), {"inner": {}}),
+        (ReadyMade, {"amount": 5}),
+        (NotChecked, {"amount": 5}),
+        (MadeFromADefault, {"amount": 5, "leg": {"ref": "r"}}),
+        (Annotations, {"fresh": {"order": {"amount": 5, "ref": "r"}}}),
+        (Annotations, {"plain": {"order": {"amount": 5}}}),
     ],
     ids=["value-given", "nested-value-given", "a-list-factory-left-out", "dataclasses-given", "a-dataclass-ready-made",
-         "inside-a-model-ready-made", "a-nested-list-factory-left-out"],
+         "inside-a-model-ready-made", "a-nested-list-factory-left-out", "models-ready-made-as-defaults",
+         "a-default-that-is-not-checked", "in-a-made-model-given", "in-an-annotation-given", "plain-defaults-in-annotations"],
 )
 def test_a_call_that_can_be_repeated_is_one_action(schema, call):
     calls = []
@@ -1065,6 +1143,52 @@ def test_an_argument_whose_name_langchain_uses_is_refused_at_wrapping(schema):
     # granted and then not run, or run with the default of its own body.
     with pytest.raises(TypeError, match="uses the name of its argument"):
         _gated("http://127.0.0.1:1", _structured(schema, []))
+
+
+@pytest.mark.parametrize("name", ["args", "kwargs"])
+@pytest.mark.parametrize("model", [create_model, pydantic_v1.create_model], ids=["pydantic-v2", "pydantic-v1"])
+def test_a_default_that_langchain_does_not_fill_in_is_refused_at_wrapping(name, model):
+    # Left out, and then given its default, it was two actions and ran twice.
+    with pytest.raises(TypeError, match="does not fill in the default of an argument named '%s'" % name):
+        _gated("http://127.0.0.1:1", StructuredTool.from_function(
+            func=lambda **given: "ok", name="move", description="Move.", args_schema=model("Args", amount=(float, ...), **{name: (str, "d")})))
+
+
+def test_an_argument_named_args_that_must_be_given_is_one_action():
+    calls = []
+    script = _Script([(200, ACHIEVED_BODY)], key_aware=True)
+    server, url = _serve(script)
+    try:
+        g = _gated(url, _structured(create_model("Args", args=(float, ...)), calls))
+        g.invoke({"args": 5})
+        with pytest.raises(IntentRefused):
+            g.invoke({"args": 5.0})
+    finally:
+        server.shutdown()
+    assert calls == [{"args": 5.0}]
+
+
+def test_a_function_that_takes_any_arguments_still_runs():
+    # LangChain gives it fields named `args` and `kwargs`, neither required.
+    ran = []
+
+    @lc_tool
+    def move(amount: float, *args, **kwargs) -> str:
+        """Move."""
+        ran.append((amount, args, kwargs))
+        return "ok"
+
+    assert {"args", "kwargs"} <= set(move.args_schema.model_fields)
+    script = _Script([(200, ACHIEVED_BODY)], key_aware=True)
+    server, url = _serve(script)
+    try:
+        g = _gated(url, move)
+        g.invoke({"amount": 5})
+        with pytest.raises(IntentRefused):
+            g.invoke({"amount": 5.0})
+    finally:
+        server.shutdown()
+    assert ran == [(5.0, (), {})]
 
 
 def test_a_tool_that_takes_langchains_own_config_still_runs():
