@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 )
 
 func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
@@ -19,6 +21,7 @@ func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
 //	<hash>.env.json      published spec envelope (content-addressed)
 //	<hash>.pin           pin marker: {"pin": "<hash>", "keyid": "<attester>"}
 //	<hash>.revoked.json  SIGNED revocation tombstone envelope
+//	unit.<name>.<version>.record.json  SIGNED unit record envelope (unit.go)
 //
 // The store carries no wallclock anywhere, matching the plane's no-wallclock
 // determinism rule. Publish is attest-then-write: only verified envelopes
@@ -101,21 +104,33 @@ func (s *Store) Revoke(tomb Envelope) (RevocationPayload, error) {
 	return rp, nil
 }
 
-// RevokedRef returns (ref, true) iff a VERIFIED revocation tombstone exists
-// for hash. An unverifiable tombstone is ignored (it is not a revocation; it
-// is litter) — but the spec it fails to revoke still only authorizes if its
+// unreadableTombstone is the reference RevokedRef gives where a file stands at
+// a tombstone's name and what it says cannot be read.
+const unreadableTombstone = "unreadable-tombstone"
+
+// RevokedRef returns (ref, true) if a verified revocation tombstone exists for
+// hash, and (unreadableTombstone, true) if a file is there that cannot be read
+// or does not parse as an envelope: locked, not permitted, or torn while Revoke
+// writes it. What such a file says is unknown, and unknown never authorizes. An
+// envelope that parses and does not verify is ignored (it is not a revocation;
+// it is litter) — but the spec it fails to revoke still only authorizes if its
 // own envelope verifies.
 func (s *Store) RevokedRef(hash string) (string, bool) {
 	if !hashRe.MatchString(hash) {
 		return "", false
 	}
-	raw, err := os.ReadFile(s.path(hash, ".revoked.json"))
+	file := s.path(hash, ".revoked.json")
+	raw, err := os.ReadFile(file)
 	if err != nil {
-		return "", false
+		// Asked of the name itself, so that a link whose target is gone is a file.
+		if _, err := os.Lstat(file); errors.Is(err, fs.ErrNotExist) {
+			return "", false
+		}
+		return unreadableTombstone, true
 	}
 	var tomb Envelope
 	if err := json.Unmarshal(raw, &tomb); err != nil {
-		return "", false
+		return unreadableTombstone, true
 	}
 	payload, _, err := tomb.Verify(s.root, RevocationPayloadType)
 	if err != nil {
@@ -137,11 +152,13 @@ type Resolution struct {
 }
 
 // ErrUnattested means no verified, pinned spec exists for the claimed hash:
-// not in the store, and no wire envelope that verifies AND is pinned. The
-// gate maps this to `unevaluable:unattested-spec` — unevaluable never passes.
+// not in the store, and no wire envelope that verifies AND is pinned, or a unit
+// specification with no honored record that lists it. The gate maps this to
+// `unevaluable:unattested-spec` — unevaluable never passes.
 var ErrUnattested = errors.New("plane: unattested spec")
 
-// RevokedError carries the ref of a verified revocation tombstone.
+// RevokedError carries the ref that RevokedRef gave: a verified tombstone's, or
+// unreadableTombstone.
 type RevokedError struct{ Ref string }
 
 func (e RevokedError) Error() string { return "plane: spec revoked: " + e.Ref }
@@ -151,7 +168,9 @@ func (e RevokedError) Error() string { return "plane: spec revoked: " + e.Ref }
 // wire envelope is accepted ONLY if it verifies against the same trust root,
 // its payload hashes to the claimed hash, AND that hash is pinned in the
 // store. Bare criteria cannot arrive here at all — the wire DTO has no such
-// field (P1 closed at the type level).
+// field (P1 closed at the type level). A unit specification is held to more:
+// it resolves from the store alone, under the honored record that lists it
+// (§2.6, rows C1 to C4).
 func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 	if !hashRe.MatchString(hash) {
 		return Resolution{}, ErrUnattested
@@ -173,6 +192,15 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, ErrUnattested
 		}
+		if p.Unit != nil {
+			// Rows C2 and C3 (§2.6): a unit specification resolves only under
+			// the honored record of its unit and version, and only if that
+			// record lists it.
+			rec, err := s.Record(p.Unit.Name, p.Unit.Version)
+			if err != nil || !slices.Contains(rec.Payload.Specs, hash) {
+				return Resolution{}, ErrUnattested
+			}
+		}
 		return Resolution{Payload: p, Source: "store", KeyID: keyid}, nil
 	}
 	// Wire path (hybrid): verified AND pinned, else unattested.
@@ -186,7 +214,8 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			return Resolution{}, ErrUnattested
 		}
 		p, err := ParseSpecPayload(payload)
-		if err != nil {
+		if err != nil || p.Unit != nil {
+			// Row C4 (§2.6): a unit specification never resolves from the wire.
 			return Resolution{}, ErrUnattested
 		}
 		return Resolution{Payload: p, Source: "wire", KeyID: keyid}, nil

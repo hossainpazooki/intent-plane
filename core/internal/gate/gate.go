@@ -33,10 +33,10 @@ type Result struct {
 	AchievedSeq    int             // GlobalSeq of the emitted ACHIEVED record; 0 if not ACHIEVED
 }
 
-// RevocationChecker answers whether a spec hash has a VERIFIED revocation
-// tombstone. The gate consults it at declaration and re-consults it at the
-// dispatch edge — the same last-moment re-verification discipline as volatile
-// criteria, applied to authority itself.
+// RevocationChecker answers whether a spec hash has a verified revocation
+// tombstone, or a file at its name that cannot be read. The gate consults it at
+// declaration and re-consults it at the dispatch edge — the same last-moment
+// re-verification discipline as volatile criteria, applied to authority itself.
 type RevocationChecker interface {
 	RevokedRef(hash string) (ref string, revoked bool)
 }
@@ -120,7 +120,9 @@ func (g *Gate) revokedRef(hash string) (string, bool) {
 //     Result.AchievedSeq to that record's GlobalSeq. Nothing settles in-process.
 //
 // Any feed.Append error aborts: the partial Result built so far is returned with
-// a non-nil error; no terminal guarantee is implied. Determinism: per-intent
+// a non-nil error; no terminal guarantee is implied. One of them is a refusal:
+// durable.ErrDeclaredBefore, for an intent id the feed already holds. It comes
+// from the first append, before any scoring and before any key is reserved. Determinism: per-intent
 // Events and TrajectoryHash are byte-identical across independent runs;
 // GlobalSeq never enters Events or the hash.
 func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
@@ -215,7 +217,8 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 	}
 
 	// Step 1a2: revocation-at-resolution defense. The resolver may have found
-	// a verified tombstone and refused before producing any payload: that
+	// a verified tombstone, or a file at its name that it could not read, and
+	// refused before producing any payload: that
 	// arrives as Attested:false + RevokedRef, and the revocation must win the
 	// cause — `revoked:<ref>` names the tombstone; collapsing it into
 	// unattested-spec would erase a fact the feed exists to witness. (Ordering

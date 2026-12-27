@@ -226,6 +226,13 @@ func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.
 			gate.WithRevocations(specs),
 			gate.WithScorerID(scorerID))
 		res, err := g.Authorize(r.Context(), i)
+		// One declaration per episode seed (CONTRACT.md §2.2). A 400 and not
+		// another error: on any other the declarant's clients read the feed
+		// for this intent id, where the first declaration's record stands.
+		if errors.Is(err, durable.ErrDeclaredBefore) {
+			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
+			return
+		}
 		if err != nil {
 			http.Error(w, "authorize: "+err.Error(), http.StatusInternalServerError)
 			return

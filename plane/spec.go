@@ -2,7 +2,11 @@ package plane
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -59,6 +63,32 @@ type SpecPayload struct {
 	SourcePins    []SourcePin     `json:"source_pins,omitempty"`
 	NamedUnknowns []NamedUnknown  `json:"named_unknowns,omitempty"`
 	HumanJudgment []HumanJudgment `json:"human_judgment,omitempty"`
+	// Unit, when present, makes this a unit specification: it resolves only
+	// under the record of that unit and version (§2.6, unit records).
+	Unit *UnitRef `json:"unit,omitempty"`
+}
+
+// UnitRef is the unit member of a spec payload: a unit's name and the version
+// of its record.
+type UnitRef struct {
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+}
+
+// MaxUnitVersion is the greatest unit version (§2.6): the largest value an int
+// holds on every build, so that no two builds part on a unit version.
+const MaxUnitVersion = 2147483647
+
+var unitNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+func (u UnitRef) check() error {
+	if !unitNameRe.MatchString(u.Name) {
+		return fmt.Errorf("unit name %q: want 1 to 63 of a-z, 0-9 and '-', not starting with '-'", u.Name)
+	}
+	if u.Version < 1 || u.Version > MaxUnitVersion {
+		return fmt.Errorf("unit version %d: want an integer from 1 to %d", u.Version, MaxUnitVersion)
+	}
+	return nil
 }
 
 // ParseSpecPayload parses verified payload bytes. Unknown fields refuse (the
@@ -76,7 +106,132 @@ func ParseSpecPayload(b []byte) (SpecPayload, error) {
 	if err := validateNames(p); err != nil {
 		return SpecPayload{}, err
 	}
+	// The unit member has one strict form (§2.6, rows P1 to P3). The decoder
+	// alone is not enough: it matches names in any letter case and lets the
+	// last of a repeated member win, so a null could hide a unit.
+	if err := checkUnitMember(b); err != nil {
+		return SpecPayload{}, fmt.Errorf("plane: spec payload: %w", err)
+	}
+	if p.Unit != nil {
+		if err := p.Unit.check(); err != nil {
+			return SpecPayload{}, fmt.Errorf("plane: spec payload: %w", err)
+		}
+	}
 	return p, nil
+}
+
+// member is one member of a JSON object as written: its name, with any escape
+// resolved, and its raw value.
+type member struct {
+	name  string
+	value json.RawMessage
+}
+
+// objectMembers returns the members of the first JSON value in b, in order,
+// and whether anything follows that value. A value that is not an object has
+// no members.
+func objectMembers(b []byte) (members []member, trailing bool, err error) {
+	dec := json.NewDecoder(bytesReader(b))
+	open, err := dec.Token()
+	if err != nil {
+		return nil, false, err
+	}
+	if open != json.Delim('{') {
+		return nil, false, nil
+	}
+	for dec.More() {
+		name, err := dec.Token()
+		if err != nil {
+			return nil, false, err
+		}
+		m := member{name: fmt.Sprint(name)}
+		if err := dec.Decode(&m.value); err != nil {
+			return nil, false, err
+		}
+		members = append(members, m)
+	}
+	if _, err := dec.Token(); err != nil { // the closing brace
+		return nil, false, err
+	}
+	_, err = dec.Token()
+	return members, err != io.EOF, nil
+}
+
+// checkUnitMember refuses a payload of row P3: one whose object names a member
+// "unit" in any letter case without holding it in the one form of row P2. A
+// payload that names none is row P1 and is left to the other rules, whatever
+// follows its object.
+func checkUnitMember(b []byte) error {
+	members, trailing, err := objectMembers(b)
+	if err != nil {
+		return err
+	}
+	var units []member
+	for _, m := range members {
+		if strings.EqualFold(m.name, "unit") {
+			units = append(units, m)
+		}
+	}
+	switch {
+	case len(units) == 0:
+		return nil
+	case len(units) > 1:
+		return errors.New("the unit member repeats")
+	case units[0].name != "unit":
+		return fmt.Errorf("member %q is not spelled \"unit\"", units[0].name)
+	case trailing:
+		return errors.New("a value follows a payload that carries a unit member")
+	}
+	if err := exactMembers(units[0].value, "name", "version"); err != nil {
+		return fmt.Errorf("unit member: %w", err)
+	}
+	return checkSpecVersion(members)
+}
+
+// checkSpecVersion refuses a unit specification unless exactly one of its
+// members is named spec_version, spelled so, and holds the digit 1 (§2.6, row
+// P2). It reads the member as written: what the decoder makes of another number
+// depends on the size of an int, and of a repeated member it keeps the last.
+// EqualFold matches every spelling the decoder does.
+func checkSpecVersion(members []member) error {
+	var found []member
+	for _, m := range members {
+		if strings.EqualFold(m.name, "spec_version") {
+			found = append(found, m)
+		}
+	}
+	if len(found) != 1 || found[0].name != "spec_version" || string(found[0].value) != "1" {
+		return errors.New("a unit specification has exactly one member \"spec_version\", the digit 1")
+	}
+	return nil
+}
+
+// exactMembers refuses unless raw is one JSON object holding exactly the
+// members want, each once, spelled so, none null, and nothing after it.
+func exactMembers(raw []byte, want ...string) error {
+	members, trailing, err := objectMembers(raw)
+	if err != nil {
+		return err
+	}
+	if trailing {
+		return errors.New("a value follows the object")
+	}
+	seen := map[string]bool{}
+	for _, m := range members {
+		switch {
+		case !slices.Contains(want, m.name):
+			return fmt.Errorf("unknown member %q", m.name)
+		case seen[m.name]:
+			return fmt.Errorf("member %q repeats", m.name)
+		case string(m.value) == "null":
+			return fmt.Errorf("member %q is null", m.name)
+		}
+		seen[m.name] = true
+	}
+	if len(seen) != len(want) {
+		return fmt.Errorf("want an object with the members %s", strings.Join(want, ", "))
+	}
+	return nil
 }
 
 // validateNames: every criterion and human-judgment name is non-empty,

@@ -121,32 +121,39 @@ def test_modi_keys_on_event_ref_and_two_same_day_events_differ():
     assert report_key(a, scope=SCOPE, run_id=RUN_ID) != report_key(b, scope=SCOPE, run_id=RUN_ID)
 
 
+@pytest.mark.parametrize("action_type,event_ref", [("CORR", "evt-1"), ("EROR", "")])
+def test_corr_and_eror_key_on_prior_ref(action_type, event_ref):
+    one, two = (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type=action_type, rule_set=RULES,
+                               event_ref=event_ref, prior_ref=ref) for ref in ("sub-1", "sub-2"))
+    assert report_key(one, scope=SCOPE, run_id=RUN_ID) != report_key(two, scope=SCOPE, run_id=RUN_ID)
+
+
 # --- strictness: refuse rather than drop or invent -----------------------------
 
 
-@pytest.mark.parametrize(
-    "identity,needle",
-    [
-        (_valu(action_type="XXXX"), "unknown action_type"),
-        (_valu(uti=""), "requires 'uti'"),
-        (_valu(reporting_entity=""), "requires 'reporting_entity'"),
-        (_valu(rule_set=""), "requires 'rule_set'"),
-        (_valu(as_of=""), "requires 'as_of'"),
-        (_valu(as_of="21/08/2026"), "ISO date"),
-        (_valu(as_of="2026-13-45"), "ISO date"),  # controller's fix: reject impossible calendar dates, not just wrong shape
-        (_valu(as_of="20260801"), "ISO date"),  # ISO 8601 BASIC spelling of a real date; fromisoformat (3.11+) accepts it, which would fork the key from "2026-08-01"
-        (_valu(as_of="2026-W31-6"), "ISO date"),  # ISO 8601 WEEK-DATE spelling of a real date; fromisoformat (3.11+) accepts it, which would fork the key from "2026-08-01"
-        (_valu(event_ref="evt-1"), "does not key on 'event_ref'"),  # non-keyed discriminator present: refused, not dropped
-        (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="NEWT", rule_set=RULES, as_of="2026-08-21"), "does not key on 'as_of'"),
-        (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="CORR", rule_set=RULES, event_ref="evt-1"), "requires 'prior_ref'"),
-        (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="EROR", rule_set=RULES), "requires 'prior_ref'"),
-        # identity fields are keyed VERBATIM (CONTRACT.md section 2.7): a fork
-        # here is fail-OPEN (controller's fix, adversarial review 2026-08-21)
-        (_valu(reporting_entity=LEI + " "), "whitespace"),          # trailing space on reporting_entity
-        (_valu(uti=" " + UTI), "whitespace"),                       # leading space on uti
-        (_valu(reporting_entity=LEI + _NFD_TAIL), "Unicode NFC"),   # NFD spelling of a field that renders identically in NFC
-    ],
-)
+_UNKEYABLE = [
+    (_valu(action_type="XXXX"), "unknown action_type"),
+    (_valu(uti=""), "requires 'uti'"),
+    (_valu(reporting_entity=""), "requires 'reporting_entity'"),
+    (_valu(rule_set=""), "requires 'rule_set'"),
+    (_valu(as_of=""), "requires 'as_of'"),
+    (_valu(as_of="21/08/2026"), "ISO date"),
+    (_valu(as_of="2026-13-45"), "ISO date"),  # controller's fix: reject impossible calendar dates, not just wrong shape
+    (_valu(as_of="20260801"), "ISO date"),  # ISO 8601 BASIC spelling of a real date; fromisoformat (3.11+) accepts it, which would fork the key from "2026-08-01"
+    (_valu(as_of="2026-W31-6"), "ISO date"),  # ISO 8601 WEEK-DATE spelling of a real date; fromisoformat (3.11+) accepts it, which would fork the key from "2026-08-01"
+    (_valu(event_ref="evt-1"), "does not key on 'event_ref'"),  # non-keyed discriminator present: refused, not dropped
+    (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="NEWT", rule_set=RULES, as_of="2026-08-21"), "does not key on 'as_of'"),
+    (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="CORR", rule_set=RULES, event_ref="evt-1"), "requires 'prior_ref'"),
+    (ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="EROR", rule_set=RULES), "requires 'prior_ref'"),
+    # identity fields are keyed VERBATIM (CONTRACT.md section 2.7): a fork
+    # here is fail-OPEN (controller's fix, adversarial review 2026-08-21)
+    (_valu(reporting_entity=LEI + " "), "whitespace"),          # trailing space on reporting_entity
+    (_valu(uti=" " + UTI), "whitespace"),                       # leading space on uti
+    (_valu(reporting_entity=LEI + _NFD_TAIL), "Unicode NFC"),   # NFD spelling of a field that renders identically in NFC
+]
+
+
+@pytest.mark.parametrize("identity,needle", _UNKEYABLE)
 def test_unkeyable_identities_are_refused_with_a_named_reason(identity, needle):
     with pytest.raises(ReportUnkeyable) as exc:
         canonical_identity(identity)
@@ -291,13 +298,14 @@ def test_negative_control_different_identity_submits_twice(field, other):
     assert len(set(script.reserved)) == 2
 
 
-def test_unkeyable_identity_declares_nothing():
+@pytest.mark.parametrize("identity", [identity for identity, _ in _UNKEYABLE])
+def test_unkeyable_identity_declares_nothing(identity):
     repo = _Repository()
     script = _Script([(200, ACHIEVED_BODY)])
     server, url = _serve(script)
     try:
         with pytest.raises(ReportUnkeyable):
-            gate_submission(_valu(event_ref="evt-1"), repo.submitter(b"x"), Client(url),
+            gate_submission(identity, repo.submitter(b"x"), Client(url),
                             intent_spec_hash=SPEC_HASH, scope=SCOPE, run_id=RUN_ID)
     finally:
         server.shutdown()

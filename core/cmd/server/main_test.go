@@ -851,3 +851,97 @@ func TestRestartAtMostOnce(t *testing.T) {
 		t.Fatalf("the single ACHIEVED record must belong to the first intent, got %+v", ach.Events[0])
 	}
 }
+
+// signAs wraps v's JSON in an envelope of the given payload type.
+func (kf testKeyFile) signAs(t *testing.T, payloadType string, v any) plane.Envelope {
+	t.Helper()
+	payload, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawPriv, err := base64.StdEncoding.DecodeString(kf.Private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig := ed25519.Sign(ed25519.PrivateKey(rawPriv), plane.PAE(payloadType, payload))
+	return plane.Envelope{
+		PayloadType: payloadType,
+		Payload:     base64.StdEncoding.EncodeToString(payload),
+		Signatures: []plane.Signature{{
+			KeyID:        kf.KeyID,
+			Sig:          base64.StdEncoding.EncodeToString(sig),
+			KeyAuthority: kf.KeyAuthority,
+		}},
+	}
+}
+
+// TestUnitRecordThroughTheGate drives unit records (CONTRACT.md §2.6) through
+// the real server over a real spec store: a unit specification is unattested
+// until its record is filed, is granted under it, and is refused at the
+// dispatch edge when a tombstone for every listed hash lands while the edge is
+// scoring. The gate is unchanged; it reads the store it always read.
+func TestUnitRecordThroughTheGate(t *testing.T) {
+	calls := 0
+	var onDispatch func()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		var req struct {
+			Phase string `json:"phase"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Phase == "dispatch" && onDispatch != nil {
+			onDispatch()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"result":"PASS","basis":"test scorer"}`))
+	}))
+	defer srv.Close()
+	t.Setenv("INTENT_SCORER_URL", srv.URL)
+	ts := boot(t, t.TempDir())
+
+	unit := &plane.UnitRef{Name: "desk-1", Version: 1}
+	listed := []string{
+		ts.attest(plane.SpecPayload{Unit: unit, Criteria: []plane.CriterionSpec{{Name: "alpha", Threshold: 1, Volatility: "volatile"}}}),
+		ts.attest(plane.SpecPayload{Unit: unit, Criteria: []plane.CriterionSpec{{Name: "beta", Threshold: 1, Volatility: "volatile"}}}),
+	}
+
+	resp := ts.postIntent(intentBodyNoForce("seed-unit-pre", "key-unit-pre", listed[0]))
+	if resp.Terminal != string(lifecycle.Failed) || resp.Reason != "unevaluable:unattested-spec" || calls != 0 {
+		t.Fatalf("before the record: terminal %q reason %q scorer calls %d", resp.Terminal, resp.Reason, calls)
+	}
+
+	address, err := ts.specs.PublishRecord(ts.key.signAs(t, plane.UnitRecordPayloadType, plane.UnitRecordPayload{
+		RecordVersion: 1, Unit: "desk-1", Version: 1, OwnerKeyID: ts.key.KeyID, Specs: listed, Statement: json.RawMessage(`{}`)}))
+	if err != nil {
+		t.Fatalf("PublishRecord: %v", err)
+	}
+	resp = ts.postIntent(intentBodyNoForce("seed-unit-ok", "key-unit-ok", listed[0]))
+	if resp.Terminal != string(lifecycle.Achieved) {
+		t.Fatalf("under the record: terminal %q reason %q", resp.Terminal, resp.Reason)
+	}
+
+	// The tombstones land after declaration, while the edge is scoring.
+	onDispatch = func() {
+		for _, hash := range listed {
+			if _, err := ts.specs.Revoke(ts.key.signAs(t, plane.RevocationPayloadType, plane.RevocationPayload{Revoke: hash, Ref: address})); err != nil {
+				t.Errorf("Revoke: %v", err)
+			}
+		}
+	}
+	resp = ts.postIntent(intentBodyNoForce("seed-unit-edge", "key-unit-edge", listed[1]))
+	if resp.Terminal != string(lifecycle.FailedAtDispatch) || resp.Reason != "revoked:"+address {
+		t.Fatalf("revoked at the edge: terminal %q reason %q, want FAILED_AT_DISPATCH revoked:%s", resp.Terminal, resp.Reason, address)
+	}
+	onDispatch = nil
+
+	// A later declaration is refused before the scorer is asked.
+	before := calls
+	resp = ts.postIntent(intentBodyNoForce("seed-unit-after", "key-unit-after", listed[0]))
+	if resp.Terminal != string(lifecycle.Failed) || resp.Reason != "revoked:"+address || calls != before {
+		t.Fatalf("after: terminal %q reason %q, scorer calls %d -> %d", resp.Terminal, resp.Reason, before, calls)
+	}
+	ach := ts.getEvents("?type=ACHIEVED")
+	if len(ach.Events) != 1 || ach.Events[0].IdempotencyKey != "key-unit-ok" || ach.Events[0].IntentSpecHash != listed[0] {
+		t.Fatalf("ACHIEVED records = %+v, want the one grant before the tombstones", ach.Events)
+	}
+}

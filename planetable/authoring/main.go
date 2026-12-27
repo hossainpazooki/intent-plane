@@ -20,6 +20,19 @@
 // Usage:
 //
 //	authoring draft -source <policy.json> -out <draft.json> [-posture shadow|enforce]
+//	                [-unit <name> -unit-version <n>]
+//	authoring record -unit <name> -version <n> -owner <keyid> -specs <hash,hash,...>
+//	                -statement <statement.json> -out <record.json>
+//
+// With -unit and -unit-version the draft is a unit specification (CONTRACT.md
+// §2.6): once attested and published it resolves only under that version's unit
+// record. record drafts that record, unsigned, from the hashes and a statement
+// whose shape planetable/unitrecord checks; -owner is the id of the key that
+// must sign it. Both are drafts like any other: this role still holds no keys.
+//
+// Each command takes the flags above, each once and with a value. An argument
+// it cannot pair, a flag it does not know and a flag given twice are refused
+// before any file is written.
 //
 // Source shape (strict-decoded):
 //
@@ -41,8 +54,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/hossainpazooki/intent-plane/plane"
+	"github.com/hossainpazooki/intent-plane/planetable/unitrecord"
 )
 
 type criterionSrc struct {
@@ -78,13 +95,73 @@ func pin(passage string) string {
 }
 
 func main() {
-	if len(os.Args) < 2 || os.Args[1] != "draft" {
-		fail(fmt.Errorf("usage: authoring draft -source <policy.json> -out <draft.json> [-posture shadow|enforce]"))
+	if len(os.Args) < 2 || (os.Args[1] != "draft" && os.Args[1] != "record") {
+		fail(fmt.Errorf("usage: authoring draft -source <policy.json> -out <draft.json> [-posture shadow|enforce] [-unit <name> -unit-version <n>]\n" +
+			"       authoring record -unit <name> -version <n> -owner <keyid> -specs <hash,...> -statement <statement.json> -out <record.json>"))
 	}
+	command, known := draftSpec, []string{"-source", "-out", "-posture", "-unit", "-unit-version"}
+	if os.Args[1] == "record" {
+		command, known = draftRecord, []string{"-unit", "-version", "-owner", "-specs", "-statement", "-out"}
+	}
+	a, err := flags(os.Args[2:], known)
+	if err != nil {
+		fail(fmt.Errorf("%s: %w", os.Args[1], err))
+	}
+	command(a)
+}
+
+// flags pairs a command's arguments with their values. Whatever it cannot pair
+// or the command does not know is an error, so that a slip of the hand does not
+// draft something else than what was asked for.
+func flags(args, known []string) (map[string]string, error) {
 	a := map[string]string{}
-	for i := 2; i+1 < len(os.Args); i += 2 {
-		a[os.Args[i]] = os.Args[i+1]
+	for i := 0; i < len(args); i += 2 {
+		flag := args[i]
+		if !slices.Contains(known, flag) {
+			return nil, fmt.Errorf("unknown argument %+q: want %s, each with a value", flag, strings.Join(known, ", "))
+		}
+		if i+1 == len(args) || slices.Contains(known, args[i+1]) {
+			return nil, fmt.Errorf("%s has no value", flag)
+		}
+		if _, given := a[flag]; given {
+			return nil, fmt.Errorf("%s is given twice", flag)
+		}
+		a[flag] = args[i+1]
 	}
+	return a, nil
+}
+
+// number reads a flag that holds a unit version. An absent flag, and a number
+// above the contract's bound (§2.6), is an error.
+func number(a map[string]string, flag string) int {
+	n, err := strconv.Atoi(a[flag])
+	if err != nil || n > plane.MaxUnitVersion {
+		fail(fmt.Errorf("%s %q: want a whole number up to %d", flag, a[flag], plane.MaxUnitVersion))
+	}
+	return n
+}
+
+// draftRecord writes the unsigned payload of a unit record. The control seat
+// signs it, with the owner's key; the store files it.
+func draftRecord(a map[string]string) {
+	version := number(a, "-version")
+	statement, err := os.ReadFile(a["-statement"])
+	if err != nil {
+		fail(err)
+	}
+	specs := strings.Split(a["-specs"], ",")
+	out, err := unitrecord.Draft(a["-unit"], version, a["-owner"], specs, statement)
+	if err != nil {
+		fail(err)
+	}
+	if err := os.WriteFile(a["-out"], out, 0o644); err != nil {
+		fail(err)
+	}
+	fmt.Printf("record draft %s: unit %s version %d, %d specifications, owner_keyid %s\n",
+		plane.SpecHash(out), a["-unit"], version, len(specs), a["-owner"])
+}
+
+func draftSpec(a map[string]string) {
 	raw, err := os.ReadFile(a["-source"])
 	if err != nil {
 		fail(err)
@@ -108,6 +185,14 @@ func main() {
 		SpecVersion: 1,
 		ActionClass: src.ActionClass,
 		Posture:     posture,
+	}
+	_, named := a["-unit"]
+	_, versioned := a["-unit-version"]
+	if named != versioned {
+		fail(fmt.Errorf("-unit and -unit-version go together: a unit specification names both"))
+	}
+	if named {
+		draft.Unit = &plane.UnitRef{Name: a["-unit"], Version: number(a, "-unit-version")}
 	}
 	for _, p := range src.Provisions {
 		if p.Passage == "" {
@@ -157,6 +242,10 @@ func main() {
 	if err := os.WriteFile(a["-out"], out, 0o644); err != nil {
 		fail(err)
 	}
-	fmt.Printf("draft %s: %d criteria, %d named unknowns, %d human-judgment (posture %s)\n",
-		plane.SpecHash(out), len(draft.Criteria), len(draft.NamedUnknowns), len(draft.HumanJudgment), draft.Posture)
+	unit := "the specification names no unit"
+	if draft.Unit != nil {
+		unit = fmt.Sprintf("unit %s version %d", draft.Unit.Name, draft.Unit.Version)
+	}
+	fmt.Printf("draft %s: %d criteria, %d named unknowns, %d human-judgment (posture %s); %s\n",
+		plane.SpecHash(out), len(draft.Criteria), len(draft.NamedUnknowns), len(draft.HumanJudgment), draft.Posture, unit)
 }

@@ -5,6 +5,9 @@
   committed**: every claim below about what "ships here" is true of the tree a
   reviewer can run today, and becomes true of the published repository when the
   commit lands.
+
+  > **Later change (2026-12-27):** the showcase `treasury/` and the local chat tool described below have been retired. The kernel, `planetable/` and the consumer trees remain.
+
 - Deciders: the operator.
 - Amends: the 2026-08-05 layout directive ("the published repository is the
   minimal core only") and the 2026-08-12 per-tree ownership rule (consumer

@@ -53,6 +53,6 @@ overrides). Absent fixtures SKIP visibly — a skip is NOT a pass.
   different corpora) fail closed rather than verify both; the fix is a
   binding-side kind-aware environment, an rule-engine follow-up.
 - **[built 2026-11-03]** a live fact source loads at boot through
-  `SCORER_FACTS_MODULE` (CONTRACT §8); `StaticFactSource` stays the demo
-  configuration and is the fallback the hook receives. The service itself
-  ships no live source.
+  `SCORER_FACTS_MODULE` (CONTRACT §8); `StaticFactSource` stays the static
+  configuration and is the fallback the hook receives, None where
+  `SCORER_FACTS_JSON` is not set. The service itself ships no live source.

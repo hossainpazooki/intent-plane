@@ -4,8 +4,8 @@ claim numbers differ between the two repos by design; section 2.7 resolves
 in both).
 
 Gates an agent's regulatory-report SUBMISSIONS through the plane. Stdlib-
-only: this module adds NO dependency exception (the LangChain and MCP
-adapters are the two sanctioned ones). The plane is PAYLOAD-BLIND by design,
+only: this module adds NO dependency exception (the LangChain adapter is
+the one sanctioned). The plane is PAYLOAD-BLIND by design,
 so the idempotency key is a function of the report's regulatory IDENTITY --
 never its content. The duplicate class this adapter exists to refuse is
 "the same logical report submitted again with different bytes": a second

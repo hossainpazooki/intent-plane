@@ -11,18 +11,29 @@
 // tolerated and ignored, and recovery never rewrites or re-fsyncs existing
 // lines. Because a torn tail is left in place, the first Append after
 // recovering one writes a leading '\n' so new records never glue onto it.
+//
+// An intent is declared once: Append refuses a DECLARED record for an intent
+// id that the feed already holds (ErrDeclaredBefore) and writes nothing.
 package durable
 
 import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
 	"sync"
 )
+
+// typeDeclared is the type of the first record of every intent.
+const typeDeclared = "DECLARED"
+
+// ErrDeclaredBefore is Append's answer to a DECLARED record whose intent id the
+// feed already holds, in this process or from before it. Nothing is written.
+var ErrDeclaredBefore = errors.New("this episode seed was declared before; declare again with a new one")
 
 // Record is one durable, append-only event line (JSONL). Field order below IS the
 // on-wire and on-disk order. GlobalSeq (json "seq") is monotonic across ALL
@@ -57,6 +68,7 @@ type Store struct {
 	f         *os.File
 	globalSeq int
 	records   []Record
+	known     map[string]bool // every intent id the feed holds a record of
 	// needNewline is true when the recovered file ends in a torn line (no
 	// trailing '\n'); the next Append writes a leading '\n' so the new record
 	// starts on its own line. Recovery itself never writes.
@@ -77,7 +89,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 
-	s := &Store{f: f}
+	s := &Store{f: f, known: map[string]bool{}}
 	br := bufio.NewReader(f)
 	var lastByte byte
 	sawContent := false
@@ -91,6 +103,7 @@ func Open(dir string) (*Store, error) {
 				var rec Record
 				if uerr := json.Unmarshal(trimmed, &rec); uerr == nil {
 					s.records = append(s.records, rec)
+					s.known[rec.IntentID] = true
 					if rec.GlobalSeq > s.globalSeq {
 						s.globalSeq = rec.GlobalSeq
 					}
@@ -114,10 +127,15 @@ func Open(dir string) (*Store, error) {
 // Append writes ONE record, assigning the next GlobalSeq (recovered max + 1,
 // then monotonic; first ever = 1), fsyncs the file, appends to the in-memory
 // index, and returns the stored record with GlobalSeq set. Any caller-set
-// GlobalSeq is ignored and overwritten.
+// GlobalSeq is ignored and overwritten. A DECLARED record for an intent id the
+// feed already holds is refused with ErrDeclaredBefore: the check and the write
+// stand under one lock, so of two declarations at once exactly one is written.
 func (s *Store) Append(r Record) (Record, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if r.Type == typeDeclared && s.known[r.IntentID] {
+		return Record{}, ErrDeclaredBefore
+	}
 	r.GlobalSeq = s.globalSeq + 1
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -129,6 +147,7 @@ func (s *Store) Append(r Record) (Record, error) {
 	}
 	buf = append(buf, b...)
 	buf = append(buf, '\n')
+	s.known[r.IntentID] = true // before the write: a failed one may have reached the file
 	if _, err := s.f.Write(buf); err != nil {
 		return Record{}, err
 	}

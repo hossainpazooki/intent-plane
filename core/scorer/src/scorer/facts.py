@@ -1,8 +1,9 @@
 """Fact sources (CONTRACT.md §8).
 
-StaticFactSource is both the test double and the demo configuration. A live
+StaticFactSource is both the test double and the static configuration. A live
 fact source is loaded at boot through SCORER_FACTS_MODULE (see __main__) and
-receives the static map as its fallback; the service itself ships none.
+receives the static map as its fallback, or None where SCORER_FACTS_JSON is not
+set; the service itself ships none.
 """
 
 from typing import Protocol

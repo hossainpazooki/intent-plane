@@ -15,11 +15,9 @@ The plane is a domain-agnostic authorization layer: a declarant declares an
 intent, the gate decides deterministically whether it is authorized, and the
 decision is emitted exactly once to a durable append-only feed. The gate settles
 nothing itself (**emit-and-observe**); a downstream consumer settles from the
-feed. The demonstration deployment (the `treasury/` tree) exercises the plane
-from outside the SDK packages. Since the 2026-09-15 fold this repo is no
-longer the SDK alone: it holds the core (`core/`, `plane`), the plane table
-(`planetable/` — the drafting, control and key-operations seats), and that
-showcase application.
+feed. Since the 2026-09-15 fold this repo is no longer the SDK alone: it holds
+the core (`core/`, `plane`) and the plane table (`planetable/` — the drafting,
+control and key-operations seats).
 
 ---
 
@@ -50,10 +48,10 @@ the core verifies what applications sign. The seats live in the APPLICATION
 built on the core, and since the 2026-09-15 fold that application tree — the
 plane table — ships here: the author chassis is `planetable/authoring`; the
 attester's seat — the only production importer of `planetable/authority`'s
-key operations — is `planetable/control` (attest, publish, revoke, promote);
+key operations — is `planetable/control` (attest, publish, revoke, promote;
+for unit records, §2.6, attest-record, publish-record, stop);
 `planetable/authority` holds every private-key operation, still under test-grade
-key authority (§2.6). The showcase application `treasury/` consumes what those
-seats publish. Declarants are external agents on the wire. The core structurally
+key authority (§2.6). Declarants are external agents on the wire. The core structurally
 cannot sign and never imports an application package (`TestImportBoundary`,
 `TestKeyPossessionBoundary`): "layers bind to the artifact, never to each
 other" is the pinned import graph.
@@ -205,7 +203,24 @@ type intentEventsResponse struct {
 ```
 
 The decoder rejects unknown fields (`dec.DisallowUnknownFields()`); a decode
-failure is `400`. An `Authorize` error is `500`.
+failure is `400`. An `Authorize` error is `500`, with one exception:
+
+**One declaration per episode seed (2026-12-27).** The intent id derives from
+`episode_seed` alone, and the gate takes one declaration per intent id. One
+whose id the feed already holds is answered `400`, with a body that says that
+the seed was declared before, and it writes nothing: no record, no reserved
+key, no question to the scorer. It is a `400` because the declarant's clients
+follow any other unexpected status with a read of the feed under that id
+(§2.7), where they would find the first declaration's record. Before this rule
+a repeated seed put two runs under one id, and the verifier refuted an honest
+feed. An intent that a crash cut short keeps its id where its `DECLARED` record
+reached the file whole: its caller declares again with a new seed, and the key
+says whether the action was reserved. Where the first record failed to write, it
+may have reached the file: the seed is refused until the gate is started again,
+and after that only if the record is there. A new seed is right in each case. A
+request
+that a proxy delivers twice is authorized once and answered `400` the second
+time; a caller that sees only the second answer executes nothing.
 
 **`force_scores`** is the documented test affordance, preserved verbatim: a
 request carrying it scores through the inline `forceScorer` (criterion →
@@ -269,10 +284,17 @@ final event**; no non-terminal record ever carries it. Before this amendment
 only ACHIEVED/SHADOW_RECORDED committed the hash, so a refusal's trajectory
 was recompute-only: the feed asserted WHAT was refused but committed no
 fingerprint a verifier could hold it to. Now every completed authorization —
-grant, shadow, or refusal — commits durably to its own trajectory, and a
-trimmed or edited refusal log is detectable by recomputation (§9 feed
-fixtures; §5.4 claim 13). The three provenance fields are UNCHANGED
-(SHADOW_RECORDED + ACHIEVED only).
+grant, shadow, or refusal — commits durably to its own trajectory (§9 feed
+fixtures; §5.4 claim 13). Recomputing the hashes shows a changed event type or
+detail, and the sequence numbers show a gap. From the feed alone a reader does
+not see that whole intents were cut from its end, or cut with the sequence
+numbers rewritten, or that a log was rewritten together with its hashes. The
+hash does not cover the members that a grant's record carries beside its
+detail: a changed specification hash or rule artifact hash does not show, and a
+changed idempotency key shows only where it repeats another grant's, or beside
+the intent's own reserved record, which the verifiers do not compare. That
+needs record signing, which is staged (`docs/assurance.md`, R1). The three
+provenance fields are UNCHANGED (SHADOW_RECORDED + ACHIEVED only).
 
 `scorer_id` ("forced" | "live") witnesses WHICH scoring authority answered a
 SCORED/RECHECK event, so a forced grant is never byte-indistinguishable from a
@@ -292,6 +314,12 @@ contract** external consumers code against.
 - `GlobalSeq` starts at **1** (first record ever) and is monotonic thereafter,
   across intents and across reopen (`recovered max + 1`). `since=0` returns
   everything.
+- **An intent id is declared once.** `Append` refuses a `DECLARED` record for an
+  id the feed already holds and writes nothing. The check stands under the same
+  lock as the write, and the known ids are recovered on `Open`. The id counts
+  as known before its first write, which may reach the file and still fail; after a
+  restart it is known only if the record is there. A feed that
+  already holds a repeated id still opens and reads as it did.
 - fsync (`*os.File.Sync()`) after **every** append, before returning success.
 - Single-process; a **mutex-guarded single writer**. Reads (`Since`, `ByIntent`)
   take the same lock.
@@ -518,7 +546,8 @@ the **stores are never per-request**).
 The signed artifact and its stores live in the top-level `plane` package
 (core-side, verification only); the application seats operate on it from
 outside the SDK packages — in this repository, the plane table:
-`planetable/control` (attest, publish, revoke, promote; the ONLY production
+`planetable/control` (attest, publish, revoke, promote, and for unit records
+attest-record, publish-record, stop; the ONLY production
 importer of `planetable/authority`) and `planetable/authoring`, which holds no
 keys by import graph. `TestKeyPossessionBoundary` pins that separation here and
 governs any other in-tree instantiation by the same name-free rule.
@@ -557,14 +586,103 @@ tombstone; a stranger-signed tombstone does not revoke). No wallclock
 anywhere. Publish is verify-then-write: unverifiable envelopes never enter.
 
 **Resolution (hybrid rule).** Given a declared `intent_spec_hash` and an
-optional wire `spec_envelope`: (1) a verified tombstone ⟹ `RevokedError`;
+optional wire `spec_envelope`: (1) a verified tombstone, or a file at the
+tombstone's name that cannot be read, below ⟹ `RevokedError`;
 (2) the store's envelope, if it verifies against the trust root AND its
-payload hashes to the claimed hash ⟹ resolve, source `store`; (3) a wire
+payload hashes to the claimed hash ⟹ resolve, source `store`, except for a
+unit specification, below; (3) a wire
 envelope ⟹ resolve source `wire` ONLY if it verifies against the SAME trust
 root, hashes to the claimed hash, AND that hash is pinned in the store —
-the store stays authoritative; (4) otherwise `ErrUnattested` ⟹ the gate
+the store stays authoritative — except for a unit specification, below;
+(4) otherwise `ErrUnattested` ⟹ the gate
 refuses `unevaluable:unattested-spec`. Bare criteria cannot arrive at all:
 the wire DTO has no such field (§2.2).
+
+**Status of the unit-record amendment below.** Built, test-grade: §5.4 claim 22
+says what is claimed and its tests; limits known of it are listed there and in
+[`docs/unit-record-probes.md`](docs/unit-record-probes.md).
+
+**Unit records (amendment, 2026-12-24).**
+
+**The member.** A spec payload MAY carry one member `unit`, an object with exactly two members: `name`, 1 to 63
+characters of `a-z`, `0-9` and `-`, not starting with `-`; and `version`, an integer from 1 to 2147483647,
+written in digits only (no sign, no fraction, no exponent). A payload that carries it is a *unit specification*.
+
+| Row | The payload's top-level members | `ParseSpecPayload` |
+|---|---|---|
+| P1 | none is named `unit`, compared without regard to ASCII letter case | as before this amendment |
+| P2 | exactly one is so named; its name is the four characters `unit` (a JSON escape that denotes the same characters is the same name); its value is an object with exactly the members `name` and `version`, each once, so named, neither null, both valid; exactly one top-level member is named `spec_version`, compared without regard to letter case with U+017F (the long s) counted as `s`; that member's name is the twelve characters `spec_version` (a JSON escape that denotes the same characters is the same name) and its value is the integer 1, written as the digit `1`; and nothing but white space follows the payload's object | every other member is parsed as before this amendment, `spec_version` excepted as this row says; if the payload parses, it is a unit specification |
+| P3 | one or more is so named, and the payload is not row P2 (the member is null, repeated, spelled in another letter case, not such an object, or followed by another value; or `spec_version` is absent, repeated, spelled in another letter case or with U+017F for an `s`, or anything but the digit `1`) | refuses |
+
+The rows read the payload's own object. A payload whose object has no such member and which is followed by
+another value is row P1, whatever that value holds: the plane does not read what follows the object.
+
+A gate built from the commit before this amendment refuses every row P2 payload, because the payload is
+strict-decoded and the member is unknown to it.
+
+**The record.** Payload type `application/vnd.intent-plane.unit-record+json`. The payload is an object with
+exactly these members, each once, spelled so (a JSON escape that denotes the same characters is the same name), none null, and nothing but white space after it: `record_version` (the integer
+1), `unit` and `version` (as in the member), `owner_keyid` (non-empty text), `specs` (one or more spec hashes,
+none repeated), and `statement` (a JSON object, which the plane carries and does not read). The payload's
+bytes are valid UTF-8, and a payload whose bytes are not is refused. The record's
+*address* is the lowercase-hex sha256 of its raw payload bytes.
+
+**A record is honored** for a unit `U` and version `n` when all of this holds: the store's file
+`unit.<U>.<n>.record.json` reads; it is an envelope of the record payload type whose payload parses as above
+and names `U` and `n`; and the envelope carries a signature whose key id is the payload's `owner_keyid` and
+which verifies under the key the trust root holds for that id. Other signatures on the envelope, their order,
+and other keys in the trust root do not change the answer.
+
+**Filing.** `PublishRecord` files a record only if it would be honored for the unit and version it names; every
+hash it lists has a stored envelope that reads, verifies against the trust root, hashes to its name and is a
+unit specification naming that unit and version; `RevokedRef` answers not revoked for each listed hash; and no
+file is at the record's name. It writes the envelope whole under a fresh temporary name that matches no store
+pattern, syncs it to disk, links it to the record's name, and removes the temporary name; the link fails if
+the record's name exists. So a record that appears under its name was written whole, and `PublishRecord` never
+replaces one. The store has no call
+that changes or removes a record.
+
+**Resolution.** Step (1) of the hybrid rule comes first, for a unit specification too. Then:
+
+| Row | State | `Resolve` |
+|---|---|---|
+| C1 | the payload that would resolve under steps (2) or (3) is not a unit specification | as before this amendment |
+| C2 | the store's envelope for `H` reads, verifies, hashes to `H`, and is a unit specification naming `(U, n)`; the record for `(U, n)` is honored and lists `H` | resolves, source `store` |
+| C3 | as C2, but the record for `(U, n)` is not honored (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
+| C4 | step (3) is reached and the wire envelope's payload is a unit specification | `ErrUnattested`: a unit specification never resolves from the wire |
+
+Tombstones mean the same for every specification, one of a unit or not. **A file at a tombstone's name that
+cannot be read counts as a revocation (2026-12-27):** where the gate finds a file there and cannot read it
+(another program holds it, or access is denied), or it does not parse as an envelope (it is empty, or torn while
+it is written), the specification is revoked with the reference `unreadable-tombstone`, at declaration and at
+the dispatch edge. Before, the gate took such a file for no tombstone and granted. An envelope that parses and
+does not verify is ignored, as before (a file that holds the word `null` is read as one), and so is one whose
+signed payload is not of the form that `Revoke` files, one member more included, whoever signed it. No key is
+reserved, so the same call can be made again once the file reads or is gone. A tombstone has force at a gate
+only while a key that signed it is in that gate's trust root, and whoever can write the store's folder can
+replace or remove any file in it; the plane trusts that folder's writers.
+
+**The seats** (`planetable/control`): `attest-record` signs a record draft and refuses unless its key's id is
+the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honored record for a unit
+and version from the store, refuses unless its key's id is the record's `owner_keyid`, and takes each hash the
+record lists, in listed order. A hash whose tombstone carries a signature under the record's `owner_keyid` that
+verifies with the key the trust root the command was given holds for that id it leaves as it is. Of every other
+listed hash it asks what the store's own envelope for that hash shows by its bytes, and asks for no signature:
+whether the envelope's payload hashes to that hash and parses, by the parser `Resolve` uses, as a specification
+that names the record's unit and version. Where it does, the command signs a tombstone whose reference is the
+record's address and installs it with `Store.Revoke`, which replaces any file at the tombstone's name; when the
+file it replaces is a tombstone for that hash that verifies under that trust root, it first prints one of that
+tombstone's signers, the key id of the first signature that verifies under that trust root, and its reference;
+and after a write that fails it goes on to the next hash. Where the payload names no
+unit, or another unit or version, and where no such payload can be shown (the store's file for the hash cannot
+be read, or is not an envelope of the specification type, or its payload cannot be decoded, does not hash to
+the hash or is refused by the parser), the command writes nothing and replaces nothing, whether or not a
+tombstone stands there, prints the hash and which of these three it is (no unit; another unit or version; not
+shown), and goes on. It then asks of every listed hash, the ones it left as they were included, whether its
+tombstone carries such a signature by the owner, and exits zero only if each does; it prints, apart from that,
+whether each listed hash shown to name the record's unit and version does. `promote` on a unit specification
+refuses unless it is given a unit version greater than the draft's, which it writes into the promoted payload;
+given a unit version for a draft that names no unit, it refuses.
 
 ### §2.7 The declarant discipline (2026-08-12)
 
@@ -580,6 +698,9 @@ section is the normative text it is held to.
   affordance is unreachable through the SDK by construction. The server's
   `DisallowUnknownFields` makes any extra field a loud 400: version skew
   fails loudly, and additive SDK evolution amends §2.2 FIRST.
+- **A new episode seed for each declaration.** A retry keeps its idempotency
+  key and takes a new seed; a seed that was declared before is a `400` (§2.2),
+  which both clients classify `SDKBug`: nothing was declared, and nothing runs.
 - **Key derivation.** Idempotency keys are deterministic from the action's
   identity, never random per attempt:
   `<scope>:<agent-run-id>:<tool-name>:<sha256-hex(canonical-args)>`
@@ -587,7 +708,10 @@ section is the normative text it is held to.
   stable byte serialization); the SDK hashes the bytes it is given. A fresh
   UUID per attempt deletes the dedup property the gate exists to enforce; a
   too-coarse key bricks a genuinely distinct call forever (reservations
-  never expire, §7.2).
+  never expire, §7.2). The two faults are not alike. One action that makes two
+  keys is **fail-open**: the second key has no reservation to collide with, and
+  the action runs twice. Two actions that share one key are fail-closed: the
+  second is refused.
 - **Terminal classification is TOTAL** over the closed §3.2/§3.3 vocabulary,
   by prefix parsing (specific prefixes before generic; no regex), and
   carries retry-by-reservation-position semantics. Anything outside the
@@ -596,14 +720,14 @@ section is the normative text it is held to.
 
 | Terminal / reason shape | Class | Same-key retry |
 |---|---|---|
-| `ACHIEVED` | `Proceed` | collides (correctly — the action happened) |
+| `ACHIEVED` | `Proceed` | collides (correctly — the action was authorized) |
 | `SHADOW_RECORDED` | `ShadowRecorded` | permitted (nothing reserved, nothing authorized) |
 | `FAILED`, `unevaluable:absent-key` | `SDKBug` | key not reserved — but never auto-retry; fix the caller |
 | `FAILED`, `unevaluable:unattested-spec` | `SpecUnattested` | after attestation |
 | `FAILED`, `unevaluable:invalid-posture` / `unevaluable:empty-criteria` / `unevaluable:invalid-volatility:<name>` | `SpecDefect` | route to the spec owner; never retry unchanged |
 | `FAILED`, `unevaluable:human-judgment:<name>` | `HumanJudgment` | after a human resolves it (new attestation) |
 | `FAILED`, `unevaluable:<criterion>` | `Unevaluable` | backoff retry; never treat as pass |
-| `FAILED` or `FAILED_AT_DISPATCH`, `revoked:<ref>` | `Revoked` | only after a fresh attestation |
+| `FAILED` or `FAILED_AT_DISPATCH`, `revoked:<ref>` | `Revoked` | only after a fresh attestation (for `revoked:unreadable-tombstone` that is stricter than needed: the key is free, and the call can be made again once the file reads, §2.6) |
 | `FAILED_AT_DISPATCH`, `volatile-recheck:<name>` | `FactDrift` | permitted (the key was NOT reserved) |
 | `FAILED_AT_DISPATCH`, `idempotency-collision` | `AlreadyReserved` | NEVER with intent to execute; reconcile from the feed by key |
 | `FAILED`, joined criterion names (no `unevaluable:`/`revoked:` prefix) | `PolicyDenied` | permitted after facts change |
@@ -625,164 +749,173 @@ is caller guidance layered on top of it.
   cursor feed (`?since=<durable cursor>`, §5.3 `feedConsumer` discipline),
   never off the synchronous response alone.
 - **Client timeout (operator ruling 2026-08-18).** Both SDK clients default
-  to a BOUNDED per-call timeout of 30 seconds (`DefaultTimeout` /
+  to a BOUNDED timeout of 30 seconds (`DefaultTimeout` /
   `DEFAULT_TIMEOUT`); a hung gate must hang the caller's one call, never
-  the declarant forever. An unbounded client is an explicit caller opt-in
-  (Go: supply your own `http.Client`; Python: pass `timeout=None`), never
-  the default.
+  the declarant forever. The Go client bounds each request it makes (a
+  declaration, and the feed read that can follow it); the Python client
+  bounds each wait on the connection, so an answer that keeps arriving slowly
+  can take longer. An unbounded client is an explicit caller opt-in (Go:
+  supply your own `http.Client`; Python: pass `timeout=None`), never the
+  default.
 - **Redirects are NEVER followed (2026-08-20).** A 301/302/303 answer to a
   declaration makes an ordinary HTTP client downgrade the POST to GET and
-  DROP the declaration body, so the redirect target receives no
-  declaration at all — and an `ACHIEVED`-shaped 200 from that target would
-  then be read as a fresh authorization for a call that was never
-  declared. Both SDK clients therefore decline redirects (Go:
-  `CheckRedirect` returning `http.ErrUseLastResponse`; Python: an opener
-  whose redirect handler declines), and a 3xx is treated like any other
-  non-200 status: the per-intent feed is consulted BEFORE anything is
-  decided, and an unreachable feed decides nothing (`Indeterminate`). The
-  realistic trigger is infrastructural rather than adversarial — an
-  https-upgrade redirect, a moved path, or a proxy in front of the gate
-  silently converting "declaring" into "not declaring". Found by the
-  2026-08-20 mutation pass, in BOTH clients, after the LangChain adapter
-  had already shipped on top of them.
+  DROP the declaration body, so the redirect target receives no declaration
+  at all — and an `ACHIEVED`-shaped 200 from that target would then be read
+  as a fresh authorization for a call that was never declared. Both SDK
+  clients therefore decline redirects (Go: `CheckRedirect` returning
+  `http.ErrUseLastResponse`; Python: an opener whose redirect handler
+  declines), the Go client also on an `http.Client` of the caller's own, of
+  which it uses the timeout, the transport and the cookie jar and not the
+  redirect policy (2026-12-27; a `Transport` that follows redirects by
+  itself is not seen), and a 3xx is treated like any other unexpected status:
+  the per-intent feed is consulted BEFORE anything is decided, and an
+  unreachable feed decides nothing (`Indeterminate`). The realistic trigger
+  is infrastructural rather than adversarial — an https-upgrade redirect, a
+  moved path, or a proxy in front of the gate silently converting "declaring"
+  into "not declaring". Found by the 2026-08-20 mutation pass, in BOTH
+  clients, after the LangChain adapter had already shipped on top of them.
 
 **The discipline ships as code twice (Python twin added 2026-08-18):**
 `declarant/` (Go, the reference) and `declarant/pydeclarant/` (Python twin,
 mirroring the `verifier/pyverifier/` precedent; its core modules
 `declare.py` and `client.py` are stdlib-only — the
-TWO exceptions in the tree are the optional adapters below, which import
-`langchain_core` and `fastmcp` respectively). Both are held
+ONE exception in the tree is the optional LangChain adapter below, which
+imports `langchain_core`). Both are held
 to the same frozen golden request bytes
 (`declarant/testdata/request-golden.json`), the same total classification
 table with the same fail-closed `Unknown`, and the same 500-edge call order
-(feed consult BEFORE deciding; unreachable feed ⟹ `Indeterminate`). The
-twin's lane: `python -m pytest declarant/pydeclarant`. Like the verifier's
-twin, it imports nothing from this module outside its own tree (§7.1).
+(feed consult BEFORE deciding; unreachable feed ⟹ `Indeterminate`; over a feed
+answer that ends early, its connection closed, or is not JSON, the Python
+client raises instead, and nothing is decided). The twin's lane:
+`python -m pytest declarant/pydeclarant`. Like the verifier's twin, it imports
+nothing from this module outside its own tree (§7.1).
 
 **Framework adapter (`langchain_adapter.py`, 2026-08-18).** `gate_tool`
-wraps any LangChain tool so invocation becomes declare → await terminal →
+wraps a LangChain tool so invocation becomes declare → await terminal →
 proceed-or-refuse: the wrapped tool executes ONLY on `Proceed`; every
 other class — `ShadowRecorded` (recorded, NOT authorized),
 `Indeterminate`, the fail-closed `Unknown` included — raises a structured
 refusal carrying the class and the same-key-retry position, and the tool
 function is never called. Each invocation declares under its OWN, FRESH
 intent: the episode seed is the derived idempotency key plus a fresh
-per-invocation nonce — same-key retries are same-key/fresh-episode, the
-same pattern the reference probes encode. A reused seed redeclares one
-intent id and replays `intent_seq` 0 under it, and the verifier then
-REFUTES the whole feed on sequence contiguity — the live ladder found
-exactly this on the adapter's first live run (2026-08-18) when the seed
-was derived from the key alone. The fresh seed also scopes the 500-edge
+per-invocation nonce — same-key retries are same-key/fresh-episode. The
+gate refuses a reused seed
+(§2.2). Before it did, a reused seed replayed `intent_seq` 0 under one id and
+the verifier REFUTED the whole feed on sequence contiguity — the adapter's
+first live run (2026-08-18) showed exactly this, when the seed was derived
+from the key alone. The fresh seed also scopes the 500-edge
 consult to the calling invocation's own records: it can never authorize
 one call with another call's terminal. The adapter discharges the caller's
 canonicalization duty for this framework with a fixed recipe: pydantic
 model values are converted recursively via `model_dump(mode="json")`, then
 the schema-validated keyword args are serialized as sorted-key compact
 JSON. Non-keyword (string) input is refused BEFORE any declaration rather
-than being given a second key. A `Proceed` read back from the 500-edge
-feed consult is a HISTORICAL `ACHIEVED`, not a fresh synchronous
-authorization: the consequence already fired once, so the adapter refuses
-to re-fire it (adapter-level refusal `ALREADY_ACHIEVED` — recover the
-outcome from the feed, never re-execute). Execution requires a synchronous
-`Proceed`, nothing less. The adapter is optional: hosts without
-`langchain_core` skip its tests visibly and lose nothing else.
+than being given a second key; for a tool that takes no arguments LangChain
+drops it, and the call is that tool's one action. A `Proceed` read back from the 500-edge
+feed consult is not a fresh synchronous authorization. It says that the
+action was authorized and that the answer was lost on its way back: the call
+that asked executed nothing, and the feed cannot say whether the action ever
+ran. The adapters refuse (`ALREADY_ACHIEVED`) and tell the caller to
+establish that from their own records. Until 2026-12-27 the refusal said that
+the consequence had already fired, which was false for the call it answered.
+Execution requires a synchronous `Proceed`, nothing less.
 
-**MCP gate (`mcp_adapter.py`, 2026-08-20).** `IntentGateMiddleware`
-gates tool calls on a `fastmcp` server through the same declare → await
-terminal → proceed-or-refuse discipline as the framework adapter above:
-the tool body runs ONLY on a fresh synchronous `Proceed`, and every
-other class — `ShadowRecorded`, `Indeterminate`, the fail-closed
-`Unknown`, and the adapter-level `ALREADY_ACHIEVED` — raises a
-`ToolError` whose message carries the class, terminal, reason, and
-same-key-retry position, with the tool body never called. `gated_proxy`
-attaches the SAME middleware to a proxy front end, so a server the
-operator does NOT own is gated without any change to it: the fronted
-server never learns the gate exists. Each call declares under its own
-FRESH intent (episode seed = idempotency key + per-invocation nonce, the
-fresh-episode rule above); because the gate holds no state between
-calls, a retry that lands on a DIFFERENT replica is
-same-key/fresh-episode by construction — that is what makes the
-middleware safe under stateless HTTP, where no session binds a retry to
-the replica that saw the original. Run identity (`scope`, `run_id`,
-`intent_spec_hash`) is middleware configuration, never session state.
-The MCP canonicalization recipe is governed by a rule this section now
-states outright, because an earlier draft of it got the direction
-backwards. A key FORK — one logical action canonicalizing to two
-different keys — is FAIL-OPEN: the gate deduplicates BY KEY, so a
-second, never-seen key has no reservation to collide with, and the
-consequence fires twice. A key COLLISION — two distinct actions sharing
-one key — is fail-closed instead, bricking the second action
-permanently (§7.2: reservations never expire). Forks are therefore the
-direction to engineer against. **Withdrawn (2026-08-20):** the claim
-that an un-normalized nested default "yields a duplicate declaration
-(refused) and never a double execution, so the residual errs
-fail-closed" was inverted reasoning — a fork is precisely the case where
-no duplicate declaration can occur — and the residual it excused was
-demonstrated to double-execute. It is closed on the direct path and
-refused on the proxy path, as follows.
+The adapter is optional: hosts without `langchain_core` skip its tests visibly
+and lose nothing else.
 
-The recipe has two tiers, because the two deployment shapes expose
-different information about the action:
+**What a gated LangChain tool runs, and what is refused (2026-12-27).** The
+tool is handed the arguments that were read, checked and keyed, once, and its
+schema is not applied to them again. Before, LangChain applied it a second
+time: a validator that multiplies by 100 ran 50000 on a grant for 500, and an
+argument with an alias and no default was granted and never ran.
 
-- **Tier 1, a tool the gated server owns** (its callable is reachable):
-  the raw arguments are validated against a model rebuilt from the
-  tool's own signature, then serialized `model_dump(mode="json")` and
-  sorted-key compact JSON. The key is thus a function of the EFFECTIVE
-  action — nested defaults, an omitted `default_factory` value, and
-  equivalent JSON numeric forms (`500` and `500.0` for one float
-  parameter) all normalize to one key. This is deliberately the
-  framework adapter's recipe: the same normalization, reached a
-  different way.
-- **Tier 2, a tool reached only through a proxy** (a fronted server the
-  operator does not own exposes a JSON Schema and nothing else): schema
-  defaults are injected RECURSIVELY, resolving `$defs`/`$ref`, and
-  values are coerced to their declared numeric type, then the same
-  sorted-key compact JSON. What Tier 2 cannot recover is a default the
-  schema never declares — a remote `default_factory` is invisible in
-  JSON Schema — so an OMITTED, non-required property with no
-  discoverable default is REFUSED before any declaration rather than
-  guessed at. An operator fronting a loose-schema backend may opt out
-  (`strict_args=False`) and thereby accept, explicitly and in writing,
-  that such a call is keyed AS SPELLED and that two spellings of one
-  action would fork.
+`gate_tool` raises `TypeError` when it wraps the tool, before anything can be
+declared, for:
 
-Two asymmetries between the tiers are deliberate, and recorded here
-rather than smoothed over. First, Tier 1 rebuilds the model with extra
-arguments FORBIDDEN, so an argument the tool does not declare is refused
-before anything is declared; otherwise the gate would authorize a call
-the framework then rejects, leaving a committed `ACHIEVED` in the feed
-for a consequence that never fired — and §5.3 consumers settle from that
-feed. Tier 2 cannot do the same: a fronted schema that does not set
-`additionalProperties: false` may legitimately accept extra properties,
-so Tier 2 keys them as spelled. Cross-tier byte equality therefore holds
-for DECLARED arguments, which is what the pinned test asserts. Second,
-Tier 1 refuses (rather than silently downgrading to Tier 2) when a
-tool's annotations cannot be resolved: a downgrade would change the key
-recipe without the operator knowing.
+- a tool that is gated already;
+- a tool whose `args_schema` is not a pydantic model class (v1 or v2), such as
+  a JSON-schema dict: LangChain would check nothing, and `500` and `500.0`
+  would be two keys;
+- a tool made from a function that has only a coroutine, since the gated tool
+  runs the sync body, from `ainvoke` too;
+- a tool whose class has an `invoke`, `run`, `_parse_input` or
+  `_to_args_and_kwargs` of its own, since it could run other values than the
+  ones keyed;
+- a tool with an argument named `config` or `run_manager`, which LangChain
+  takes for itself and drops;
+- a tool with an argument named `args` or `kwargs` that has a default, unless
+  its function takes that name as its `*args` or `**kwargs`: LangChain does not
+  fill that default in, so leaving it out and giving it would be two actions;
+- a tool that takes LangChain's id of the call, which is new each time;
+- a tool with an injected argument that its `args_schema` does not name, or
+  gives an alias, where LangChain sees the mark. It does not see one that the
+  `args_schema` leaves out while the function's annotations are text (`from
+  __future__ import annotations`): that tool is wrapped, and the argument is
+  dropped before the key and the run, as without the gate.
 
-**RECORDED RESIDUAL — proxy path only, and FAIL-OPEN by the rule above,
-not excused as anything safer.** Tier 2 recurses into an `anyOf`/`oneOf`
-only when exactly one branch is non-`null`, which covers `Optional[T]`.
-A genuine union such as `float | str` is left as spelled, so two
-equivalent JSON spellings of one value would fork the key on that path.
-Tier 1 is unaffected — the framework resolves the union. Closing this
-requires either refusing ambiguous unions under `strict_args` or
-declaring a normalization order for them; neither is adopted here, so
-the residual stands stated.
+A call is refused before any declaration when it leaves out a field, one of a
+model or dataclass nested in it or in a list, tuple or dict included, whose
+`default_factory` is not `list`, `dict`, `set`, `tuple` or `frozenset`: such a
+default may be new each time, and a retry would then be a new action. That
+holds for a model that is itself made from a default (`{}`, where pydantic
+checks defaults) and for a factory written in the annotation of a dataclass's
+field itself, too. The list below has the places where the adapter does not see
+one. No factory is judged by calling it, so one that always gives the same
+value is refused too; the caller gives the value. A dataclass field with such a
+default that is given by an alias counts as left out, and so does such a field
+of a pydantic model that is itself a ready-made default and does not equal its
+own copy. A call is also refused when its arguments are written differently a
+second time (a computed field that is new each time), when JSON does not write
+one of them (a `Decimal`, a date or a set as an argument of its own; inside a
+model they are written), and when a single-argument `Tool` is given another
+number of arguments.
 
-A property the schema lists as `required` that is ABSENT is refused before declaring in BOTH tiers, and that refusal is NOT subject to `strict_args`: such a call cannot be canonicalized honestly, and letting it through earns a durable `ACHIEVED` for a call the framework then rejects.
+**RECORDED RESIDUAL — LangChain, and FAIL-OPEN.** One action still makes two
+keys, and can run twice, in these cases. The list is what was found and is not
+claimed to be complete: a default that is new each time can be hidden in other
+ways of this kind:
 
-If the tool's schema cannot be read, the call is refused
-BEFORE any declaration — an unknown schema cannot be canonicalized
-honestly, so nothing is declared and nothing executes. The optional
-`tools=` filter narrows gating to named tools; an unlisted tool passes
-UNGATED, which is the operator's explicit choice and never a silent
-default (the default, `tools=None`, gates every tool). A bare STRING is refused at construction: `tools="transfer"` is a collection of CHARACTERS, so the tool it names would not match and every tool would pass ungated — measured before the guard existed at zero declarations and one execution, from a one-character-class operator mistake with no error and no log line. Like the
-framework adapter, the MCP gate is optional: hosts without `fastmcp`
-skip its tests visibly and lose nothing else.
+- a value typed `Any`, `dict` or `int | float`, given as `500` and as `500.0`;
+- inside a model, a `Decimal` given as `5` and as `5.0`, one instant given in
+  two time zones, and a set of text, whose order can change with the process;
+- a default that is not of its field's own type (`100` for a `float`), left out
+  and then given;
+- a default that may be new each time, left out where the adapter does not see
+  it: in a model held by a container of another kind, a `deque` for one; in the
+  annotation of a `TypedDict`; in an annotation reached through a `type` alias,
+  of a model's field or a dataclass's; in that of a dataclass's field that also
+  has a pydantic `Field` as its value; and in that of a dataclass whose
+  annotations Python cannot read back;
+- a default that the program makes when it starts and that is another one at the
+  next start, such as a ready-made model with such a field, where the retry
+  comes from another process;
+- a field named `args` or `kwargs` of a function that takes that name as its own
+  `*args` or `**kwargs`, left out and then given by that name;
+- such a default in a model that stands in another model's extra fields;
+- a value that a validator makes new on each call, which the adapter does not
+  see, also where it writes over a default from a factory.
+
+The other way round, two actions share one key, and the second is refused,
+where their JSON form hides the difference: inside a model, a `SecretStr` or a
+field that the model excludes. An excluded argument of the tool itself is not
+handed to the tool, whose own default runs; where it has none, the call is
+granted and fails. State that the runtime injects as an argument is part of the
+key, so the same action one message later is another action. LangChain's own
+run config is not: two calls that differ only in it are one action, and the
+second is refused. In a tool made from a function that names an argument
+`callbacks`, LangChain puts its own in that argument's place, and in any tool
+in place of the first argument annotated as `RunnableConfig`, so the value
+given is in the key and does not reach the tool. The gated tool does not return
+an artifact. A `BaseTool` subclass whose sync body only raises cannot be told
+from one that works: it is granted and does not run.
+
+**What a grant does not say (2026-12-27).** An `ACHIEVED` says that the action
+was authorized. It does not say that it ran: the tool can raise or be
+cancelled, and the answer to the declaration can be lost. The key stays
+reserved then, so a retry is refused.
 
 **Regulatory-reporting adapter (2026-08-21).** `declarant/pydeclarant/reporting_adapter.py`
-gates an agent's regulatory-report SUBMISSIONS. It is stdlib-only (no third
+gates an agent's regulatory-report SUBMISSIONS. It is stdlib-only (no
 dependency exception) and reuses the framework-adapter refusal core
 (`gating.py`): execution — the caller's `submit()` — happens ONLY on a fresh
 synchronous `Proceed`; every other outcome raises `IntentRefused` with the
@@ -991,7 +1124,7 @@ a **closed set** of reason cause classes:
 |---|---|---|
 | `volatile-recheck:<name>` | volatile fact drifted between scoring and dispatch | built |
 | `idempotency-collision` | key already reserved (near-duplicate) | built |
-| `revoked:<ref>` | the pinned spec was revoked between verification and dispatch | **ACTIVATED 2026-08-04** — the gate re-consults the revocation signal (the spec store's verified tombstones) at the dispatch edge (`gate.go` step 4a2, `TestRevokedBetweenVerifyAndDispatch`). The key is NOT reserved on this path. When the gate is built without a revocation checker, no signal reaches it — signal absence is not non-revocation being proven |
+| `revoked:<ref>` | the pinned spec was revoked between verification and dispatch, or a file at its tombstone's name cannot be read (`unreadable-tombstone`, §2.6) | **ACTIVATED 2026-08-04** — the gate re-consults the revocation signal (the spec store's verified tombstones, and files at their names that cannot be read) at the dispatch edge (`gate.go` step 4a2, `TestRevokedBetweenVerifyAndDispatch`). The key is NOT reserved on this path. When the gate is built without a revocation checker, no signal reaches it — signal absence is not non-revocation being proven |
 
 Revocation observed at the edge IS a volatile-fact drift, routed exactly as
 the reserved row recorded. **Adding any other cause class means amending this
@@ -1003,11 +1136,11 @@ four append `UNEVALUABLE` only, before any lifecycle transition):
 | Cause | Meaning |
 |---|---|
 | `unevaluable:absent-key` | no idempotency key |
-| `unevaluable:unattested-spec` | no VERIFIED spec for the claimed hash — not in the store, no pinned+verified wire envelope (§2.6). Criteria that did not survive signature verification + content-address equality never reach the scorer |
+| `unevaluable:unattested-spec` | no VERIFIED spec for the claimed hash — not in the store, no pinned+verified wire envelope, or a unit specification with no honored record that lists it (§2.6). Criteria that did not survive signature verification + content-address equality never reach the scorer |
 | `unevaluable:invalid-posture` | the attested payload's `enforcement_posture` is neither `enforce` nor `shadow` — the zero value never silently becomes enforce |
 | `unevaluable:human-judgment:<name>` | the attested payload carries an unresolved deliberately-unquantified obligation; abstention is the plane working (P6) |
 | `unevaluable:empty-criteria`, `unevaluable:invalid-volatility:<name>` | thin-spec defense (§4.2 step 1b) — attestation does not launder vacuity |
-| `revoked:<ref>` | a verified tombstone existed at declaration (resolver or live checker); the ref names it. Ordering: a revoked resolution WINS over unattested — collapsing it into `unevaluable:unattested-spec` would erase a fact the feed exists to witness (`TestRevokedResolutionWinsOverUnattested`) |
+| `revoked:<ref>` | a verified tombstone existed at declaration (resolver or live checker) and the ref names it, or a file at its name could not be read (`unreadable-tombstone`, §2.6). Ordering: a revoked resolution WINS over unattested — collapsing it into `unevaluable:unattested-spec` would erase a fact the feed exists to witness (`TestRevokedResolutionWinsOverUnattested`) |
 
 ---
 
@@ -1063,12 +1196,15 @@ Every step appends to the in-memory per-intent log via `core/internal/audit`
 `{IntentID: i.ID(), IntentSeq: e.Seq, Type: e.Type, Detail: e.Detail}`,
 preserving the per-intent `Seq` and `TrajectoryHash` exactly.
 
-1. **DECLARED.** Append `DECLARED` with detail `i.ID()`. If
+1. **DECLARED.** Append `DECLARED` with detail `i.ID()`. The feed refuses it for
+   an id it already holds, and `Authorize` returns that error with nothing
+   written (§2.2). If
    `i.IdempotencyKey == ""` ⟹ append `UNEVALUABLE` detail `absent-key`,
    terminal `FAILED`, reason `unevaluable:absent-key`, no settlement. Return.
 
    **1a2. Revocation-at-resolution.** `Resolution.RevokedRef != ""` (the
-   resolver found a verified tombstone) ⟹ append `REVOKED` detail `<ref>`,
+   resolver found a verified tombstone, or a file at its name that it could
+   not read, §2.6) ⟹ append `REVOKED` detail `<ref>`,
    terminal `FAILED`, reason `revoked:<ref>`. Revocation WINS over unattested
    (§3.3 ordering note).
 
@@ -1133,7 +1269,8 @@ preserving the per-intent `Seq` and `TrajectoryHash` exactly.
       event before the terminal transition. **Stable criteria are NOT
       re-scored.**)
    2. **Revocation re-check (4a2).** Re-consult the `RevocationChecker` at the
-      last moment before the consequence: a verified tombstone ⟹ append
+      last moment before the consequence: a verified tombstone, or a file at
+      its name that cannot be read (§2.6) ⟹ append
       `REVOKED`, transition to `FAILED_AT_DISPATCH`, reason `revoked:<ref>`,
       no settlement, **key NOT reserved** (re-declaring after a fresh
       attestation is legitimate). This is the §3.3 reserved cause class,
@@ -1313,14 +1450,7 @@ terminal follows the scorer's answers).
 Each claim is verified by re-running its probe, and each probe is proven
 non-vacuous by mutating a COPY of the tree and watching it go red.
 
-The live probes cited below are the showcase quickstart ladder
-(`treasury/quickstart.ps1` / `treasury/quickstart.sh`), which ships in this
-repository since the 2026-09-15 fold and was run from it that day:
-`RESULT: 15/15 probes passed`, exactly 7 ACHIEVED among 149 events; re-run
-2026-11-10 after probes 16-17 landed: `RESULT: 17/17 probes passed` on the
-Linux/WSL lane (9 ACHIEVED, `intents=27`) and `RESULT: 16/16 probes passed
-(1 skipped: provenance root needs ke-artifact-py)` on Windows (8 ACHIEVED,
-`intents=25`). A date inside a row records when that row's observation was
+A date inside a row records when that row's observation was
 first made, not a re-run.
 
 | # | Claim | Probe |
@@ -1336,16 +1466,17 @@ first made, not a re-run.
 | 9 | Wire agreement: both sides accept every fixture with identical meaning. | The §9 tests green on both sides against the SAME fixture bytes. Mutant: rename one JSON key on one side. |
 | 10 | Determinism conditional on scores: gate over `FakeScorer` vs gate over `HTTPScorer`+`httptest` returning the same scores ⟹ byte-identical `Events` and `TrajectoryHash`, and `basis` appears nowhere. | `TestDeterminismConditionalOnScores`. Mutant: append `basis` to the SCORED detail. |
 | 11 | Stable-once / volatile-twice crosses the wire: a counting `httptest` scorer sees exactly one `declaration` call per criterion and exactly one extra `dispatch` call per volatile criterion. | `TestStableOnceVolatileTwiceAcrossWire`. Mutant: drop the phase guard. |
-| 12 | Live outage refuses, never grants. | Two-process probe: gate `ACHIEVED` with the service up and facts passing; kill the service; the same intent (fresh key) ⟹ `FAILED`, `unevaluable:<criterion>`, no ACHIEVED record in the feed. The kill is real (`taskkill` / `kill`), not mocked. |
+| 12 | Live outage refuses, never grants. | Two-process probe: gate `ACHIEVED` with the service up and facts passing; kill the service; the same action under a new seed and a fresh key ⟹ `FAILED`, `unevaluable:<criterion>`, no ACHIEVED record in the feed. The kill is real (`taskkill` / `kill`), not mocked. The probe is run by hand: no test in this repository stops a running scorer. `TestHTTPScorerDeadEndpoint` in `core/internal/scoring` holds that a scorer that is gone answers `UNEVALUABLE`. |
 | 13 | Refusal-hash commitment: the terminal-position record of EVERY completed authorization carries `trajectory_hash`, it recomputes from the per-intent records, and no non-terminal record carries one. | `go test ./core/internal/gate -run TerminalHash` — drive one intent per terminal class (ACHIEVED, SHADOW_RECORDED, criteria-FAILED, volatile-recheck, idempotency-collision, and a step-1 refusal) and assert the hash placement + recompute. Mutant: stamp the hash one event early. |
-| 14 | Verifier twins agree and are non-vacuous: Go and Python produce byte-identical reports on the frozen feed fixtures, `VERIFIED` on the good fixture, `REFUTED` on the tampered one. | §9 feed-fixture tests green in BOTH lanes against the SAME bytes, plus the verifier recompute probe — quickstart probe 15 in `treasury/` (both twins over the live feed, byte-compared; run from this repo 2026-09-15: `VERIFIED intents=21 verified=21 refuted=0 unverifiable=0`, Go and Python reports identical). Mutant: the tampered fixture IS the standing mutant — one flipped detail byte must refute. |
-| 15 | Declarant discipline (§2.7): the SDK marshals exactly the declarant-owned §2.2 fields (golden request bytes), `force_scores` exists in no declarant type, terminal classification is total with a fail-closed `Unknown`, and the 500 edge consults the per-intent feed before deciding. | `go test ./declarant -count=1` — golden-bytes marshal test; classification table test covering every §3.2/§3.3 cause class AND an out-of-vocabulary reason; an `httptest` 500-edge test proving the feed consult precedes the decision. Mutant: drop the `Unknown` fallback (default to retry) → classification test red. Redirect rule (2026-08-20): a 301/302/303 answer to a declaration is NOT followed in either client — a test in each lane answers the declaration POST with a 3xx pointing at a second origin that serves an `ACHIEVED`-shaped 200, and asserts the outcome is NOT a Proceed and that the second origin received no declaration body. Mutant: allow redirects again ⇒ that test goes red. What was green over the redirect-following clients was the PRE-EXISTING suite, which asserted nothing about a 3xx at all — which is how the hole shipped. Python twin (2026-08-18): `python -m pytest declarant/pydeclarant` — the SAME golden bytes byte-compared, the same classification totality incl. out-of-vocabulary, and an in-process-HTTP 500-edge call-order proof. Live: quickstart probes 6 and 7 in `treasury/` (probe 6: the Go SDK — declare ⟹ `PROCEED`, re-declare same key ⟹ `ALREADY_RESERVED`; probe 7, 2026-08-18: the Python twin's `Client`, same two-step under its own derived key). |
-| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other outcome — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`. Mutant: make the adapter execute on `Indeterminate` → the call-count test goes red. Live: quickstart probe 8 in `treasury/` (2026-08-18 — a gated tool executes ONCE on a live `Proceed`; the same-args call raises `ALREADY_RESERVED` with the tool body not re-fired). |
-| 17 | MCP gate fail-closed (§2.7): every gated MCP tool call — on a server you own via `IntentGateMiddleware`, or on one you merely front via `gated_proxy` — executes ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises a `ToolError` carrying the class with the tool's call count unchanged; and the idempotency key is invariant across EVERY SPELLING of one logical action — a nested object left empty or spelled out, an omitted `default_factory` value, and equivalent JSON numeric forms all derive ONE key — while two genuinely different actions still derive different keys, and every call carries its OWN fresh episode seed, including across independent middleware instances (the stateless multi-replica case). | `python -m pytest declarant/pydeclarant` (the MCP tests skip VISIBLY where `fastmcp` is absent) — a call-counting refusal matrix incl. an out-of-vocabulary terminal; a KEY-FORK regression battery covering nested-object defaults, a partially spelled nested object, a top-level `default_factory`, and `500` vs `500.0`, each run against a KEY-AWARE gate double that refuses a key it has already reserved, so the battery asserts NON-DUPLICATION — one key, an `ALREADY_RESERVED` refusal on the second spelling, and a tool-body execution count of exactly 1 — rather than the weaker key-equality the old key-BLIND double already satisfied; with mirrored negative controls asserting that genuinely different arguments still execute twice; a proxy-path test that an omitted property with no schema-discoverable default is REFUSED before any declaration under the default `strict_args`; a two-instance same-key/different-seed test; a consult-URL pin asserting the 500-edge GET carries the calling call's OWN intent id; an unreadable-schema call refused with no declaration POST observed; and a proxy test whose INNER server's call counter proves the pass-through fired exactly once. Mutants: make the middleware execute on `Indeterminate` ⇒ the call-count test goes red; revert the canonicalization to raw-args-plus-top-level-defaults ⇒ the fork battery goes red; force the double back to KEY-BLIND ⇒ eight tests go red with "the repeat was authorized" (the same two calls execute once against the key-aware double and TWICE against the key-blind one — measured, not argued). Live: quickstart probes 9 and 10 in `treasury/` (2026-08-20 — probe 9: a gated tool executes ONCE on a live `Proceed`, the same-args retry refuses `ALREADY_RESERVED` with the body not re-fired, and a SECOND independently constructed middleware instance under the same run refuses identically; probe 10: the gated proxy, same two-step with the INNER server's counter as the observable, plus a `strict_args` refusal that declares nothing — the recompute probe's intent count landing on 18 rather than 19 is the independent evidence of that last one) (it was GREEN over that recipe before 2026-08-20, which is how the fork shipped). |
-| 18 | Reporting adapter fail-closed and content-blind (§2.7): `gate_submission` invokes the caller's `submit()` ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises `IntentRefused` with `submit` never called; the key is a function of the report's regulatory IDENTITY alone — two submissions with the same identity and DIFFERENT content derive ONE key and the second is refused `ALREADY_RESERVED` against a key-aware gate, while two identities differing only in `rule_set`, `as_of`, `event_ref`, or `prior_ref` derive different keys; a non-keyed discriminator that is non-empty, an unknown action type, or an empty base field is refused BEFORE any declaration POST; an erasure declares under the action type's own spec hash; `reconcile` recomputes keys from a submission log and reports exactly the bijection defects. | `python -m pytest declarant/pydeclarant` — the refusal matrix incl. an out-of-vocabulary terminal; a same-identity/different-content pair against the KEY-AWARE double (`_Script(key_aware=True)`) asserting one key, `ALREADY_RESERVED`, and a submit count of exactly 1; mirrored negative controls for each keyed discriminator; a strictness battery asserting zero POSTs for each pre-declaration refusal; a spec-mapping pin asserting the POSTed `intent_spec_hash` for `EROR`; a batch test with an unkeyable middle record (two POSTs, three outcomes, order preserved); reconcile fixtures for each defect class. Mutants: execute `submit()` on `Indeterminate` ⇒ the refusal matrix goes red; include the non-keyed discriminator in the canonical payload instead of refusing ⇒ the strictness battery goes red; drop `rule_set` from the payload ⇒ the negative control goes red. Live: the reporting-gate probe — quickstart probe 11 in `treasury/` (2026-08-21 — a valuation submitted ONCE on a live `Proceed`, repository counter 1; the same identity with DIFFERENT report bytes was refused `ALREADY_RESERVED`, counter still 1; an erasure under the human-judgment spec was refused by the GATE, counter unchanged at 0; an unkeyable `NEWT` declared nothing — the recompute probe's intent count landing on 21 rather than 22 is the independent evidence of that last one). |
-| 19 | Maker-checker chassis, end to end: authoring pins every provision to the sha256 of its EXACT source passage and defaults a new draft to SHADOW; the attested bytes are the executed bytes — the envelope payload is byte-identical to the draft file, its hash IS the content address, and store resolution returns that same payload; promotion is a NEW artifact, never an edit in place, and leaves the shadow artifact untouched; revocation is scoped to exactly one content address, so a promoted sibling still resolves. | `go test ./treasury` — `flow_test.go` builds the REAL seat binaries and execs them as an operator would (author → keygen → root → attest → publish → promote → revoke; no production code is imported from the two `package main` seats), asserting each refusal edge at the point in the chain where it naturally occurs: keygen refuses overwrite right after keygen, wrong-root publish right after publish, double promotion right after promote. Non-vacuity: three plant-red runs recorded when the claim was first written (2026-08-12) — a defect injected into a temp copy, this test watched to fail; they have NOT been re-run since, and green-on-first-run alone proves nothing. |
+| 14 | Verifier twins agree and are non-vacuous: Go and Python produce byte-identical reports on the frozen feed fixtures, `VERIFIED` on the good fixture, `REFUTED` on the tampered one. | §9 feed-fixture tests green in BOTH lanes against the SAME bytes. Mutant: the tampered fixture IS the standing mutant — one flipped detail byte must refute. |
+| 15 | Declarant discipline (§2.7): the SDK marshals exactly the declarant-owned §2.2 fields (golden request bytes), `force_scores` exists in no declarant type, terminal classification is total with a fail-closed `Unknown`, and the 500 edge consults the per-intent feed before deciding. | `go test ./declarant -count=1` — golden-bytes marshal test; classification table test covering every §3.2/§3.3 cause class AND an out-of-vocabulary reason; an `httptest` 500-edge test proving the feed consult precedes the decision. Mutant: drop the `Unknown` fallback (default to retry) → classification test red. Redirect rule (2026-08-20): a 301/302/303 answer to a declaration is NOT followed in either client — a test in each lane answers the declaration POST with a 3xx pointing at a second origin that serves an `ACHIEVED`-shaped 200, and asserts the outcome is NOT a Proceed and that the second origin received no declaration body. Mutant: allow redirects again ⇒ that test goes red. What was green over the redirect-following clients was the PRE-EXISTING suite, which asserted nothing about a 3xx at all — which is how the hole shipped. Python twin (2026-08-18): `python -m pytest declarant/pydeclarant` — the SAME golden bytes byte-compared, the same classification totality incl. out-of-vocabulary, and an in-process-HTTP 500-edge call-order proof. |
+| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other terminal — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal; the tool is handed, once, the arguments that were checked and keyed; a tool that cannot be gated so is refused at wrapping, and a call that the adapter sees leave out a default which may be new each time is refused before any declaration. §2.7 lists both, what the adapter does not see, and where one action still makes two keys. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a converting validator and an alias run with the value the ungated tool gets; each refusal at wrapping, and a left-out fresh default, nested ones included, with no POST observed; some limits of §2.7 pinned as they are; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`. Mutants: make the adapter execute on `Indeterminate` → the call-count test goes red; apply the schema a second time, or drop a refusal → its test goes red. |
+| 18 | Reporting adapter fail-closed and content-blind (§2.7): `gate_submission` invokes the caller's `submit()` ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises `IntentRefused` with `submit` never called; the key is a function of the report's regulatory IDENTITY alone — two submissions with the same identity and DIFFERENT content derive ONE key and the second is refused `ALREADY_RESERVED` against a key-aware gate, while two identities differing only in `rule_set`, `as_of`, `event_ref`, or `prior_ref` derive different keys; a non-keyed discriminator that is non-empty, an unknown action type, or an empty base field is refused BEFORE any declaration POST; an erasure declares under the action type's own spec hash; `reconcile` recomputes keys from a submission log and reports exactly the bijection defects. | `python -m pytest declarant/pydeclarant` — the refusal matrix incl. an out-of-vocabulary terminal; a same-identity/different-content pair against the KEY-AWARE double (`_Script(key_aware=True)`) asserting one key, `ALREADY_RESERVED`, and a submit count of exactly 1; mirrored negative controls for each keyed discriminator; a strictness battery in which each unkeyable identity is refused with its reason named, and zero POSTs asserted for each of them and for an action type that has no spec; a spec-mapping pin asserting the POSTed `intent_spec_hash` for `EROR`; a batch test with an unkeyable middle record (two POSTs, three outcomes, order preserved); reconcile fixtures for each defect class. Mutants: execute `submit()` on `Indeterminate` ⇒ the refusal matrix goes red; include the non-keyed discriminator in the canonical payload instead of refusing ⇒ the strictness battery goes red; drop `rule_set` or `prior_ref` from the payload ⇒ its negative control goes red; declare before the identity is checked ⇒ the strictness battery goes red. |
+| 19 | Maker-checker chassis, end to end: authoring pins every provision to the sha256 of its EXACT source passage and defaults a new draft to SHADOW; the attested bytes are the executed bytes — the envelope payload is byte-identical to the draft file, its hash IS the content address, and store resolution returns that same payload; promotion is a NEW artifact, never an edit in place, and leaves the shadow artifact untouched; revocation is scoped to exactly one content address, so a promoted sibling still resolves. | `go test -count=1 ./planetable` — `flow_test.go` builds the REAL seat binaries and execs them as an operator would (author → keygen → root → attest → publish → promote → revoke; no production code is imported from the two `package main` seats), asserting each refusal edge at the point in the chain where it naturally occurs: keygen refuses overwrite right after keygen, wrong-root publish right after publish, double promotion right after promote. Non-vacuity: three plant-red runs recorded when the claim was first written (2026-08-12) — a defect injected into a temp copy, this test watched to fail; they have NOT been re-run since, and green-on-first-run alone proves nothing. |
 | 20 | Name rules are enforced at parse (§2.6, 2026-09-22): a criterion or human-judgment name that is empty, contains `:`, or repeats within its list is refused by `ParseSpecPayload`, and therefore by every seal point that calls it — `control attest`, `Store.Publish`, `Store.Resolve` — and by the authoring chassis before a draft is written. Zero criteria still parse (thinness stays the gate's refusal, step 1b). | `go test ./plane -run TestParseSpecPayloadNameRules` (six refusals, two parses); `go test ./planetable/authoring` (`TestDraftRefusesDuplicateCriterionName` execs the real seat binary and asserts no file is written). Mutant: delete the `validateNames` call ⇒ both go red. Consequence for pre-rule payloads: resolve returns `ErrUnattested` ⇒ `unevaluable:unattested-spec` (fail-closed). |
-| 21 | An external probabilistic judge answers a scored criterion behind the UNCHANGED `/ml/evaluate` wire without a probability entering the record (§2.4, §8, 2026-11-03): the showcase's System One (TypeSafe AI, Jev `jev-1.14.0`) fact source returns the judge's noul probability as the FACT, the signed spec's threshold decides PASS/FAIL in the evaluator, and every upstream failure -- timeout, non-200, redirect, missing or non-finite answer, model mismatch, fault injection -- is `None` ⟹ `UNEVALUABLE` ⟹ refusal. A human-judgment provision refuses BEFORE the scorer is consulted; an unverifiable `rule_artifact_hash` refuses BEFORE the fact is looked up. | Ladder probe 16 (`treasury/probes/cdm_scored_live.py`: grant / `POLICY_DENIED` / `UNEVALUABLE` / `HUMAN_JUDGMENT`, each leg printing the adapter call-log delta and the feed's SCORED count as two independent witnesses) and probe 17 (`treasury/probes/provenance_root_live.py`: a verified citation scores, a rejected one refuses with the call log unchanged; Linux/WSL lane, skips visibly without `ke-artifact-py`); unit lanes `core/scorer/tests/test_app.py` (`rule` mode) and `treasury/scorer_ext/test_systemone_facts.py`; and three interface pins (2026-11-16): `treasury/scorer_ext/test_systemone_interface.py` (the scorer finds the factory by its hook name; the factory, the book loader and the source's `book` parameter carry their annotations, and the source's parameter names and defaults are fixed; a recording line has its eight keys in sorted order and a call-log line its criterion, intent id and float timestamp; the factory reads `SCORER_FACTS_FAULT`, `SCORER_FACTS_CALL_LOG`, `SCORER_FACTS_MODE` and `TYPESAFE_API_KEY`; a record call goes through the given opener to the given endpoint with the given model and the default 3.0 s timeout), `treasury/probes/test_provenance_root_helpers.py` (probe 17's two legs each cite their own rule artifact hash, and its `main()` returns non-zero when either leg fails) and `declarant/pydeclarant/test_cdm_adapter.py` (`gate_cdm_event` posts no `rule_artifact_hash` field when none is given). Mutants: move the fact lookup above verification in `app.py` ⇒ probe 17 leg 2 prints `calls=+1`, red; delete gate step 1a5 (the human-judgment refusal in `gate.go`) ⇒ probe 16 leg 4 prints `scored_records=1`, red. Both planted on 2026-11-10 in copies of the tree (Linux/WSL lane): A printed `provenance rejected: class=UNEVALUABLE submitted=0 calls=+1 scored_records=1` on the rejected leg and `RESULT: 16/17 probes passed`; B printed `human judgment: class=ACHIEVED submitted=1 calls=+1 scored_records=1` (a non-`HUMAN_JUDGMENT` class with `scored_records=1`) and `RESULT: 14/17 probes passed`, probe 11's erasure leg (`reporting erasure: EXECUTED submitted=2`) and the feed count (11 ACHIEVED against 9) going red with it. Interface-pin mutants, planted on 2026-11-16 in copies of the tree (Windows lane): twelve mutants of the adapter survived the existing `treasury/scorer_ext` tests before the pins; with them, eleven go red (renaming the fault, call-log, mode or API-key read; dropping a field from a recording or call-log line; unsorting a recording line's keys; raising the request timeout default; ignoring the opener or the model parameter), and the twelfth, dropping the call log's key sorting, is equivalent and survives. Dropping the factory's annotations, loosening the book loader's return or the source's `book` parameter, or renaming the factory together with its own unit tests, also goes red. Defaulting `gate_cdm_event`'s `rule_artifact_hash` to a non-empty value turns the new `test_cdm_adapter.py` test red; in probe 17, citing one hash on both legs, dropping the hash, changing leg 2's expected outcome, ignoring leg 2, or changing the run id turns `test_provenance_root_helpers.py` red. |
+| 21 | A live fact source plugs in behind the UNCHANGED `/ml/evaluate` wire (§2.4, §8, 2026-11-03): the module that `SCORER_FACTS_MODULE` names supplies the fact, the signed spec's threshold decides PASS/FAIL in the evaluator, and a missing fact or an exception is `UNEVALUABLE` ⟹ refusal. A human-judgment provision refuses BEFORE the scorer is consulted; where an artifact resolver is configured, an unverifiable `rule_artifact_hash` refuses BEFORE the fact is looked up. | `core/scorer/tests/test_main_config.py` (`test_facts_module_receives_the_static_fallback`: the scorer finds the factory by its hook name and hands it the static map; a module that does not import, or has no factory, refuses the boot), `core/scorer/tests/test_evaluator.py` (threshold and missing fact), `core/scorer/tests/test_app.py` (`test_evaluator_exception_is_200_unevaluable`; `test_rule_mode_failed_verification_never_reaches_the_fact_source`), `TestHumanJudgmentRefuses` in `core/internal/gate` (the scorer is never asked), and `declarant/pydeclarant/test_cdm_adapter.py` (`gate_cdm_event` posts no `rule_artifact_hash` field when none is given). Mutants, planted 2026-12-27 in copies of the tree: move the fact lookup above verification in `app.py`, or delete the human-judgment refusal in `gate.go` ⇒ its test goes red. |
+| 22 | Unit records (§2.6), test-grade, said of trust roots that hold each key under its own key id alone and of signatures in the store that state the key id of the key that made them: a specification that names a unit and a record version resolves only from the store and only under a record for that unit and version, signed by the key the record names as its owner, that lists it; a key of the trust root files the record of a unit and version at whose name no file stands, naming itself its owner, and the same record again, or a record by another key of the trust root, is refused while that file stands (`TestPublishRecordFilesOnce`); what this row says a `stop` that is not refused writes, leaves or prints is said of a store in which no file at a tombstone's name is a symbolic link, has a second hard link, is another hash's tombstone or is a tombstone whose payload holds more than `revoke` and `ref`, the command can read each of those files that is not a folder, and nothing else changes the store while the command runs (where the tombstone names of two listed specifications of the unit were one file, which held the owner's tombstone on the first, the first hash lost that tombstone and the exit was not zero, `TestStopReadsBackEveryListedSpecification`); one `planetable/control stop`, run with the record owner's key under a trust root that honors the record, exits zero only when, at its read-back, every listed specification that the store shows to be of the record's unit and version carries a tombstone signed by the record's owner, and a first `stop` only when every listed hash does; the store finds a tombstone signed under a key id only where such a signature verifies with the key the trust root holds for that id (`TestTombstoneByAsksForOneSigner`); with a key file that states another key id of the trust root the `stop` is refused, and a listed hash that carried no tombstone is not revoked after it (`TestStopRefusesWithoutTheRecordOwnersKey`); what a gate over that store then answers for a listed hash is claimed only as `TestStopHoldsUnderOtherTrustRoots` shows it (after a `stop` that exited zero under each of three trust roots that hold the owner's key, every listed hash, each a specification of the record's unit and version, answers revoked under all three and is unattested under a trust root without the owner's key) and is otherwise not promised: limits of it, and of the rest of this row, are in the next cell, in its "Not tested" list and the one entry after that list, and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md), a log of what probes showed that is not part of this claim, and none of these is complete; a `stop` names the listed hashes in the record's order (`TestStopRevokesEveryListedSpecification`) and is not one act: where its write of one tombstone fails, it goes on with the rest of the list, and the exit is not zero unless the owner's tombstone on that hash reads back (`TestStopFailsWhenAHashDoesNotAnswerRevoked`); an earlier tombstone that the owner signed, with a reference that is not empty, is left byte for byte, also where another key signed it first (`TestStopHoldsUnderOtherTrustRoots`, `TestStopLeavesATombstoneTheOwnerAlsoSigned`), and another key's, on a specification that the store shows to be of the record's unit and version, is replaced by the owner's at that hash's name where that write succeeds, the signer and the reference of a tombstone that one key signed being printed where the trust root the command was given holds that key, and no `replacing the tombstone` line being printed of one whose only signer that trust root does not hold (`TestStopPrintsATombstoneBeforeItReplacesIt`); a first `stop` does not exit zero where a listed hash whose payload names no unit, or another unit or version, lacks a tombstone signed by the record's owner, and the `stop` writes nothing on such a hash (`TestStopWritesOnlyOnItsOwnUnitsSpecifications`, `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner`), and `PublishRecord` refuses a record that lists, after a specification of its own unit and version, one that names no unit, another unit or another version (`TestPublishRecordRefuses`); on such a hash, and on one for which the store holds no envelope, the `stop` writes and replaces nothing, and it says apart from its exit whether the listed hashes shown to be of the record's unit and version carry the owner's tombstone; a hash the store cannot show may be shown later: the `stop` is to be run again once the store can show it, and it writes no tombstone in advance, so a specification of the record's own unit that the store could not show, and that no tombstone revokes, can resolve from its envelope's return until the `stop` is run again; a key of the gate's trust root that attested a specification, or that owns its record, can revoke it where the tombstone can be written and the gate can read it (`TestResolutionRowsByTheStorePath`, `TestStopHoldsUnderOtherTrustRoots`); and a reviewer can go from the step the CDM bridge returned for a grant, by the `ACHIEVED` record the feed holds for its key, to the unit and record version that its specification names in the store, and where the feed holds none or two for the key the read-only command prints how many and the place of each in the feed, as `TestExplainAGrantedStep` shows it (over a step and feed lines the test writes, a store that holds the specification and a trust root under which its stored envelope verifies), by way of the feed's `intent_spec_hash`, a member of the feed record that the trajectory hash does not cover, the committed hash recomputing from the types and details of the intent's feed records in their order (`TestTerminalHashCommitment`); the unit and record version are in the specification's payload bytes, which hash to the feed's `intent_spec_hash`, but the grant's feed record names no signing key and no unit record address, so the unit record the reviewer then reaches (its owner, its statement, whether it is honored) is the one the store and the trust root hold when the reviewer asks, not one bound when the grant was made. | `go test -count=1 ./plane`: `TestUnitMemberRows` and `TestPlainPayloadFollowedByAUnitObjectIsRowP1` (rows P1 to P3), `TestUnitMemberVersionBound` and `TestUnitRecordVersionBound` (a version from 1 to 2147483647, in digits only), `TestUnitSpecificationSpecVersion` and `TestPlainSpecificationSpecVersionIsAsBefore` (in a unit specification `spec_version` is the digit 1, once; a plain one is parsed as before), `TestUnitSpecificationSpecVersionFurtherForms` (a long s that holds 1, and the numbers 10 and 2147483647), `TestRecordIsHonored` and `TestTheTrustRootDecidesWhetherARecordIsHonored` (several signers in either order, a root that gains a key, a root without the owner's), `TestPublishRecordRefuses`, `TestPublishRecordFilesOnce` and `TestLeftoverTemporaryFileCannotChangeAFiledRecord` (filing), `TestResolutionRowsByTheStorePath` and `TestResolutionRowsByTheWirePath` (rows C1 to C4), `TestAnotherRecordDoesNotCarryASpecification` (an honored record of another unit or another version that lists the hash), `TestUnitSpecificationResolvesWithItsAttestersKey`, `TestTombstoneByAsksForOneSigner` (whether one key signed a tombstone, with several signers in either order), `TestPayloadUnitReadsTheBytesAlone` (the unit a stored payload names, with no signature asked), `TestUnitRecordPayloadIsValidUTF8` and `TestUnitRecordFieldsAreValidUTF8` (a record's payload holding a byte that is not UTF-8, in its statement and outside it). `go test -count=1 ./planetable/...`: `TestStopRevokesEveryListedSpecification`, `TestStopHoldsUnderOtherTrustRoots` (a stop under each of three trust roots, then every listed hash asked under all three and under one that does not hold the owner's key; the owner's earlier tombstone stays byte-identical), `TestStopPrintsATombstoneBeforeItReplacesIt`, `TestStopReadsBackEveryListedSpecification` (a hash the command left, and one that only another key revoked), `TestStopWritesOnlyOnItsOwnUnitsSpecifications` (a record put in the store by hand that lists a plain specification, one of another unit, one of another version and a hash with no envelope: another key's tombstone on each stays byte-identical, and a gate that holds only that key answers as before), `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner` (the same kinds, with another key's tombstone and with none, under a trust root that holds the owner's key alone), `TestStopNamesAnOwnSpecificationThatLostItsTombstone` and `TestStopNamesOnlyItsOwnSpecificationsAsLacking` (the line on the unit's own specifications), `TestStopIsRunAgainOnceTheStoreShowsTheSpecification` (an envelope removed and put back: nothing resolves the hash while it is absent, from the store or by the wire, it resolves when the envelope is back, and the second stop revokes it), `TestStopLeavesATombstoneTheOwnerAlsoSigned`, `TestStopPrintsTheTombstoneAlsoWhenTheWriteFails`, `TestStopRefusesWithoutTheRecordOwnersKey`, `TestStopFailsWhenAHashDoesNotAnswerRevoked`, `TestStatementRequiredMembers`, `TestPromoteReissuesAUnitSpecificationUnderAGreaterVersion`. The walk from a granted step to the unit rests on `TestStoredUnitReadsWhatResolveReads` and `TestStoredUnitNeverAnswersFromTheWire` in `plane` (the unit the store's own envelope names, read by the tests `Resolve`'s store path applies, the same for a revoked hash and with no record) and on the read-only command's `TestExplainAGrantedStep` and `TestTheCommandOpensNoStoreFile`. `go test -count=1 ./core/cmd/server -run TestUnitRecordThroughTheGate`: the server's own handlers, in process, over a real store: unattested before the record, `ACHIEVED` under it, `FAILED_AT_DISPATCH` `revoked:<record address>` when tombstones the test writes land while the edge is scoring. `go test -count=1 ./planetable -run TestUnitRecordFlow`: the authoring and control binaries from draft to `stop`; the test then asks its one store, under its one trust root, and each version 1 specification answers revoked with the record's address; it then files version 2 of the unit, whose specifications resolve there while version 1's answer as before. `go test -count=1 ./core/internal/gate -run TestTerminalHashCommitment`: the hash committed for a completed intent recomputes from the types and details of its feed records in their order. `python -m pytest declarant/pydeclarant/test_cdm_adapter.py`: when the gate answers a refusal on the call itself, the step carries `revoked:<64 hex>` unchanged with nothing submitted; a grant read back from the feed after an answer of 500 is `ALREADY_ACHIEVED` with nothing submitted. Mutants, each planted in a copy of the tree: let the first signature that verifies stand for the owner's ⇒ `TestRecordIsHonored` red; drop the listing test ⇒ `TestResolutionRowsByTheStorePath` red; accept any honored record that lists the hash ⇒ `TestAnotherRecordDoesNotCarryASpecification` red; resolve a unit specification from the wire (row C4) ⇒ `TestResolutionRowsByTheWirePath` red; accept a repeated or mis-cased member ⇒ `TestUnitMemberRows` red; let filing replace a file ⇒ `TestPublishRecordFilesOnce` red; skip the signature test or the hash test in `StoredUnit` ⇒ `TestStoredUnitReadsWhatResolveReads` red; let the stop count any verified tombstone as done ⇒ `TestStopHoldsUnderOtherTrustRoots` red; replace a tombstone without printing it ⇒ `TestStopPrintsATombstoneBeforeItReplacesIt` red; read back only the hashes the stop wrote, or by `RevokedRef` ⇒ `TestStopReadsBackEveryListedSpecification` red; drop the stop's read-back ⇒ `TestStopFailsWhenAHashDoesNotAnswerRevoked` red; let the first signature that verifies stand for the owner's on a tombstone ⇒ `TestTombstoneByAsksForOneSigner` red, and in the stop's skip or read-back ⇒ `TestStopLeavesATombstoneTheOwnerAlsoSigned` red; let the stop write where the payload names no unit, another unit or another version, or cannot be shown ⇒ `TestStopWritesOnlyOnItsOwnUnitsSpecifications` red; leave such a hash only where a tombstone verifies under the command's own trust root ⇒ `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner` red; write in advance where the store cannot show the hash and no tombstone stands ⇒ `TestStopIsRunAgainOnceTheStoreShowsTheSpecification` red; take the line on the unit's own specifications from the writes that failed ⇒ `TestStopNamesAnOwnSpecificationThatLostItsTombstone` red; name every lacking hash in that line ⇒ `TestStopNamesOnlyItsOwnSpecificationsAsLacking` red; ask for a signature before the stop takes a payload as shown ⇒ `TestStopHoldsUnderOtherTrustRoots` red; print a replaced tombstone only after a successful write ⇒ `TestStopPrintsTheTombstoneAlsoWhenTheWriteFails` red; hold the record's statement alone to valid UTF-8 ⇒ `TestUnitRecordFieldsAreValidUTF8` red. Not tested: the sync before the link (read in the code), a crash between them, the replacement of another key's tombstone while it is written, or cut off between the emptying and the writing of its file (read in the code: the file is emptied before it is written, and a gate answers `revoked:unreadable-tombstone` for it until the write ends, §2.6), that the line on a replaced tombstone precedes a write that succeeds (read in the code), a `stop` over a stored envelope that is there and cannot be shown, a filesystem without hard links, a loss of power after a `stop` that exited zero (a tombstone is written without a sync; read in the code), that the read-only command counts `ACHIEVED` records only (read in the code; with that test of a record's type taken out, every Go package of this tree stays green), that the signer printed of a tombstone is the first whose signature verifies under the trust root the command was given, where an earlier one does not (read in the code), that a grant's feed record carries no unit record address and, for a unit specification, no signing key (read in the code), that a gate reads its trust root once, when it starts, so that a key taken out of that file would still be held by a gate already running (read in the code: the server reads the file in `main` and nowhere else; no test changes the file under a running gate), that a `stop` writes its tombstones one after another (read in the code: one loop writes them), that nothing recalls a grant made: its `ACHIEVED` record stays in the feed and a later revocation by itself adds nothing to the feed about it (an intent is declared once, claim 23; a feed older than that rule can hold two runs of one id, and theirs do not), that the unit record reached from a grant is the one held when the reviewer asks (read in the code: the command reads the store and the trust root when it is run; no test changes a record or a trust root between a grant and the question), and a unit record in a gate that runs as its own process. Held by no test in this tree, and shown by a probe that is not part of it: what the CDM bridge returns after a refusal whose answer is not a 200, and after no HTTP answer at all (the call then raises and returns no step). |
+| 23 | One declaration per episode seed (§2.2, §2.3): a declaration whose intent id the feed already holds is answered `400` and writes nothing, asks no scorer and reserves no key; of two at once exactly one runs; it holds across a restart; and neither SDK client reads the feed when that `400` reaches it, so the first declaration's `ACHIEVED` is not taken for the second's; a proxy that turns the `400` into another error status undoes this. A declaration under a new seed is not affected. | `go test -count=1 ./core/internal/durable` (`TestAnIntentIsDeclaredOnce`, `TestTwoDeclarationsAtOnceWriteOne`, `TestAFailedFirstWriteSpendsTheSeed`, `TestAFeedThatHoldsARepeatStillOpens`), `./core/cmd/server` (`TestASeedIsDeclaredOnceOverWire`, `TestARefusedIntentIsDeclaredAgainUnderANewSeed`, `TestTwoDeclarationsOfOneSeedAtOnceRunOne`), `./declarant` and `declarant/pydeclarant/test_client.py` (the `400` with an `ACHIEVED` waiting in the feed), and `./planetable` (`TestASeedIsDeclaredOnceAcrossARestart`: the gate as its own process, stopped and started over one feed, which both verifiers then find `VERIFIED`; the Python one is skipped without Python 3.11, which `go test` shows with `-v`). Mutants: drop the check in `Append`, or do not read the known ids at `Open` ⇒ red; answer `409` ⇒ the clients read the feed and the `./planetable` test goes red. |
 
 ---
 
@@ -1392,13 +1523,15 @@ and order-sensitive.
 ruling:** the CORE owns exactly one tree outside `core/` beside
 `core/cmd/server`: `plane` (envelope, payload, store, resolver —
 verification only), the boundary artifact the gate consumes. The authority
-seats live in the APPLICATION, and since the 2026-09-15 fold the application
-trees ship in this repo: the plane table `planetable/authority` (every
+seats live in the APPLICATION, and since the 2026-09-15 fold that application
+ships in this repo: the plane table `planetable/authority` (every
 private-key operation; production-importable ONLY from `planetable/control`,
 `TestKeyPossessionBoundary`), `planetable/control`
-(attest/publish/revoke/promote), `planetable/authoring` (drafting chassis;
-holds no keys by import graph), and the showcase `treasury/`, each importing
-only `plane` from the SDK.
+(attest/publish/revoke/promote, and for unit records
+attest-record/publish-record/stop), `planetable/authoring` (drafting chassis;
+holds no keys by import graph), `planetable/unitrecord` (the shape of a unit
+record's statement, and a read-only command; holds no keys by import graph),
+each importing only `plane` from the SDK.
 The core never imports an application package — applications depend on the
 SDK, never the reverse. The
 mechanical pin (`boundary_test.go`) is two-part and deliberately asymmetric:
@@ -1441,9 +1574,8 @@ sanctionable extra.
 Application trees (rule-pinned, never by name): an application package may
 import only `plane` and packages within its own tree — never
 `core/internal/*` or `core/cmd/*`; within any tree, only `<tree>/control` may
-import `<tree>/authority` (`TestKeyPossessionBoundary`). Two trees answer to
-that rule here since the 2026-09-15 fold — the plane table `planetable/` and
-the showcase `treasury/` — and the rule names neither.
+import `<tree>/authority` in production code (`TestKeyPossessionBoundary`). One tree answers to
+that rule here, the plane table `planetable/`, and the rule does not name it.
 
 **Current instantiation (documentation, NOT a pinned table — the rule above is
 name-free by design and stays so).** The import edges the application trees
@@ -1452,9 +1584,12 @@ above, and `core/cmd/server` belongs to it, not here):
 
 - `planetable/authority` → `plane`
 - `planetable/control` → `plane`, `planetable/authority`
-- `planetable/authoring` → `plane`
-- `treasury` → `plane` (in `flow_test.go`, the tree's only Go file today —
-  a test edge, not a production one)
+- `planetable/unitrecord` → `plane`
+- `planetable/unitrecord/cmd/unit-record` → `plane`, `planetable/unitrecord` (and
+  `planetable/authority` in `main_test.go` alone — a test edge, not a production one)
+- `planetable/authoring` → `plane`, `planetable/unitrecord`
+- `planetable` → `plane` (in `flow_test.go`; the folder itself holds test files
+  only — a test edge, not a production one)
 
 The core imports no application package. Adding a tree or an edge here is a
 documentation update; it is the RULE, not this list, that governs.
@@ -1476,7 +1611,7 @@ importing the module prefix is a violation in prod and test alike).
 
 Outside `core/internal/` the module's Go packages are only `core/cmd/server`,
 `plane` (core), the application trees, and the consumer trees `verifier` and
-`declarant` — non-Go trees (the Python scorer, the local chat tool) are not
+`declarant` — non-Go trees (the Python scorer) are not
 packages of this module and the adjacency pin does not walk them.
 `contractcheck` ships no production code and no package imports it.
 
@@ -1573,6 +1708,10 @@ type Store struct{ /* unexported */ }
 // to recover the max GlobalSeq and all prior records, and returns a Store ready
 // to append. The file is opened O_APPEND|O_CREATE|O_RDWR.
 func Open(dir string) (*Store, error)
+
+// ErrDeclaredBefore is Append's answer to a DECLARED record whose intent id the
+// feed already holds. Nothing is written.
+var ErrDeclaredBefore error
 
 // Append writes ONE record, assigning the next GlobalSeq (recovered max + 1, then
 // monotonic; first ever = 1), fsyncs the file, appends to the in-memory index, and
@@ -1695,15 +1834,14 @@ is an evaluation that answers `UNEVALUABLE`.
 **Facts.** `FactSource.get(criterion, intent_id) -> float | None`.
 `StaticFactSource` is both the test double and a deployment's configuration. A
 LIVE fact source is loaded at boot through `SCORER_FACTS_MODULE` (2026-11-03):
-the named module's `fact_source_from_env(fallback)` receives the static map and
-returns the `FactSource` the service scores from; the service itself ships no
-live source (the showcase's `treasury/scorer_ext/` does). A module that does
-not import, or lacks the factory, refuses the boot. `SCORER_FACTS_JSON`
+the named module's `fact_source_from_env(fallback)` receives the static map, or
+`None` where `SCORER_FACTS_JSON` is unset, and returns the `FactSource` the
+service scores from; the service itself ships no live source. A module that
+does not import, or lacks the factory, refuses the boot. `SCORER_FACTS_JSON`
 carries a criterion → number JSON object; **unset means an EMPTY fact map**, so
 every criterion is `UNEVALUABLE` and the gate refuses everything. That
-fail-closed posture is what a neutral core boots into; a demonstration
-deployment injects its own facts file through the same seam (the showcase's
-`treasury/facts.json`). A non-object value is a boot refusal.
+fail-closed posture is what a neutral core boots into; a deployment injects
+its own facts through the same seam. A non-object value is a boot refusal.
 
 **Resolver, all-or-nothing.** `ArtifactResolver.verify(rule_artifact_hash,
 intent_spec_hash) -> bool`, run via `loop.run_in_executor` — `ke-artifact-py`'s
@@ -1812,8 +1950,7 @@ ACHIEVED for one intent or one idempotency key, or an ACHIEVED /
 SHADOW_RECORDED record missing `idempotency_key` or `intent_spec_hash` — the
 two fields the gate structurally guarantees nonempty on a grant.
 `rule_artifact_hash` is an opaque artifact-plane passthrough a deployment may
-legitimately omit: its absence is never a finding (ruled after the verifier
-recompute probe's
+legitimately omit: its absence is never a finding (ruled after the verifier's
 first live run refuted a correct feed on it; the good fixture pins the
 ruling with a grant that carries none). Overall verdict: `REFUTED` if anything refuted, else
 `UNVERIFIABLE` if anything unverifiable, else `VERIFIED`; the CLI exits 0
