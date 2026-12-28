@@ -84,3 +84,7 @@ If your rebuild does not match, the fixture checks above are the stronger
 evidence and stand on their own: they are recomputed from the record bytes
 by the binary in your hand, and do not depend on reproducing anyone else's
 build environment.
+
+## License
+
+Apache-2.0: see `LICENSE` and `NOTICE`. The binaries contain Go's runtime and standard library, under `LICENSE-go`.

@@ -132,3 +132,7 @@ Proving that the record was not rewritten requires record signing for the feed, 
 - [Integration](docs/integration.md) covers the synchronous terminal response, idempotency keys, adapters and feed consumption. The Python declarant includes an optional adapter for LangChain tools, an adapter for submitting regulatory reports and a dictionary-based bridge for CDM `WorkflowStep`.
 - [Architecture](docs/architecture.md) explains the mechanism. [CONTRACT.md](CONTRACT.md) is the source the code is held to.
 - The [overview](docs/overview.md) covers two ways to gate a call, the two sides, all refusals, [distribution](docs/overview.md#distribution), the three commitments and the decision flow.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

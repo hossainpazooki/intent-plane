@@ -1,0 +1,10 @@
+intent-plane
+Copyright 2026 Hossain Pazooki
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+------------------------------------------------------------------------
+
+This repository includes no third-party material. The binaries that
+scripts/release.sh builds contain Go's runtime and standard library, under
+the license in the kit's LICENSE-go.

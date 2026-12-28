@@ -45,6 +45,10 @@ cp core/contract/feed/events-good.jsonl \
    core/contract/feed/report-tampered.txt \
    "$KIT/fixtures/"
 cp verifier/KIT.md "$KIT/README.md"
+# the kit is a distribution: this repository's license and notice go with it,
+# and Go's license, since the binaries contain Go's runtime and library
+cp LICENSE NOTICE "$KIT/"
+cp "$(go env GOROOT)/LICENSE" "$KIT/LICENSE-go"
 # VERSION records commit, toolchain AND flags: rebuild-to-same-hash requires
 # all three (see the flag notes above).
 printf 'commit %s\ntoolchain %s\nbuildflags %s\n' \
@@ -70,5 +74,5 @@ rm -f "$KIT/.report-good.out" "$KIT/.report-tampered.out"
 
 # list files explicitly: a bare ./* glob would include the fixtures/ DIR
 # and sha256sum errors on directories, killing the script under set -e
-( cd "$KIT" && sha256sum intent-verify-* README.md VERSION fixtures/* > SHA256SUMS )
+( cd "$KIT" && sha256sum intent-verify-* README.md LICENSE LICENSE-go NOTICE VERSION fixtures/* > SHA256SUMS )
 echo "kit OK: $KIT (good=VERIFIED byte-exact, tampered=refuted)"
