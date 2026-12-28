@@ -19,7 +19,7 @@ flowchart TD
         G -->|fail-closed| FEED
     end
     subgraph AUDIT["audit side — the accountability function"]
-        V["verifier/<br/>re-derives every record<br/>from the feed alone"]
+        V["verifier/<br/>recomputes each decision's hash<br/>from the feed alone"]
         D["audit · compliance ·<br/>model risk · diligence"]
         V --- D
     end
