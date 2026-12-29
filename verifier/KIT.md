@@ -87,4 +87,4 @@ build environment.
 
 ## License
 
-Apache-2.0: see `LICENSE` and `NOTICE`. The binaries contain Go's runtime and standard library, under `LICENSE-go`.
+Apache-2.0: see `LICENSE` and `NOTICE`. The binaries contain Go's runtime and standard library, under `LICENSE-go`; the notices in Go's source files that name another copyright, or the public domain, are in `NOTICES-go`.
