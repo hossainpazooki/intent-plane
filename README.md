@@ -1,6 +1,6 @@
 # intent-plane
 
-intent-plane is a test-grade gate for AI agents. It decides whether an agent may take an irreversible action, such as making a payment or filing a report.
+intent-plane is a test-grade gate for AI agents. It decides whether an agent may take an irreversible action, such as filing a regulatory report or sending another firm a proposal.
 
 An agent can ignore a limit in a prompt. A wrapped tool runs only when the gate approves the call. The gate has no control over unwrapped tools.
 
