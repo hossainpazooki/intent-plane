@@ -1,0 +1,301 @@
+{
+ "model": "finos/common-domain-model",
+ "tag": "7.1.0",
+ "sha256": {
+  "base-staticdata-identifier-type.rosetta": "45e35334685f59a8f493867d90c7d266ea8d9aad8324fca475a134fda8afd8d7",
+  "event-common-enum.rosetta": "02b1447e81c2439b919660a0c015e77df1bdd1c53da59833c29908555c515b5a",
+  "event-common-type.rosetta": "5c5bbe6f08e0bb49ba094a1972a37844d3220ccc9ce23d9087abf58a83d375e0",
+  "event-workflow-enum.rosetta": "4dc23bc7efa13a4c79e8fee7f17a3e68fdce9eb75e19925ddcbe0c8e82d98f8e",
+  "event-workflow-type.rosetta": "ccd25a0aea17825a5a100d0d8837526aff4fa9f5326eba3f37e7a473e4dd9628"
+ },
+ "types": {
+  "AssignedIdentifier": {
+   "extends": null,
+   "fields": {
+    "identifier": {
+     "type": "string",
+     "least": 1,
+     "most": 1,
+     "scheme": true
+    },
+    "version": {
+     "type": "int",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    }
+   }
+  },
+  "BusinessEvent": {
+   "extends": "EventInstruction",
+   "fields": {
+    "eventQualifier": {
+     "type": "string",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "after": {
+     "type": "TradeState",
+     "least": 0,
+     "most": null,
+     "scheme": false
+    }
+   }
+  },
+  "EventInstruction": {
+   "extends": null,
+   "fields": {
+    "intent": {
+     "type": "EventIntentEnum",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "corporateActionIntent": {
+     "type": "CorporateActionTypeEnum",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "eventDate": {
+     "type": "date",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "eventTime": {
+     "type": "TimeZone",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "effectiveDate": {
+     "type": "date",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "effectiveTime": {
+     "type": "TimeZone",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "packageInformation": {
+     "type": "IdentifiedList",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "instruction": {
+     "type": "Instruction",
+     "least": 0,
+     "most": null,
+     "scheme": false
+    }
+   }
+  },
+  "EventTimestamp": {
+   "extends": null,
+   "fields": {
+    "dateTime": {
+     "type": "zonedDateTime",
+     "least": 1,
+     "most": 1,
+     "scheme": false
+    },
+    "qualification": {
+     "type": "EventTimestampQualificationEnum",
+     "least": 1,
+     "most": 1,
+     "scheme": false
+    }
+   }
+  },
+  "Identifier": {
+   "extends": null,
+   "fields": {
+    "issuerReference": {
+     "type": "Party",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "issuer": {
+     "type": "string",
+     "least": 0,
+     "most": 1,
+     "scheme": true
+    },
+    "assignedIdentifier": {
+     "type": "AssignedIdentifier",
+     "least": 1,
+     "most": null,
+     "scheme": false
+    }
+   }
+  },
+  "WorkflowState": {
+   "extends": null,
+   "fields": {
+    "workflowStatus": {
+     "type": "WorkflowStatusEnum",
+     "least": 1,
+     "most": 1,
+     "scheme": false
+    },
+    "comment": {
+     "type": "string",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "partyCustomisedWorkflow": {
+     "type": "PartyCustomisedWorkflow",
+     "least": 0,
+     "most": null,
+     "scheme": false
+    },
+    "warehouseIdentity": {
+     "type": "WarehouseIdentityEnum",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    }
+   }
+  },
+  "WorkflowStep": {
+   "extends": null,
+   "fields": {
+    "businessEvent": {
+     "type": "BusinessEvent",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "counterpartyPositionBusinessEvent": {
+     "type": "CounterpartyPositionBusinessEvent",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "proposedEvent": {
+     "type": "EventInstruction",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "rejected": {
+     "type": "boolean",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "approval": {
+     "type": "WorkflowStepApproval",
+     "least": 0,
+     "most": null,
+     "scheme": false
+    },
+    "previousWorkflowStep": {
+     "type": "WorkflowStep",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "nextEvent": {
+     "type": "EventInstruction",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "messageInformation": {
+     "type": "MessageInformation",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "timestamp": {
+     "type": "EventTimestamp",
+     "least": 1,
+     "most": null,
+     "scheme": false
+    },
+    "eventIdentifier": {
+     "type": "Identifier",
+     "least": 1,
+     "most": null,
+     "scheme": false
+    },
+    "action": {
+     "type": "ActionEnum",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "party": {
+     "type": "Party",
+     "least": 0,
+     "most": null,
+     "scheme": false
+    },
+    "account": {
+     "type": "Account",
+     "least": 0,
+     "most": null,
+     "scheme": false
+    },
+    "creditLimitInformation": {
+     "type": "CreditLimitInformation",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    },
+    "workflowState": {
+     "type": "WorkflowState",
+     "least": 0,
+     "most": 1,
+     "scheme": false
+    }
+   }
+  }
+ },
+ "enums": {
+  "ActionEnum": [
+   "New",
+   "Correct",
+   "Cancel"
+  ],
+  "EventTimestampQualificationEnum": [
+   "clearingDateTime",
+   "clearingConfirmationDateTime",
+   "clearingReceiptDateTime",
+   "clearingSubmissionDateTime",
+   "confirmationDateTime",
+   "eventCreationDateTime",
+   "eventExpirationDateTime",
+   "eventProcessingDateTime",
+   "eventSentDateTime",
+   "eventSubmittedDateTime",
+   "executionDateTime",
+   "transactionCreationDateTime"
+  ],
+  "WorkflowStatusEnum": [
+   "Accepted",
+   "Alleged",
+   "Amended",
+   "Cancelled",
+   "Certain",
+   "Cleared",
+   "Pending",
+   "Rejected",
+   "Submitted",
+   "Terminated",
+   "Uncertain",
+   "Unconfirmed",
+   "Affirmed",
+   "Confirmed"
+  ]
+ }
+}

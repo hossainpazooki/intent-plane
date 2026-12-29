@@ -150,24 +150,56 @@ func (r reader) resolves(hash string) string {
 	return "unattested"
 }
 
+// cdmText is a text as CDM's JSON writes one that can carry a scheme, an object
+// with the text in "@data", or the plain text that the bridge wrote until
+// 2026-12-28. A null is no text, and anything else is an error.
+type cdmText string
+
+func (t *cdmText) UnmarshalJSON(raw []byte) error {
+	if text := bytes.TrimSpace(raw); len(text) > 0 && text[0] == '{' {
+		// A map, since a struct would take "@DATA" for "@data" too.
+		var object map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &object); err != nil {
+			return err
+		}
+		raw = object["@data"]
+		if text := bytes.TrimSpace(raw); len(text) == 0 || text[0] != '"' {
+			return errors.New(`an object with no text in its "@data"`)
+		}
+	}
+	return json.Unmarshal(raw, (*string)(t))
+}
+
 // cdmStep is the part of a CDM WorkflowStep this command reads.
 type cdmStep struct {
 	Rejected        bool `json:"rejected"`
 	EventIdentifier []struct {
 		AssignedIdentifier []struct {
-			Identifier string `json:"identifier"`
+			Identifier cdmText `json:"identifier"`
 		} `json:"assignedIdentifier"`
 	} `json:"eventIdentifier"`
+	WorkflowState struct {
+		Comment string `json:"comment"`
+	} `json:"workflowState"`
 	MessageInformation struct {
-		MessageID string `json:"messageId"`
+		MessageID cdmText `json:"messageId"`
 	} `json:"messageInformation"`
+}
+
+// refusal is the class and reason that the bridge wrote: in the comment, and
+// until 2026-12-28 in the message's id.
+func (s cdmStep) refusal() string {
+	if s.WorkflowState.Comment != "" {
+		return s.WorkflowState.Comment
+	}
+	return string(s.MessageInformation.MessageID)
 }
 
 func (s cdmStep) key() string {
 	if len(s.EventIdentifier) == 0 || len(s.EventIdentifier[0].AssignedIdentifier) == 0 {
 		return ""
 	}
-	return s.EventIdentifier[0].AssignedIdentifier[0].Identifier
+	return string(s.EventIdentifier[0].AssignedIdentifier[0].Identifier)
 }
 
 var recordRefRe = regexp.MustCompile(`^revoked:([0-9a-f]{64})$`)
@@ -186,7 +218,7 @@ func explain(a map[string]string) error {
 		return fmt.Errorf("step: %w", err)
 	}
 	// The bridge writes <class>:<reason>, or the class alone.
-	class, reason, _ := strings.Cut(step.MessageInformation.MessageID, ":")
+	class, reason, _ := strings.Cut(step.refusal(), ":")
 	switch ref := recordRefRe.FindStringSubmatch(reason); {
 	case !step.Rejected || class == "ALREADY_ACHIEVED":
 		if err := r.explainGrant(step.key(), a["-feed"]); err != nil {

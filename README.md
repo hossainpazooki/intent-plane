@@ -87,7 +87,7 @@ intent-plane/
 ├── verifier/     # Audit package in Go, cmd/intent-verify and pyverifier/
 ├── declarant/    # Platform package in Go, cmd/intent-declare and pydeclarant/ with adapters
 ├── docs/         # Overview, architecture, assurance, integration and decision records
-├── scripts/      # release.sh builds the examiner's kit locally
+├── scripts/      # release.sh builds the examiner's kit locally; cdm_types.py makes the CDM table of the tests
 └── go.mod        # Single Go module (Go 1.26)
 ```
 

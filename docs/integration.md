@@ -192,8 +192,10 @@ whether case is significant for your identifier scheme.
 
 A CDM desk: `gate_cdm_event(step, ...)` reads the UTI and refs from the
 `WorkflowStep`, written as CDM's JSON writes them (`{"@data": ...}`) or as plain
-strings, and returns the outcome as a step modeled on CDM's, keyed by the
-plane's idempotency key (`CONTRACT.md` §2.7 says what it lacks); pass your `Qualify_*` dispatch as `qualifier=` to
+strings, and returns the outcome as a step modeled on CDM's, which carries the
+step that came in and is keyed by the plane's idempotency key (`CONTRACT.md` §2.7
+says what it holds). It asks for an `eventDate` in every step, and for a
+`timestamp_utc` with a zone. Pass your `Qualify_*` dispatch as `qualifier=` to
 refuse a step whose declared intent is not what its instruction qualifies as.
 
 ## Forwarding the record to observability — logs index, gates decide

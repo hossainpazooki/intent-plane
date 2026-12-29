@@ -206,10 +206,19 @@ func (w *world) lacks(out string, texts ...string) {
 }
 
 func identified(key, rest string) string {
+	return `{"eventIdentifier":[{"issuer":{"@data":"LEI"},"assignedIdentifier":[{"identifier":{"@data":"` + key + `"}}]}]` + rest + `}`
+}
+
+func rejected(comment string) string {
+	return `,"rejected":true,"workflowState":{"workflowStatus":"Rejected","comment":"` + comment + `"}`
+}
+
+// before is a step as the bridge returned it until 2026-12-28.
+func before(key, rest string) string {
 	return `{"eventIdentifier":[{"assignedIdentifier":[{"identifier":"` + key + `"}]}]` + rest + `}`
 }
 
-func rejected(message string) string {
+func rejectedBefore(message string) string {
 	return `,"rejected":true,"messageInformation":{"messageId":"` + message + `"}`
 }
 
@@ -475,4 +484,58 @@ func TestShowMatchesTheWholeUnitName(t *testing.T) {
 	w.has(out, "unit desk-10 version 1\n", "record address: "+address)
 	w.lacks(out, "unit desk-1 version", w.address)
 	w.has(w.show("desk"), `no record file for unit "desk"`)
+}
+
+// A step that was stored before the bridge wrote identifiers and reasons as CDM
+// does prints what the same step prints now.
+func TestExplainReadsAStepOfEitherForm(t *testing.T) {
+	w := newWorld(t)
+	w.grant(5, "k1", w.h1)
+	for name, c := range map[string]struct{ now, before string }{
+		"granted":   {identified("k1", `,"businessEvent":{}`), before("k1", `,"businessEvent":{}`)},
+		"read back": {identified("k1", rejected("ALREADY_ACHIEVED")), before("k1", rejectedBefore("ALREADY_ACHIEVED"))},
+		"revoked":   {identified("k1", rejected("REVOKED:revoked:"+w.address)), before("k1", rejectedBefore("REVOKED:revoked:"+w.address))},
+		"refused":   {identified("k1", rejected("POLICY_DENIED:alpha")), before("k1", rejectedBefore("POLICY_DENIED:alpha"))},
+	} {
+		now, then := w.explain(c.now), w.explain(c.before)
+		if now != then {
+			t.Errorf("%s: now\n%s\nbefore\n%s", name, now, then)
+		}
+	}
+	w.has(w.explain(identified("k1", "")), `with key "k1": 1`)
+	w.has(w.explain(before("k1", rejectedBefore("REVOKED:revoked:"+w.address))), "carries the reference "+w.address)
+
+	// The comment is the bridge's word. A message's own id beside it, which CDM
+	// writes as an object, is not taken for one.
+	both := `,"rejected":true,"messageInformation":{"messageId":{"@scheme":"http://x","@data":"REVOKED:revoked:` + strings.Repeat("0", 64) + `"}},` +
+		`"workflowState":{"workflowStatus":"Rejected","comment":"REVOKED:revoked:` + w.address + `"}`
+	out := w.explain(identified("k1", both))
+	w.has(out, "carries the reference "+w.address)
+	w.lacks(out, "carries the reference "+strings.Repeat("0", 64))
+	w.has(w.explain(identified("k1", `,"rejected":true,"messageInformation":{"messageId":{"@scheme":"http://x","@data":"m1"}}`)), "no reference to a unit record")
+
+	for _, comment := range []string{"POLICY_DENIED:alpha", "UNKNOWN"} { // also where the comment holds no reference
+		other := `,"rejected":true,"messageInformation":{"messageId":{"@data":"REVOKED:revoked:` + w.address + `"}},"workflowState":{"workflowStatus":"Rejected","comment":"` + comment + `"}`
+		w.has(w.explain(identified("k1", other)), "no reference to a unit record")
+	}
+
+	// A member in another letter case is another member, and the first identifier
+	// is the bridge's.
+	w.has(w.explain(`{"eventIdentifier":[{"assignedIdentifier":[{"identifier":{"@data":"k1","@DATA":"other"}},{"identifier":"last"}]},`+
+		`{"assignedIdentifier":[{"identifier":"later"}]}]}`), `with key "k1": 1`)
+
+	// The step it answers stands inside it, and is not the step that is read.
+	nested := `,"previousWorkflowStep":` + before("other", rejectedBefore("REVOKED:revoked:"+w.address))
+	w.has(w.explain(identified("k1", nested)), `with key "k1": 1`)
+}
+
+func TestExplainRefusesAnIdentifierThatIsNoText(t *testing.T) {
+	w := newWorld(t)
+	for _, identifier := range []string{`5`, `["k1"]`, `{"value":"k1"}`, `{"@DATA":"k1"}`, `{"@data":5}`, `{"@data":null}`, `true`} {
+		w.write("step.json", `{"eventIdentifier":[{"assignedIdentifier":[{"identifier":`+identifier+`}]}]}`)
+		out, err := exec.Command(bin, "explain", "-step", w.path("step.json"), "-feed", w.path("events.jsonl"), "-store", w.path("store"), "-root", w.path("root.json")).CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "step: ") {
+			t.Errorf("%s: %v\n%s", identifier, err, out)
+		}
+	}
 }

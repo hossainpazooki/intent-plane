@@ -7,7 +7,10 @@ WorkflowStep (the 2026-08-21 learning). A skipped oracle is never a green one.
 
 from __future__ import annotations
 
+import copy
 import json
+import pathlib
+import re
 
 import pytest
 
@@ -134,49 +137,231 @@ def test_bogus_explicit_action_type_is_unkeyable_at_the_bridge():
 def test_workflow_step_for_refuses_out_of_table_action_type():
     ident = ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="BOGUS", rule_set=RULES)
     with pytest.raises(ReportUnkeyable) as exc:
-        workflow_step_for(ident, key="k", outcome="ACHIEVED", timestamp_utc=TS)
+        workflow_step_for(ident, step=_step(), key="k", outcome="ACHIEVED", timestamp_utc=TS)
     assert "BOGUS" in str(exc.value)
 
 
-def test_achieved_outcome_emits_business_event_with_key_as_event_identifier():
-    ident = ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="VALU", rule_set=RULES, as_of="2026-08-21")
-    key = report_key(ident, scope=SCOPE, run_id=RUN_ID)
-    step = workflow_step_for(ident, key=key, outcome="ACHIEVED", timestamp_utc=TS)
-    assert step["action"] == "New"
-    assert step["eventIdentifier"] == [{"assignedIdentifier": [{"identifier": key}]}]
-    assert step["timestamp"] == [{"dateTime": TS, "qualification": "eventCreationDateTime"}]
-    assert "rejected" not in step
-    assert step["businessEvent"]["eventDate"] == "2026-08-21"
-    assert step["businessEvent"]["after"][0]["trade"]["tradeIdentifier"][0]["assignedIdentifier"][0]["identifier"] == UTI
-    assert "proposedEvent" not in step  # CDM: businessEvent and proposedEvent are mutually exclusive
+# --- the step that comes back ----------------------------------------------------------
+
+_SHADOW = "HUMAN_JUDGMENT", "unevaluable:human-judgment:erasure-approval"
 
 
-def test_refused_outcome_emits_rejected_proposed_event_and_no_business_event():
-    ident = ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="EROR", rule_set=RULES, prior_ref="evt-0")
-    key = report_key(ident, scope=SCOPE, run_id=RUN_ID)
-    step = workflow_step_for(ident, key=key, outcome="HUMAN_JUDGMENT",
-                             reason="unevaluable:human-judgment:erasure-approval", timestamp_utc=TS,
-                             previous_event_ref="evt-0")
-    assert step["action"] == "Cancel"
-    assert step["rejected"] is True
-    assert "businessEvent" not in step and "proposedEvent" in step
-    assert step["previousWorkflowStep"] == {"eventIdentifier": [{"assignedIdentifier": [{"identifier": "evt-0"}]}]}
-    assert step["messageInformation"]["messageId"] == "HUMAN_JUDGMENT:unevaluable:human-judgment:erasure-approval"
+def _full(where):
+    """A step with more in it than the bridge reads, an event that names every
+    field an instruction can have, and a trade on the side where CDM has it."""
+    step = _step(where=where, prior_ref="evt-0", uti={"@scheme": "http://x/uti", "@data": UTI})
+    trade = step["businessEvent"]["after"][0] if where == "businessEvent" else step["proposedEvent"]["instruction"][0]["before"]
+    trade["trade"].update(tradeDate={"value": "2026-08-20"}, party=[{"meta": {"globalKey": "p1"}}])
+    instruction = [{"primitiveInstruction": {"quantityChange": {}}, "before": copy.deepcopy(trade)}]
+    step[where].update(eventTime={"hourMinuteTime": "09:00"}, effectiveDate="2026-08-22", effectiveTime={}, corporateActionIntent="CashDividend",
+                       packageInformation={"listId": {}}, instruction=instruction, meta={"globalKey": "e1"}, eventQualifier="Q")
+    step.update(party=[{"partyId": []}], messageInformation={"messageId": {"@data": "m1"}}, meta={"globalKey": "s1"}, rejected=False,
+                nextEvent={"eventDate": "2026-09-01"}, approval=[{"approved": True}], account=[{}], workflowState={"workflowStatus": "Pending"})
+    return step
 
 
-def test_roundtrip_identity_through_emitted_step():
-    ident = ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="CORR", rule_set=RULES, event_ref="evt-1", prior_ref="evt-0")
-    key = report_key(ident, scope=SCOPE, run_id=RUN_ID)
-    step = workflow_step_for(ident, key=key, outcome="ACHIEVED", timestamp_utc=TS, previous_event_ref="evt-0")
-    back = identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type="CORR")
-    # event_ref on the emitted step IS the key (so a CDM consumer recomputes by it); everything else round-trips
-    assert back.uti == UTI and back.action_type == "CORR" and back.prior_ref == "evt-0" and back.event_ref == key
+def _back(step, outcome="ACHIEVED", reason="", kind="NEWT"):
+    ident = identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type=kind)
+    return workflow_step_for(ident, step=step, key="the-key", outcome=outcome, reason=reason, timestamp_utc=TS)
+
+
+CARRIED = ["intent", "corporateActionIntent", "eventDate", "eventTime", "effectiveDate", "effectiveTime", "packageInformation", "instruction"]
+
+
+def test_a_granted_proposal_comes_back_as_an_event_with_no_trade_after_it():
+    # A copy of the trade before the event, written as the trade after it, would
+    # say that a termination left the trade as it was.
+    step = _full("proposedEvent")
+    out = _back(step)
+    assert out["businessEvent"] == {name: step["proposedEvent"][name] for name in CARRIED}
+    assert "after" not in out["businessEvent"] and "proposedEvent" not in out and "rejected" not in out and "workflowState" not in out
+
+
+def test_a_refused_proposal_comes_back_as_it_came():
+    step = _full("proposedEvent")
+    out = _back(step, *_SHADOW)
+    assert out["proposedEvent"] == step["proposedEvent"] and "businessEvent" not in out
+
+
+def test_a_granted_event_comes_back_as_it_came():
+    step = _full("businessEvent")
+    out = _back(step)
+    assert out["businessEvent"] == step["businessEvent"] and "proposedEvent" not in out and "rejected" not in out
+
+
+def test_a_refused_event_comes_back_as_a_proposal_and_its_trade_is_not_moved():
+    step = _full("businessEvent")
+    out = _back(step, *_SHADOW)
+    assert out["proposedEvent"] == {name: step["businessEvent"][name] for name in CARRIED}
+    assert "after" not in out["proposedEvent"] and "businessEvent" not in out
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+@pytest.mark.parametrize("outcome", [("ACHIEVED", ""), _SHADOW], ids=["granted", "refused"])
+def test_what_the_bridge_writes_itself(where, outcome):
+    step = _full(where)
+    out = _back(step, *outcome)
+    assert out["previousWorkflowStep"] == step  # the step it answers, whole
+    assert out["eventIdentifier"] == [{"issuer": {"@data": LEI}, "assignedIdentifier": [{"identifier": {"@data": "the-key"}}]}]
+    assert out["timestamp"] == [{"dateTime": TS, "qualification": "eventCreationDateTime"}]
+    own = {"action", "timestamp", "eventIdentifier", "previousWorkflowStep"}  # nothing else of the step that came is carried beside it
+    if outcome[0] == "ACHIEVED":
+        assert set(out) == own | {"businessEvent"}
+    else:
+        assert set(out) == own | {"proposedEvent", "rejected", "workflowState"}
+        assert out["rejected"] is True
+        assert out["workflowState"] == {"workflowStatus": "Rejected", "comment": "HUMAN_JUDGMENT:unevaluable:human-judgment:erasure-approval"}
+
+
+def test_a_refusal_with_no_reason_is_the_class_alone():
+    assert _back(_step(), "ALREADY_ACHIEVED")["workflowState"]["comment"] == "ALREADY_ACHIEVED"
+
+
+@pytest.mark.parametrize("outcome", ["SHADOW_RECORDED", "POLICY_DENIED", "SDK_BUG", "SPEC_UNATTESTED", "SPEC_DEFECT", "HUMAN_JUDGMENT", "UNEVALUABLE",
+                                     "REVOKED", "FACT_DRIFT", "ALREADY_RESERVED", "ALREADY_ACHIEVED", "INDETERMINATE", "UNKNOWN", "PROCEED", "achieved", ""])
+def test_only_achieved_comes_back_as_a_business_event(outcome):
+    reason = "r" * 5000
+    for where in ("businessEvent", "proposedEvent"):
+        out = _back(_step(where=where), outcome, reason)
+        assert "businessEvent" not in out and out["rejected"] is True and out["workflowState"]["comment"] == outcome + ":" + reason
+
+
+def test_a_step_with_two_events_is_refused_and_an_empty_one_is_none():
+    # CDM allows one. Of two, the bridge could answer the one that it did not read.
+    both = _step(where="proposedEvent")
+    both["businessEvent"] = {"intent": "Other", "eventDate": "2020-01-01"}
+    with pytest.raises(ReportUnkeyable, match="both"):
+        _back(both)
+    for where in ("businessEvent", "proposedEvent"):  # CDM's third kind, an event of a position
+        three = _step(where=where)
+        three["counterpartyPositionBusinessEvent"] = {"eventDate": "2020-01-01"}
+        with pytest.raises(ReportUnkeyable, match="both"):
+            _back(three)
+    for none in (None, {}):
+        one = _step(where="proposedEvent")
+        one["businessEvent"] = none
+        assert _back(one)["businessEvent"]["instruction"] == one["proposedEvent"]["instruction"]
+        one = _step()
+        one["proposedEvent"] = none
+        assert _back(one)["businessEvent"] == one["businessEvent"]
+
+
+@pytest.mark.parametrize("kind,action", sorted(CDM_ACTION_FOR.items()))
+def test_the_action_is_the_report_types(kind, action):
+    assert _back(_step(prior_ref="evt-0"), kind=kind)["action"] == action
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+@pytest.mark.parametrize("outcome", [("ACHIEVED", ""), _SHADOW], ids=["granted", "refused"])
+def test_nothing_that_comes_back_is_shared_with_what_came_in(where, outcome):
+    step = _full(where)
+    before = copy.deepcopy(step)
+    out = _back(step, *outcome)
+    kept = copy.deepcopy(out)
+    step[where]["instruction"][0]["primitiveInstruction"]["quantityChange"]["changed"] = 1
+    assert out == kept
+    next(out[name] for name in ("businessEvent", "proposedEvent") if name in out)["instruction"][0]["before"]["changed"] = 1
+    assert out["previousWorkflowStep"] == before
+
+
+# The facts of CDM's own model files, made by scripts/cdm_types.py.
+MODEL = json.loads((pathlib.Path(__file__).parent.parent / "testdata" / "cdm-types.json").read_text(encoding="utf-8"))
+COPIED = {"businessEvent", "proposedEvent", "previousWorkflowStep"}  # as complete as what came in
+
+
+def _fields(kind):
+    of = MODEL["types"][kind]
+    return {**(_fields(of["extends"]) if of["extends"] else {}), **of["fields"]}
+
+
+def _meets(kind, value, where):
+    """Holds what the bridge wrote to the model: no field that the type lacks,
+    each as often as it may be there, each of its kind."""
+    fields = _fields(kind)
+    assert isinstance(value, dict) and set(value) <= set(fields), "%s: %s" % (where, sorted(set(value) - set(fields)))
+    for name, field in fields.items():
+        given = value.get(name)
+        if field["most"] == 1:
+            found = [] if given is None else [given]
+        else:
+            found = given or []
+            assert isinstance(found, list), "%s.%s is no list" % (where, name)
+        assert field["least"] <= len(found), "%s.%s is missing" % (where, name)
+        for one in found:
+            if name in COPIED:
+                continue
+            if field["scheme"]:
+                assert set(one) <= {"@data", "@scheme"}, "%s.%s" % (where, name)
+                one = one["@data"]
+            if field["type"] in MODEL["types"]:
+                _meets(field["type"], one, "%s.%s" % (where, name))
+            elif field["type"] in MODEL["enums"]:
+                assert one in MODEL["enums"][field["type"]], "%s.%s is %r" % (where, name, one)
+            elif field["type"] == "zonedDateTime":
+                assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)", one), "%s.%s" % (where, name)
+            else:
+                assert isinstance(one, {"string": str, "boolean": bool, "int": int}[field["type"]]) and one != "", "%s.%s is %r" % (where, name, one)
+
+
+def test_the_table_is_of_the_version_that_the_bridge_reads():
+    assert MODEL["tag"] == CDM_VERSION
+    assert CARRIED == list(MODEL["types"]["EventInstruction"]["fields"]) and MODEL["types"]["BusinessEvent"]["extends"] == "EventInstruction"
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+@pytest.mark.parametrize("outcome", [("ACHIEVED", ""), _SHADOW], ids=["granted", "refused"])
+@pytest.mark.parametrize("make", [_step, _full], ids=["little", "much"])
+def test_what_the_bridge_writes_itself_meets_the_model(where, outcome, make):
+    out = _back(make(where=where), *outcome)
+    _meets("WorkflowStep", out, "step")
+    # Four of the model's conditions, which no count shows.
+    for one in out["eventIdentifier"]:
+        assert ("issuer" in one) + ("issuerReference" in one) == 1  # Identifier, IssuerChoice
+    event = "businessEvent" in out
+    assert event + ("proposedEvent" in out) + ("counterpartyPositionBusinessEvent" in out) == 1  # WorkflowStep, the choice of event
+    assert "nextEvent" not in out and (event if "rejected" not in out else not event)  # WorkflowStepStatus
+    if event:
+        assert out["businessEvent"]["eventDate"]  # BusinessEvent, EventDate
+    assert set(out["businessEvent" if event else "proposedEvent"]) <= set(_fields("BusinessEvent" if event else "EventInstruction")) | {"meta", "eventQualifier"}
+
+
+@pytest.mark.parametrize("spoiled,needle", [
+    (lambda s: s.__setitem__("messageId", "x"), "messageId"),
+    (lambda s: s.pop("timestamp"), "timestamp is missing"),
+    (lambda s: s["eventIdentifier"][0].pop("assignedIdentifier"), "assignedIdentifier is missing"),
+    (lambda s: s["eventIdentifier"][0]["assignedIdentifier"][0].__setitem__("identifier", {"value": "k"}), "identifier"),
+    (lambda s: s.__setitem__("action", "Amend"), "action is"),
+    (lambda s: s["timestamp"][0].__setitem__("dateTime", "2026-08-21"), "dateTime"),
+    (lambda s: s["workflowState"].pop("workflowStatus"), "workflowStatus is missing"),
+    (lambda s: s.__setitem__("rejected", "true"), "rejected is"),
+])
+def test_the_check_against_the_model_sees_a_spoiled_step(spoiled, needle):
+    out = _back(_step(), *_SHADOW)
+    spoiled(out)
+    with pytest.raises(AssertionError, match=re.escape(needle)):
+        _meets("WorkflowStep", out, "step")
+
+
+@pytest.mark.parametrize("stamp", [None, 5, "", "2026-08-21", "2026-08-21T09:00:00", "2026-08-21 09:00:00Z", "2026-13-21T09:00:00Z", "2026-02-29T09:00:00Z", "now",
+                                   "2026-08-21T09:00:00Z\n", "2026-08-21T09:00:00+0000", "2026-08-21T09:00:00+02", "20260821T090000Z", "2026-08-21t09:00:00z", "2026-08-21t09:00:00Z",
+                                   "2026-08-21T24:00:00Z", "2026-08-21T23:59:60Z", "2026-08-21T09:00:00+20:00", "2026-08-21T09:00:00+18:01",
+                                   "2026-08-21T09:00:00.1234567890Z", "2026-08-21T09:00:00.Z", "\u0662026-08-21T09:00:00Z"])
+def test_a_time_with_no_zone_or_in_another_form_is_refused(stamp):
+    ident = identity_from_workflow_step(_step(), reporting_entity=LEI, rule_set=RULES)
+    with pytest.raises(ReportUnkeyable, match="timestamp_utc"):
+        workflow_step_for(ident, step=_step(), key="k", outcome="ACHIEVED", timestamp_utc=stamp)
+
+
+@pytest.mark.parametrize("stamp", [TS, "2026-08-21T09:00Z", "2026-08-21T09:00:00.123456Z", "2026-08-21T09:00:00.123456789Z", "2026-08-21T11:00:00+02:00", "2026-08-21T04:00:00-05:00",
+                                   "2028-02-29T03:00:00-18:00"])
+def test_a_time_with_a_zone_is_taken_as_it_is(stamp):
+    ident = identity_from_workflow_step(_step(), reporting_entity=LEI, rule_set=RULES)
+    assert workflow_step_for(ident, step=_step(), key="k", outcome="ACHIEVED", timestamp_utc=stamp)["timestamp"][0]["dateTime"] == stamp
 
 
 def test_adapter_import_graph_is_stdlib_and_tree_local():
-    import pathlib
     src = (pathlib.Path(__file__).parent / "cdm_adapter.py").read_text(encoding="utf-8")
-    allowed = {"__future__", "json", "uuid", "dataclasses", "typing", "client", "declare", "gating", "reporting_adapter"}
+    allowed = {"__future__", "copy", "datetime", "json", "re", "uuid", "dataclasses", "typing", "client", "declare", "gating", "reporting_adapter"}
     for line in src.splitlines():
         s = line.strip()
         if s.startswith("import ") or s.startswith("from "):
@@ -209,18 +394,13 @@ def _cdm_workflow_step_or_skip():
 
 def test_emitted_achieved_step_validates_against_cdm():
     WorkflowStep = _cdm_workflow_step_or_skip()
-    ident = ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="VALU", rule_set=RULES, as_of="2026-08-21")
-    step = workflow_step_for(ident, key=report_key(ident, scope=SCOPE, run_id=RUN_ID), outcome="ACHIEVED", timestamp_utc=TS)
-    ws = WorkflowStep.model_validate(step)
+    ws = WorkflowStep.model_validate(_back(_step(), kind="VALU"))
     ws.validate_model()
 
 
 def test_emitted_refused_step_validates_against_cdm():
     WorkflowStep = _cdm_workflow_step_or_skip()
-    ident = ReportIdentity(reporting_entity=LEI, uti=UTI, action_type="EROR", rule_set=RULES, prior_ref="evt-0")
-    step = workflow_step_for(ident, key=report_key(ident, scope=SCOPE, run_id=RUN_ID), outcome="HUMAN_JUDGMENT",
-                             reason="unevaluable:human-judgment:erasure-approval", timestamp_utc=TS, previous_event_ref="evt-0")
-    ws = WorkflowStep.model_validate(step)
+    ws = WorkflowStep.model_validate(_back(_step(action="Cancel", prior_ref="evt-0"), *_SHADOW, kind="EROR"))
     ws.validate_model()
 
 
@@ -256,7 +436,7 @@ def test_gate_cdm_event_submits_once_and_returns_an_achieved_step():
         server.shutdown()
     assert c.n == 1
     assert "businessEvent" in out and "rejected" not in out
-    assert again["rejected"] is True and again["messageInformation"]["messageId"].startswith("ALREADY_RESERVED:")
+    assert again["rejected"] is True and again["workflowState"]["comment"].startswith("ALREADY_RESERVED:")
     assert out["eventIdentifier"] == again["eventIdentifier"]  # same key, two steps: the record of the refusal
 
 
@@ -279,7 +459,8 @@ def test_one_trade_is_one_report_however_its_identifiers_are_written(where):
     finally:
         server.shutdown()
     assert c.n == 1 and len(set(script.reserved)) == 1
-    trade = outs[0]["businessEvent"]["after"][0]["trade"]
+    event = outs[0]["businessEvent"]  # a proposal comes back with its trade where it stood, before the event
+    trade = (event["after"][0] if where == "businessEvent" else event["instruction"][0]["before"])["trade"]
     assert trade["tradeIdentifier"][0]["assignedIdentifier"][0]["identifier"] == UTI
     assert all(out["rejected"] is True for out in outs[1:])
 
@@ -576,7 +757,7 @@ def test_a_revoked_reason_reaches_the_step_unchanged_and_nothing_is_submitted():
             server.shutdown()
         assert c.n == 0
         assert out["rejected"] is True and "businessEvent" not in out
-        assert out["messageInformation"]["messageId"] == "REVOKED:" + reason
+        assert out["workflowState"]["comment"] == "REVOKED:" + reason
 
 
 def test_a_grant_read_back_from_the_feed_is_already_achieved_and_nothing_is_submitted():
@@ -594,6 +775,213 @@ def test_a_grant_read_back_from_the_feed_is_already_achieved_and_nothing_is_subm
         server.shutdown()
     assert c.n == 0
     assert out["rejected"] is True and "businessEvent" not in out
-    assert out["messageInformation"]["messageId"] == "ALREADY_ACHIEVED"
+    assert out["workflowState"]["comment"] == "ALREADY_ACHIEVED"
     posted = [json.loads(call[2]) for call in script.calls if call[0] == "POST"]
-    assert out["eventIdentifier"] == [{"assignedIdentifier": [{"identifier": posted[0]["idempotency_key"]}]}]
+    assert out["eventIdentifier"][0]["assignedIdentifier"] == [{"identifier": {"@data": posted[0]["idempotency_key"]}}]
+
+
+# --- what the returned step needs is asked before anything is declared ------------------
+
+
+def _gate(step, submit, url, **more):
+    return gate_cdm_event(step, submit, Client(url), reporting_entity=LEI, rule_set=RULES, intent_spec_hash=SPEC_HASH,
+                          scope=SCOPE, run_id=RUN_ID, **{"timestamp_utc": TS, **more})
+
+
+def test_a_step_with_no_event_date_is_refused_for_every_type_before_declaring():
+    c, script = _Counter(), _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        for where in ("businessEvent", "proposedEvent"):
+            for kind in sorted(ACTION_TYPES):
+                for date in ("absent", None, "", {}, {"@data": ""}):
+                    step = _step(where=where, prior_ref="evt-0")
+                    del step[where]["eventDate"]
+                    if date != "absent":
+                        step[where]["eventDate"] = date
+                    with pytest.raises(ReportUnkeyable, match="eventDate"):
+                        _gate(step, c.submit, url, action_type=kind)
+    finally:
+        server.shutdown()
+    assert script.calls == [] and c.n == 0
+
+
+def test_a_date_that_is_not_keyed_is_carried_as_it_came():
+    # It has to be there. Where the key does not hold it, it need not be read.
+    import datetime
+    for date in (datetime.date(2026, 8, 21), {"value": "2026-08-21"}, {"@data": "2026-08-21"}, 20260821):
+        step = _step()
+        step["businessEvent"]["eventDate"] = date
+        assert _back(step)["businessEvent"]["eventDate"] == date
+
+
+def test_nothing_is_raised_once_the_submission_has_run():
+    # The answers are made before the declaration. So a step that is nested too
+    # deep to copy raises before anything is declared, and never after.
+    import sys
+
+    script = _Script([(200, ACHIEVED_BODY)] * 60)
+    server, url = _serve(script)
+
+    def through(deep):
+        step = _step()
+        inner = step["businessEvent"]
+        for _ in range(deep):
+            inner["x"] = {}
+            inner = inner["x"]
+        c, asked = _Counter(), len(script.calls)
+        try:
+            assert "businessEvent" in _gate(step, c.submit, url) and c.n == 1
+            return True
+        except RecursionError:
+            assert c.n == 0 and len(script.calls) == asked, "nested %d deep" % deep
+            return False
+
+    try:
+        low, high = 10, sys.getrecursionlimit()
+        assert through(low) and not through(high)
+        while high - low > 1:  # to the edge, where one copy more or less decides
+            middle = (low + high) // 2
+            low, high = (middle, high) if through(middle) else (low, middle)
+        for deep in range(low - 8, high + 8):
+            through(deep)
+    finally:
+        server.shutdown()
+
+
+def test_a_refusal_that_submit_itself_raises_is_not_the_gates():
+    # The gate granted. A step that said "rejected" would say what did not happen.
+    from gating import IntentRefused
+
+    def submit():
+        raise IntentRefused("REVOKED", "FAILED", "revoked:inner", True, "")
+
+    server, url = _serve(_Script([(200, ACHIEVED_BODY)]))
+    try:
+        with pytest.raises(IntentRefused, match="inner"):
+            _gate(_step(), submit, url)
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("error", [ValueError, TimeoutError, ReportUnkeyable, KeyboardInterrupt])
+def test_what_submit_raises_passes_through(error):
+    def submit():
+        raise error("from submit")
+
+    server, url = _serve(_Script([(200, ACHIEVED_BODY)]))
+    try:
+        with pytest.raises(error, match="from submit"):
+            _gate(_step(), submit, url)
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+def test_every_answer_but_a_grant_comes_back_rejected_with_its_class_and_reason(where):
+    refusals = [("SHADOW_RECORDED", "SHADOW_RECORDED", ""), ("POLICY_DENIED", "FAILED", "alpha"), ("SDK_BUG", "FAILED", "unevaluable:absent-key"),
+                ("SPEC_UNATTESTED", "FAILED", "unevaluable:unattested-spec"), ("SPEC_DEFECT", "FAILED", "unevaluable:empty-criteria"),
+                ("HUMAN_JUDGMENT", "FAILED", "unevaluable:human-judgment:a"), ("UNEVALUABLE", "FAILED", "unevaluable:a"), ("REVOKED", "FAILED", "revoked:r"),
+                ("FACT_DRIFT", "FAILED_AT_DISPATCH", "volatile-recheck:a"), ("ALREADY_RESERVED", "FAILED_AT_DISPATCH", "idempotency-collision"),
+                ("UNKNOWN", "GRANTED", "x"), ("INDETERMINATE", None, "")]
+    c = _Counter()
+    server, url = _serve(_Script([(500, {}) if terminal is None else (200, {"terminal": terminal, "reason": reason}) for _, terminal, reason in refusals]))
+    try:
+        for class_, _, reason in refusals:
+            step = _step(where=where)
+            out = _gate(step, c.submit, url)
+            assert "businessEvent" not in out and out["rejected"] is True and out["previousWorkflowStep"] == step, class_
+            assert out["workflowState"] == {"workflowStatus": "Rejected", "comment": class_ + ":" + reason if reason else class_}
+    finally:
+        server.shutdown()
+    assert c.n == 0
+
+
+def test_the_intent_that_is_declared_is_read_before_the_qualifier_runs():
+    step = _step()
+
+    def qualifier(given):
+        given["businessEvent"]["intent"] = "Novation"
+        return "Novation"
+
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        with pytest.raises(ReportUnkeyable, match="declared intent 'CashFlow'"):
+            _gate(step, lambda: None, url, qualifier=qualifier)
+    finally:
+        server.shutdown()
+    assert script.calls == []
+
+
+def test_a_time_with_no_zone_is_refused_before_declaring():
+    c, script = _Counter(), _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        for stamp in (None, "2026-08-21T09:00:00"):
+            with pytest.raises(ReportUnkeyable, match="timestamp_utc"):
+                _gate(_step(), c.submit, url, timestamp_utc=stamp)
+    finally:
+        server.shutdown()
+    assert script.calls == [] and c.n == 0
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+def test_a_submit_that_changes_the_step_changes_nothing_that_comes_back(where):
+    step = _full(where)
+    before = copy.deepcopy(step)
+
+    def submit():
+        step[where]["eventDate"] = "1999-01-01"
+        step[where]["instruction"].clear()
+        step["eventIdentifier"].clear()
+
+    server, url = _serve(_Script([(200, ACHIEVED_BODY)]))
+    try:
+        out = _gate(step, submit, url)
+    finally:
+        server.shutdown()
+    assert out["previousWorkflowStep"] == before and out["businessEvent"]["instruction"] == before[where]["instruction"]
+    assert out["businessEvent"]["eventDate"] == before[where]["eventDate"]
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+def test_a_qualifier_that_changes_the_step_changes_nothing_that_is_declared_or_comes_back(where):
+    step = _full(where)
+    before = copy.deepcopy(step)
+
+    def qualifier(given):
+        given[where]["eventDate"] = "1999-01-01"
+        given["eventIdentifier"][0]["assignedIdentifier"][0]["identifier"] = "another"
+        return "CashFlow"
+
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        out = _gate(step, lambda: None, url, qualifier=qualifier, action_type="MODI")
+    finally:
+        server.shutdown()
+    assert out["previousWorkflowStep"] == before
+    assert json.loads(script.calls[0][2])["idempotency_key"] == _key(before, "MODI")
+
+
+def test_no_trade_data_goes_to_the_gate():
+    # The bytes of the declaration, as they were before the step came back whole.
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        _gate(_full("businessEvent"), lambda: None, url)
+    finally:
+        server.shutdown()
+    posted = json.loads(script.calls[0][2])
+    assert posted.pop("episode_seed").startswith(_key(_step(), "NEWT"))
+    assert posted == {"idempotency_key": _key(_step(), "NEWT"), "intent_spec_hash": SPEC_HASH, "spec": {"idempotency_scope": SCOPE}}
+
+
+def test_a_step_that_came_back_for_a_proposal_carries_no_trade_to_read_again():
+    # The bridge does not compute the trade after the event, so the step has no
+    # UTI of its own. Section 2.7 says so.
+    with pytest.raises(ReportUnkeyable, match="no UTI"):
+        identity_from_workflow_step(_back(_step(where="proposedEvent")), reporting_entity=LEI, rule_set=RULES)
+    again = identity_from_workflow_step(_back(_step()), reporting_entity=LEI, rule_set=RULES, action_type="MODI")
+    assert again.uti == UTI and again.event_ref == "the-key"

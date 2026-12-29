@@ -1134,20 +1134,75 @@ likeliest first:
 The list is not complete. A firm settles what stands in these fields before the
 bridge.
 
-**What comes back is modeled on a CDM step and is not a valid one.** It writes
-its identifiers as plain strings, and it leaves out data that CDM requires, the
-trade's date and an identifier's issuer among them.
+**What comes back (2026-12-28).** `workflow_step_for` answers the step that
+came in with a step of its own. It carries what came in and does not rebuild
+it:
 
-`workflow_step_for` itself refuses (`ReportUnkeyable`) an
-`identity.action_type` outside the CDM action mapping rather than raising a bare
-`KeyError`. `workflow_step_for` emits the plane's outcome as a step modeled
-on CDM's: `proposedEvent` carries the declaration, `businessEvent` is
-present ONLY for `ACHIEVED`, `rejected` is true for every refusal with the
-class and reason in `messageInformation`, and the idempotency KEY is the
-step's `eventIdentifier` so a CDM consumer can recompute the plane's record
-by key. `gate_cdm_event` closes the loop -- CDM step in, gated submission,
-a step out: it reads the identity, gates the caller's `submit()` exactly as
-`gate_submission` does, and returns the outcome as such a step. Both
+| The step came in with | Granted | Refused |
+|---|---|---|
+| `proposedEvent` | `businessEvent` with the proposal's fields, and no `after` | `proposedEvent` as it came |
+| `businessEvent` | `businessEvent` as it came | `proposedEvent` with the event's fields, but not `after` and `eventQualifier`, which a proposal cannot have |
+
+In each case `previousWorkflowStep` is the step that came in, whole. CDM's JSON
+can write that field as a reference into a list of steps; the bridge returns
+one step alone, where a reference would point at nothing. The `eventIdentifier`
+is the idempotency KEY, with the reporting entity as its `issuer`, so a CDM
+consumer can recompute the plane's record by key. A refusal is `rejected`, with
+`workflowStatus` `Rejected` and the class and reason in `workflowState`'s
+`comment`. The `action` is the one of the report's type, and the time is the
+caller's `timestamp_utc`.
+
+Only the fields that both sides have in CDM cross over; an object's own `meta`
+does not, since the key in it is another object's. No trade is moved from
+before the event to after it, or back: the bridge does not compute what an
+event does. So the step that comes back for a granted proposal has no trade
+after the event, and the bridge cannot read it in its turn.
+
+**What the returned step needs is asked before anything is declared:** one
+event, and not two (CDM's third kind, an event of a position, counts, and an
+empty one is none); an `eventDate` in it, whatever the report's type is keyed
+on; and a `timestamp_utc` with a zone, as `2026-08-21T09:00:00Z`, or with
+`+02:00` in place of `Z` (seconds may be left out, and a fraction of them has
+nine digits at most). CDM lets a proposal go without a date, and a
+`BusinessEvent` not. The date has to be there and is carried as it came: where
+the key does not hold it, it is not read. Nothing else is asked for, since a
+report should not stop over a field that the gate never reads. Both possible
+answers are made before the declaration, so that nothing is left to go wrong
+once the submission has run.
+
+**What it meets.** What the bridge writes itself has the fields, the counts and
+the kinds of CDM 7.1.0's types, and meets four of their conditions: one issuer
+for an identifier, one event for a step, no business event in a rejected step,
+and a date for a business event. The tests hold it to
+`declarant/testdata/cdm-types.json`, a table of names and numbers that
+`scripts/cdm_types.py` makes from the model's own files. What the bridge copies
+is as complete as what came in, and is not checked. No step has been run
+against CDM's own types (below).
+
+**Before 2026-12-28** the bridge built its step from the parts of the key:
+identifiers as plain text and without an issuer, a trade without its date, and,
+for the six types that are not keyed on a date, the day of the submission as
+the event's date. Whoever took a refusal from `messageInformation.messageId`
+finds it in `workflowState.comment`, and an identifier's text in its `@data`.
+`unit-record explain` (§2.6) reads both forms. `workflow_step_for` takes the
+step that came in as `step=`, and no `previous_event_ref`. This change left the
+keys as they were; the reading of identifiers, of the same date, changed some
+(above). What was taken and is refused now, before anything is declared: a step
+without an `eventDate`, a step with two events, a time with no zone or in
+another form (`20260821T090000Z`, `+02`), a time that is none
+(`2026-02-30T09:00:00Z`, `23:59:60`, a zone of `+18:30`), and a step that
+Python cannot copy, such as one nested some hundred deep, which raises Python's
+own error.
+
+`workflow_step_for` refuses (`ReportUnkeyable`) an `identity.action_type`
+outside the CDM action mapping rather than raising a bare `KeyError`.
+`gate_cdm_event` closes the loop: CDM step in, gated submission, a step out. It
+reads the identity from a copy that it takes first, so a `submit` or a
+`qualifier` that changes the step changes nothing that is declared or comes
+back; gates the caller's `submit()` exactly as `gate_submission` does; and
+returns the outcome as such a step. What `submit()` raises passes through, an
+`IntentRefused` of its own too: until 2026-12-28 that one came back as a
+rejected step, though the gate had granted. Both
 functions accept `rule_artifact_hash: str = ""` (2026-11-03): a non-empty
 value rides the declaration as the §2.4 passthrough (omitted from the wire
 when empty) and neither adapter reads it -- the citation is the caller's,
@@ -1175,7 +1230,7 @@ Linux (Python 3.12.3) and Windows (Python 3.14.2) with byte-identical
 exception text, so it is a property of the distribution, not a platform
 artifact, and the oracle lane stays skipped until an upstream release fixes
 it. A skipped oracle is never a green one: until then the bridge's emitted
-shape is asserted only against this section, never against CDM's own types.
+shape is asserted against this section and the table above, never against CDM's own types.
 Recorded limit: CDM's `proposedEvent`/`businessEvent` are being consolidated
 upstream; the mapping is one function per direction so a re-map is one edit.
 The 2026-11-03 re-measurement localised the cause: the Python generator
