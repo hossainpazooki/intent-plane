@@ -7,7 +7,9 @@ terminal, proceed on `ACHIEVED` or surface the refusal.
 **The disciplines below ship as code**: the `declarant/` package (Go,
 `CONTRACT.md` §2.7) — exact wire marshal, `DeriveKey`, a total terminal
 classification with fail-closed `Unknown`, the 500-edge feed consult, and the
-cursor poll — plus the `intent-declare` CLI. `force_scores` exists in no
+cursor poll — plus the `intent-declare` CLI, which exits 0 only on a grant
+answered to that call (3 on a shadow record, 4 on a grant read back from the
+feed; §2.7 has the table). `force_scores` exists in no
 declarant type. This page remains the normative walkthrough; the package is
 its executable form.
 
