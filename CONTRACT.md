@@ -807,7 +807,8 @@ from the key alone. The fresh seed also scopes the 500-edge
 consult to the calling invocation's own records: it can never authorize
 one call with another call's terminal. The adapter discharges the caller's
 canonicalization duty for this framework with a fixed recipe: pydantic
-model values are converted recursively via `model_dump(mode="json")`, then
+model values are converted recursively via `model_dump(mode="json")`, a value
+that is a whole float is written as the integer it equals, and
 the schema-validated keyword args are serialized as sorted-key compact
 JSON. Non-keyword (string) input is refused BEFORE any declaration rather
 than being given a second key; for a tool that takes no arguments LangChain
@@ -822,6 +823,16 @@ Execution requires a synchronous `Proceed`, nothing less.
 
 The adapter is optional: hosts without `langchain_core` skip its tests visibly
 and lose nothing else.
+
+**Whole numbers (2026-12-28).** `500` and `500.0` in a value typed `Any`,
+`dict` or `int | float` made two keys, and one action could run twice. They are
+one action now, also inside a model, a list or a dict, and `500.5` stays another. A
+tool that takes `5` and `5.0` for two actions has the second refused. A dict's
+keys are written as before. **The key of every call that holds a whole float as a
+value changed with this**, plain `float` arguments included: a call declared before an upgrade across this change and
+tried again after it is a new action, and can run twice. Establish what became
+of the open calls first. `derive_key` and the golden bytes shared with Go did
+not change.
 
 **What a gated LangChain tool runs, and what is refused (2026-12-27).** The
 tool is handed the arguments that were read, checked and keyed, once, and its
@@ -838,6 +849,14 @@ declared, for:
   would be two keys;
 - a tool made from a function that has only a coroutine, since the gated tool
   runs the sync body, from `ainvoke` too;
+- a tool whose sync body only raises `NotImplementedError` (2026-12-28), as the
+  sync half of an async tool often does: it was granted, used its key and never
+  ran. The adapter reads this from the compiled body: the first thing it loads is
+  that error, it raises in one place, it never returns, and what a call in it gives
+  is raised at once. That reading was run on Python 3.11, 3.12 and 3.14. A contrived
+  body that works can read the same and is refused at wrapping: one that names
+  that error first and then raises a `ToolException`, or writes to something
+  without a call;
 - a tool whose class has an `invoke`, `run`, `_parse_input` or
   `_to_args_and_kwargs` of its own, since it could run other values than the
   ones keyed;
@@ -875,10 +894,11 @@ keys, and can run twice, in these cases. The list is what was found and is not
 claimed to be complete: a default that is new each time can be hidden in other
 ways of this kind:
 
-- a value typed `Any`, `dict` or `int | float`, given as `500` and as `500.0`;
+- a dict's key given as the number `5` and as `5.0`, which JSON writes as two
+  texts;
 - inside a model, a `Decimal` given as `5` and as `5.0`, one instant given in
   two time zones, and a set of text, whose order can change with the process;
-- a default that is not of its field's own type (`100` for a `float`), left out
+- a default that is not of its field's own type (`"100"` for an `int`), left out
   and then given;
 - a default that may be new each time, left out where the adapter does not see
   it: in a model held by a container of another kind, a `deque` for one; in the
@@ -896,8 +916,11 @@ ways of this kind:
   see, also where it writes over a default from a factory.
 
 The other way round, two actions share one key, and the second is refused,
-where their JSON form hides the difference: inside a model, a `SecretStr` or a
-field that the model excludes. An excluded argument of the tool itself is not
+where their JSON form hides the difference: inside a model, a `SecretStr`, a
+field that the model excludes, or an infinite number or NaN in a value typed
+`Any` or in an untyped `dict`, which is written as `None` is; and inside a model
+and outside it, a dict's key given as a number, a truth value or `None` and as the
+text that is written for it (`5` and `"5"`). An excluded argument of the tool itself is not
 handed to the tool, whose own default runs; where it has none, the call is
 granted and fails. State that the runtime injects as an argument is part of the
 key, so the same action one message later is another action. LangChain's own
@@ -906,8 +929,10 @@ second is refused. In a tool made from a function that names an argument
 `callbacks`, LangChain puts its own in that argument's place, and in any tool
 in place of the first argument annotated as `RunnableConfig`, so the value
 given is in the key and does not reach the tool. The gated tool does not return
-an artifact. A `BaseTool` subclass whose sync body only raises cannot be told
-from one that works: it is granted and does not run.
+an artifact. A sync body that never works is not always seen. It is granted and
+does not run where it raises another error, raises in more than one place or on a
+condition, does or calls something first, calls something to make its message,
+raises one with a message `from` something, stands behind a decorator that wraps it or a `partial`, or is a coroutine itself.
 
 **What a grant does not say (2026-12-27).** An `ACHIEVED` says that the action
 was authorized. It does not say that it ran: the tool can raise or be

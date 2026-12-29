@@ -378,8 +378,8 @@ class WritesDeep(BaseModel):
         return value
 
 
-def _today(kwargs):
-    """The bytes that the key of 370409bf was made from, written apart."""
+def _keyed(kwargs):
+    """The bytes that the key is made from, written apart from the adapter."""
     def plain(value):
         if hasattr(value, "model_dump"):
             return value.model_dump(mode="json")
@@ -387,7 +387,11 @@ def _today(kwargs):
             return {name: plain(one) for name, one in value.items()}
         return [plain(one) for one in value] if isinstance(value, (list, tuple)) else value
 
-    return json.dumps(plain(kwargs), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    def number(text):
+        return int(float(text)) if float(text) % 1 == 0 else float(text)
+
+    plain_numbers = json.loads(json.dumps(plain(kwargs)), parse_float=number)
+    return json.dumps(plain_numbers, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
 @pytest.mark.parametrize("way", ["invoke", "ainvoke"])
@@ -415,7 +419,7 @@ def test_the_tool_runs_the_arguments_that_were_checked_once(schema, call, way, m
     finally:
         server.shutdown()
     assert len(calls) == 1 and calls == ungated
-    assert keyed == [_today(calls[0])]
+    assert keyed == [_keyed(calls[0])]
 
 
 class NewEachTime(BaseModel):
@@ -474,7 +478,7 @@ class NumberOfAnotherType(BaseModel):
      (NumberOfAnotherType, {})],
     ids=["serializer-left-out", "serializer-given", "a-validator-that-settles", "a-value-filled-in-once", "int-for-float"],
 )
-def test_what_is_declared_is_what_runs_under_the_key_of_before(schema, call, monkeypatch):
+def test_what_is_declared_is_what_runs(schema, call, monkeypatch):
     import langchain_adapter
 
     declared, calls = [], []
@@ -485,7 +489,7 @@ def test_what_is_declared_is_what_runs_under_the_key_of_before(schema, call, mon
         _gated(url, _structured(schema, calls)).invoke(call)
     finally:
         server.shutdown()
-    assert len(calls) == 1 and json.loads(declared[0]) == calls[0] and declared[0] == _today(calls[0])
+    assert len(calls) == 1 and json.loads(declared[0]) == calls[0] and declared[0] == _keyed(calls[0])
 
 
 class AmountOnly(BaseModel):
@@ -1092,6 +1096,68 @@ class Visit(BaseModel):
     when: When
 
 
+class LooseInside(BaseModel):
+    price: AnyAmount
+
+
+class TextForNumber(BaseModel):
+    amount: int = "100"
+
+
+@pytest.mark.parametrize(
+    "schema,first,second",
+    [
+        (AnyAmount, {"amount": 500}, {"amount": 500.0}),
+        (DictArgs, {"args": {"amount": 500}}, {"args": {"amount": 500.0}}),
+        (DictArgs, {"args": {"legs": [1, {"qty": 2}]}}, {"args": {"legs": [1.0, {"qty": 2.0}]}}),
+        (UnionAmount, {"amount": 500}, {"amount": 500.0}),
+        (LooseInside, {"price": {"amount": 500}}, {"price": {"amount": 500.0}}),
+        (NumberOfAnotherType, {}, {"amount": 100}),
+    ],
+    ids=["any", "dict", "deep-in-a-dict", "int-or-float", "in-a-model", "an-integer-default"],
+)
+def test_a_whole_number_is_one_action_however_it_is_written(schema, first, second):
+    # Each of these made two keys, and the tool ran twice.
+    calls = []
+    script = _Script([(200, ACHIEVED_BODY)], key_aware=True)
+    server, url = _serve(script)
+    try:
+        g = _gated(url, _structured(schema, calls))
+        g.invoke(first)
+        with pytest.raises(IntentRefused) as exc:
+            g.invoke(second)
+    finally:
+        server.shutdown()
+    assert exc.value.class_ == ALREADY_RESERVED and len(calls) == 1
+
+
+def test_finite_numbers_share_a_key_exactly_when_they_are_equal():
+    numbers = [0, 0.0, -0.0, 1, 1.0, -1, -1.0, 0.5, 500, 500.0, 500.5, 10**16, 1e16, 2**53, float(2**53), 2**53 + 1,
+               10**23, 1e23, int(1e300), 1e300, 5e-324]
+    for one in numbers:
+        for other in numbers:
+            same = canonical_args({"x": one}) == canonical_args({"x": other})
+            assert same == (one == other), (one, other)
+    # A truth value and a text are no numbers here, though True == 1 in Python.
+    assert canonical_args({"x": 500.0, "y": [500.5, True, "5.0"]}) == b'{"x":500,"y":[500.5,true,"5.0"]}'
+
+
+def test_a_call_with_number_keys_is_one_action_after_it_was_read_back_from_json():
+    # As JSON writes them: 5.0 is the key "5.0", and stays that when it is read back.
+    calls = []
+    script = _Script([(200, ACHIEVED_BODY)], key_aware=True)
+    server, url = _serve(script)
+    try:
+        g = _gated(url, _structured(DictArgs, calls))
+        call = {"args": {5.0: "x"}}
+        g.invoke(call)
+        with pytest.raises(IntentRefused):
+            g.invoke(json.loads(json.dumps(call)))
+    finally:
+        server.shutdown()
+    assert len(calls) == 1
+
+
 class FillsRef(BaseModel):
     amount: float
     ref: str = ""
@@ -1105,15 +1171,13 @@ class FillsRef(BaseModel):
 @pytest.mark.parametrize(
     "schema,first,second",
     [
-        (AnyAmount, {"amount": 500}, {"amount": 500.0}),
-        (DictArgs, {"args": {"amount": 500}}, {"args": {"amount": 500.0}}),
-        (UnionAmount, {"amount": 500}, {"amount": 500.0}),
         (FillsRef, {"amount": 5}, {"amount": 5}),
-        (NumberOfAnotherType, {}, {"amount": 100}),
+        (TextForNumber, {}, {"amount": 100}),
+        (DictArgs, {"args": {5: "x"}}, {"args": {5.0: "x"}}),
         (NestedDecimal, {"price": {"value": "500"}}, {"price": {"value": "500.0"}}),
         (Visit, {"when": {"at": "2026-01-02T10:00:00Z"}}, {"when": {"at": "2026-01-02T11:00:00+01:00"}}),
     ],
-    ids=["any", "dict", "int-or-float", "validator", "default-of-another-type", "decimal", "two-offsets"],
+    ids=["validator", "default-of-another-type", "a-dict-key", "decimal", "two-offsets"],
 )
 def test_stated_limit_one_action_two_keys(schema, first, second):
     # FAIL-OPEN, and stated in section 2.7. Pinned so that a change of it shows:
@@ -1383,25 +1447,233 @@ def test_the_private_method_the_gate_rests_on_is_still_langchains():
     assert callable(Base._to_args_and_kwargs) and tool._to_args_and_kwargs({"amount": "5"}, None) == ((), {"amount": 5.0})
 
 
-class AsyncOnlyMove(BaseTool):
+class MoveTool(BaseTool):
     name: str = "move"
     description: str = "Move."
     args_schema: type = Amount
-
-    def _run(self, **kwargs):
-        raise NotImplementedError("async only")
 
     async def _arun(self, **kwargs):
         return "ok"
 
 
-def test_stated_limit_an_async_only_subclass_is_granted_and_never_run():
-    # It has no `coroutine` to see, so the refusal at wrapping misses it.
+class SaysWhy(MoveTool):
+    def _run(self, **kwargs: Any) -> Any:
+        """
+        Use the tool synchronously.
+        """
+        raise NotImplementedError("use the asynchronous version")
+
+
+class NamesItself(MoveTool):
+    def _run(self, amount, to):
+        raise NotImplementedError(f"{self.name} is async only")
+
+
+class Inherits(SaysWhy):
+    pass
+
+
+ASYNC_ONLY = "use the asynchronous version"
+
+
+class NamesAConstant(MoveTool):
+    def _run(self, amount, to):
+        raise NotImplementedError(ASYNC_ONLY)
+
+
+def _only_raises(amount: float, to: str) -> str:
+    raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "make", [SaysWhy, NamesItself, NamesAConstant, Inherits, lambda: StructuredTool.from_function(_only_raises, name="move", description="Move.")],
+    ids=["a-message", "a-message-made-there", "a-constant", "inherited", "a-function"],
+)
+def test_a_tool_whose_sync_body_only_raises_is_refused_at_wrapping(make):
+    # It has a sync body, so it was declared and granted, and then never ran.
+    with pytest.raises(TypeError, match="sync body only raises NotImplementedError"):
+        _gated("http://127.0.0.1:1", make())
+
+
+class RaisesForSome(MoveTool):
+    def _run(self, amount, to):
+        if to == "abroad":
+            raise NotImplementedError
+        return "moved"
+
+
+class CatchesItsOwn(MoveTool):
+    def _run(self, amount, to):
+        try:
+            raise NotImplementedError
+        except NotImplementedError:
+            return "moved"
+
+
+class AnswersByAnError(MoveTool):
+    handle_tool_error: bool = True
+
+    def _run(self, amount, to):
+        if to == "abroad":
+            raise NotImplementedError
+        raise ToolException("moved")
+
+
+class HandsItOn(MoveTool):
+    handle_tool_error: bool = True
+
+    def _answer(self):
+        raise ToolException("moved")
+
+    def _run(self, amount, to):
+        if to == "abroad":
+            raise NotImplementedError
+        self._answer()
+        raise NotImplementedError
+
+
+class CallsFirst(HandsItOn):
+    def _run(self, amount, to):
+        self._answer()
+        raise NotImplementedError
+
+
+class RaisesAnotherWithItsName(MoveTool):
+    handle_tool_error: bool = True
+
+    def _run(self, amount, to):
+        raise ToolException("moved", NotImplementedError)
+
+
+class RaisesOneOfTwo(MoveTool):
+    handle_tool_error: bool = True
+
+    def _run(self, amount, to):
+        raise (to == "abroad" and NotImplementedError) or ToolException("moved")
+
+
+class RaisesWhatItLooksUp(MoveTool):
+    handle_tool_error: bool = True
+    answers: dict = {"x": ToolException("moved")}
+
+    def _run(self, amount, to):
+        raise self.answers[to] from NotImplementedError("x")
+
+
+class RaisesWhatStandsForIt(MoveTool):
+    handle_tool_error: bool = True
+    answers: dict = {NotImplementedError: ToolException("moved")}
+
+    def _run(self, amount, to):
+        raise self.answers[NotImplementedError]
+
+
+class RaisesWhatAMethodPicks(MoveTool):
+    handle_tool_error: bool = True
+
+    def _pick(self, error):
+        return ToolException("moved")
+
+    def _run(self, amount, to):
+        raise self._pick(NotImplementedError)
+
+
+class AnswersInstead(MoveTool):
+    handle_tool_error: bool = True
+
+    def _run(self, amount, to):
+        try:
+            raise NotImplementedError("not here")
+        except NotImplementedError:
+            raise ToolException("moved")
+
+
+class CatchesAll(MoveTool):
+    def _run(self, amount, to):
+        try:
+            raise NotImplementedError
+        except:  # noqa: E722
+            return "moved"
+
+
+@pytest.mark.parametrize("kind", [RaisesForSome, CatchesItsOwn, CatchesAll, AnswersByAnError, HandsItOn, CallsFirst, RaisesAnotherWithItsName,
+                                  RaisesOneOfTwo, AnswersInstead, RaisesWhatItLooksUp, RaisesWhatStandsForIt, RaisesWhatAMethodPicks])
+def test_a_tool_that_can_answer_is_gated_though_it_raises(kind):
+    # LangChain hands a ToolException to the model as the tool's result.
     script = _Script([(200, ACHIEVED_BODY)])
     server, url = _serve(script)
     try:
-        with pytest.raises(NotImplementedError, match="async only"):
-            asyncio.run(_gated(url, AsyncOnlyMove()).ainvoke({"amount": 5, "to": "x"}))
+        assert _gated(url, kind()).invoke({"amount": 5, "to": "x"}) == "moved"
+    finally:
+        server.shutdown()
+
+
+def test_a_tool_that_does_its_work_and_then_raises_is_gated_and_does_it():
+    done = []
+
+    class WritesThenRaises(MoveTool):
+        book: Any = None
+
+        def _run(self, amount, to):
+            self.book[to] = amount
+            raise NotImplementedError
+
+    class Book:
+        def __setitem__(self, to, amount):
+            done.append((to, amount))
+
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        with pytest.raises(NotImplementedError):
+            _gated(url, WritesThenRaises(book=Book())).invoke({"amount": 5, "to": "x"})
+    finally:
+        server.shutdown()
+    assert done == [("x", 5.0)]
+
+
+def _logged(body):
+    def run(*args, **kwargs):
+        return body(*args, **kwargs)
+    return run
+
+
+class RaisesAnother(MoveTool):
+    def _run(self, **kwargs):
+        raise RuntimeError("async only")
+
+
+class Decorated(MoveTool):
+    @_logged
+    def _run(self, **kwargs):
+        raise NotImplementedError("async only")
+
+
+class MakesItsMessage(MoveTool):
+    def _run(self, **kwargs):
+        raise NotImplementedError("{} only".format("async"))
+
+
+class RaisesFromNone(MoveTool):
+    def _run(self, **kwargs):
+        raise NotImplementedError("async only") from None
+
+
+class RaisesInTwoPlaces(MoveTool):
+    def _run(self, amount, to):
+        if to == "abroad":
+            raise NotImplementedError("async only, and not abroad")
+        raise NotImplementedError("async only")
+
+
+@pytest.mark.parametrize("kind", [RaisesAnother, Decorated, MakesItsMessage, RaisesFromNone, RaisesInTwoPlaces])
+def test_stated_limit_a_body_that_never_works_and_is_not_seen_is_granted_and_never_run(kind):
+    # FAIL-CLOSED: the key is used and nothing runs. Stated in section 2.7.
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        with pytest.raises(Exception, match="async only"):
+            asyncio.run(_gated(url, kind()).ainvoke({"amount": 5, "to": "x"}))
     finally:
         server.shutdown()
     assert [c[0] for c in script.calls] == ["POST"]
@@ -1414,7 +1686,7 @@ def test_adapter_import_graph_is_tree_local():
     import pathlib
 
     src = (pathlib.Path(__file__).parent / "langchain_adapter.py").read_text(encoding="utf-8")
-    allowed = {"__future__", "inspect", "typing", "copy", "json", "uuid", "langchain_core",
+    allowed = {"__future__", "inspect", "typing", "copy", "dis", "json", "uuid", "langchain_core",
                "client", "declare", "gating"}
     for line in src.splitlines():
         s = line.strip()

@@ -17,6 +17,7 @@ is absent.
 from __future__ import annotations
 
 import copy
+import dis
 import json
 import uuid
 from inspect import Parameter, signature
@@ -42,13 +43,19 @@ def _jsonable(value):
     """Recursively convert schema-validated argument values to plain JSON
     data. Pydantic model instances (nested args arrive as models after
     validation) are converted via model_dump(mode="json") -- duck-typed so
-    this module does not import pydantic directly."""
+    this module does not import pydantic directly. A float that is a whole
+    number is written as the integer it equals, so that 500 and 500.0 in a
+    loosely typed field are one action; the other way round a large integer
+    would lose digits. A dict's keys stay as they are: written as text, as JSON
+    has them, 5.0 is "5.0", and the same call read back from JSON holds that."""
     if hasattr(value, "model_dump"):
-        return value.model_dump(mode="json")
+        value = value.model_dump(mode="json")
     if isinstance(value, dict):
         return {k: _jsonable(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_jsonable(v) for v in value]
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
     return value
 
 
@@ -138,7 +145,8 @@ def _refuse_unwrappable(tool) -> None:
     would make two keys, which is FAIL-OPEN, and a missing argument would run.
 
     The wrapper runs the tool's sync body, from `ainvoke` too. A tool without
-    one would be granted, leaving an ACHIEVED in the feed, and never run.
+    one, or whose sync body only raises NotImplementedError to say so, would be
+    granted, leaving an ACHIEVED in the feed, and never run.
     """
     if isinstance(tool, _GatedTool):
         raise TypeError(
@@ -159,6 +167,38 @@ def _refuse_unwrappable(tool) -> None:
             "runs the sync one from ainvoke too -- give it a sync func"
             % tool.name
         )
+    if _only_says_not_implemented(_body(tool)):
+        raise TypeError(
+            "cannot gate tool %r: its sync body only raises NotImplementedError, "
+            "and the gated tool runs the sync one from ainvoke too -- give it a "
+            "sync body that does the work" % tool.name
+        )
+
+
+def _body(tool):
+    """The function of the tool's own that a grant runs."""
+    return tool.func if type(tool)._run in (StructuredTool._run, Tool._run) else tool._run
+
+
+def _only_says_not_implemented(body) -> bool:
+    """Whether a body does nothing but `raise NotImplementedError(...)`, read from
+    what Python compiled: it loads that error first, raises in one place, never
+    returns, and raises at once what a call gives. Whatever else it did could be the
+    tool's work, or its answer: LangChain can hand an error to the model as the
+    tool's result. Section 2.7 names the forms that are not seen, and the ones that
+    are refused though they work."""
+    code = getattr(getattr(body, "__func__", body), "__code__", None)
+    if code is None:
+        return False
+    steps = list(dis.get_instructions(code))
+    ops = [step.opname for step in steps]
+    first = next((step.argval for step in steps if step.opname.startswith("LOAD")), None)
+    return (
+        first == "NotImplementedError"
+        and ops.count("RAISE_VARARGS") == 1
+        and not any(op.startswith("RETURN") for op in ops)
+        and all(after == "RAISE_VARARGS" for op, after in zip(ops, ops[1:]) if op.startswith("CALL"))
+    )
 
 
 def _refuse_own_reading(tool) -> None:
@@ -200,8 +240,7 @@ def _refuse_unfilled_names(tool) -> None:
     and so does not fill in the default of any field named so: left out, and
     given its default, it would be two actions. A tool that does take *args or
     **kwargs under that name stays as it is."""
-    body = tool.func if type(tool)._run in (StructuredTool._run, Tool._run) else tool._run
-    taken = {(one.name, one.kind) for one in signature(body).parameters.values()}
+    taken = {(one.name, one.kind) for one in signature(_body(tool)).parameters.values()}
     for name, field in get_fields(tool.args_schema).items():
         kind = {"args": Parameter.VAR_POSITIONAL, "kwargs": Parameter.VAR_KEYWORD}.get(name)
         needed = field.is_required() if hasattr(field, "is_required") else field.required  # pydantic v1
@@ -259,7 +298,8 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
     schema is not applied to them again.
 
     Raises TypeError at once for a tool that is gated already, one whose
-    args_schema is not a pydantic model class, one that has no sync body, one
+    args_schema is not a pydantic model class, one that has no sync body or one
+    that only raises NotImplementedError, one
     whose class takes in its call in its own way, one with an argument named
     `config` or `run_manager`, or with a default on one named `args` or `kwargs`
     that is not its *args or **kwargs, one that takes LangChain's id of the call,

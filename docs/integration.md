@@ -113,16 +113,22 @@ adapter takes off your hands:
 
 - **Canonicalization** (§2.7's caller duty): schema-validated keyword args
   are canonicalized by a fixed recipe (pydantic models via
-  `model_dump(mode="json")`, then sorted-key compact JSON), so
+  `model_dump(mode="json")`, values that are whole floats as integers, then
+  sorted-key compact JSON), so
   omit-vs-explicit defaults and dict-vs-model inputs derive the SAME
   idempotency key. String/positional input is refused before any
   declaration — it would fork the key — except for a tool that takes no
   arguments, where LangChain drops it. The tool runs once, with the arguments
   that were keyed. `CONTRACT.md` §2.7 lists where one action still makes two
   keys.
+- **Upgrading across 2026-12-28.** Before, `500.0` was keyed as it stands, and now
+  as `500`. The key of every call that holds a whole float as a value changed, so
+  a call declared before the upgrade and tried again after it can run twice. Establish
+  what became of the open calls first.
 - **Refusals before anything is declared.** `gate_tool` raises `TypeError` for
   a tool it cannot gate, such as one whose `args_schema` is not a pydantic
-  model class; §2.7 has the list. A call that leaves out a field whose
+  model class or whose sync body only raises `NotImplementedError`; §2.7 has the
+  list. A call that leaves out a field whose
   `default_factory` may give a new value each time is refused, with the
   exceptions that §2.7 names: give the value.
 - **Per-call intent scoping**: each invocation declares under its own
