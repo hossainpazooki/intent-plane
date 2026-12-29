@@ -183,8 +183,9 @@ caller (`CONTRACT.md` §2.7, recorded residual) because the module cannot know
 whether case is significant for your identifier scheme.
 
 A CDM desk: `gate_cdm_event(step, ...)` reads the UTI and refs from the
-`WorkflowStep` and returns the outcome as a `WorkflowStep` keyed by the
-plane's idempotency key; pass your `Qualify_*` dispatch as `qualifier=` to
+`WorkflowStep`, written as CDM's JSON writes them (`{"@data": ...}`) or as plain
+strings, and returns the outcome as a step modeled on CDM's, keyed by the
+plane's idempotency key (`CONTRACT.md` §2.7 says what it lacks); pass your `Qualify_*` dispatch as `qualifier=` to
 refuse a step whose declared intent is not what its instruction qualifies as.
 
 ## Forwarding the record to observability — logs index, gates decide

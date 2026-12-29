@@ -18,7 +18,7 @@ from cdm_adapter import (
     identity_from_workflow_step,
     workflow_step_for,
 )
-from reporting_adapter import ReportIdentity, ReportUnkeyable, report_key
+from reporting_adapter import ACTION_TYPES, ReportIdentity, ReportUnkeyable, report_key
 
 LEI = "5493001KJTIIGC8Y1R12"
 UTI = "1030E2F8BB0C4D6A8B9F1E2D3C4B5A69"
@@ -121,7 +121,7 @@ def test_valu_override_with_no_event_date_is_unkeyable_at_the_bridge():
     del step["businessEvent"]["eventDate"]
     with pytest.raises(ReportUnkeyable) as exc:
         identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type="VALU")
-    assert "eventDate" in str(exc.value)
+    assert "eventDate" in str(exc.value) and "carries none" in str(exc.value)
 
 
 def test_bogus_explicit_action_type_is_unkeyable_at_the_bridge():
@@ -258,6 +258,238 @@ def test_gate_cdm_event_submits_once_and_returns_an_achieved_step():
     assert "businessEvent" in out and "rejected" not in out
     assert again["rejected"] is True and again["messageInformation"]["messageId"].startswith("ALREADY_RESERVED:")
     assert out["eventIdentifier"] == again["eventIdentifier"]  # same key, two steps: the record of the refusal
+
+
+SCHEME = "http://www.fpml.org/coding-scheme/external/unique-transaction-identifier"
+
+
+@pytest.mark.parametrize("where", ["businessEvent", "proposedEvent"])
+def test_one_trade_is_one_report_however_its_identifiers_are_written(where):
+    # CDM's JSON writes an identifier as an object. The key held the text of that
+    # Python dictionary, so each of these spellings submitted the report again.
+    c = _Counter()
+    script = _Script([(200, ACHIEVED_BODY)], key_aware=True)
+    server, url = _serve(script)
+    outs = []
+    try:
+        for uti in (UTI, {"@scheme": SCHEME, "@data": UTI}, {"@data": UTI, "@scheme": SCHEME}, {"@data": UTI}):
+            outs.append(gate_cdm_event(_step(uti=uti, event_ref={"@data": "evt-1"}, where=where), c.submit, Client(url),
+                                       reporting_entity=LEI, rule_set=RULES, intent_spec_hash=SPEC_HASH, scope=SCOPE,
+                                       run_id=RUN_ID, timestamp_utc=TS))
+    finally:
+        server.shutdown()
+    assert c.n == 1 and len(set(script.reserved)) == 1
+    trade = outs[0]["businessEvent"]["after"][0]["trade"]
+    assert trade["tradeIdentifier"][0]["assignedIdentifier"][0]["identifier"] == UTI
+    assert all(out["rejected"] is True for out in outs[1:])
+
+
+@pytest.mark.parametrize("kind", ["NEWT", "CORR", "EROR", "VALU"])
+def test_every_part_of_the_key_is_the_same_however_it_is_written(kind):
+    # The event's own identifier, the previous step's and the date, beside the UTI.
+    keys = set()
+    for write in (lambda text: text, lambda text: {"@data": text}, lambda text: {"@scheme": SCHEME, "@data": text}):
+        step = _step(uti=write(UTI), event_ref=write("evt-1"), prior_ref=write("evt-0"))
+        step["businessEvent"]["eventDate"] = write("2026-08-21")
+        ident = identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type=kind)
+        keys.add(report_key(ident, scope=SCOPE, run_id=RUN_ID))
+    assert len(keys) == 1
+
+
+def _uti(written):
+    return {"identifierType": "UniqueTransactionIdentifier", "assignedIdentifier": [{"identifier": written}]}
+
+
+def _beside(more):
+    """A step with a UTI that reads well, and more beside it."""
+    step = _step()
+    step["businessEvent"]["after"][0]["trade"]["tradeIdentifier"].append(more)
+    return step
+
+
+@pytest.mark.parametrize("written", [{"value": UTI}, {"@data": 5}, {"@data": None}, 5, 0, 5.5, True, False, None, [UTI], {}, []],
+                         ids=["another-form", "a-number-inside", "nothing-inside", "a-number", "zero", "a-decimal", "true", "false",
+                              "null", "a-list", "an-empty-object", "an-empty-list"])
+def test_an_identifier_written_in_any_other_way_is_refused_before_declaring(written):
+    c = _Counter()
+    script = _Script([])
+    server, url = _serve(script)
+    try:
+        prior = _step(prior_ref="evt-0")
+        prior["previousWorkflowStep"]["eventIdentifier"][0]["assignedIdentifier"][0]["identifier"] = written
+        dated = _step()
+        dated["businessEvent"]["eventDate"] = [None] if written is None else written  # no date at all is allowed
+        for step, kind, field in ((_step(uti=written), "NEWT", "tradeIdentifier"), (_beside(_uti(written)), "NEWT", "tradeIdentifier"),
+                                  (_step(event_ref=written), "NEWT", "eventIdentifier"),
+                                  (prior, "CORR", "previousWorkflowStep eventIdentifier"), (dated, "VALU", "eventDate")):
+            with pytest.raises(ReportUnkeyable, match="CDM step's %s holds .*@data" % field):
+                gate_cdm_event(step, c.submit, Client(url), reporting_entity=LEI, rule_set=RULES, action_type=kind,
+                               intent_spec_hash=SPEC_HASH, scope=SCOPE, run_id=RUN_ID, timestamp_utc=TS)
+    finally:
+        server.shutdown()
+    assert script.calls == [] and c.n == 0
+
+
+@pytest.mark.parametrize("more", [
+    {"identifierType": "UniqueTransactionIdentifier"},
+    {"identifierType": "UniqueTransactionIdentifier", "assignedIdentifier": []},
+    _uti(""),
+    _uti({"@data": ""}),
+], ids=["no-list", "an-empty-list", "empty", "empty-inside"])
+def test_a_uti_with_no_text_beside_a_good_one_is_refused(more):
+    with pytest.raises(ReportUnkeyable, match="tradeIdentifier holds (an identifier with no text|.* list of objects)"):
+        identity_from_workflow_step(_beside(more), reporting_entity=LEI, rule_set=RULES)
+
+
+@pytest.mark.parametrize("given", [{"identifier": UTI}, UTI, [UTI], 5, [None]],
+                         ids=["an-object", "text", "a-list-of-text", "a-number", "a-list-of-null"])
+def test_a_uti_whose_list_is_no_list_of_objects_is_refused(given):
+    more = {"identifierType": "UniqueTransactionIdentifier", "assignedIdentifier": given}
+    with pytest.raises(ReportUnkeyable, match="tradeIdentifier .* list of objects"):
+        identity_from_workflow_step(_beside(more), reporting_entity=LEI, rule_set=RULES)
+
+
+@pytest.mark.parametrize("member,written", [("previousWorkflowStep", ["evt-0"]), ("previousWorkflowStep", "evt-0"), ("action", {"@data": "New"}),
+                                            ("eventIdentifier", {"assignedIdentifier": [{"identifier": "evt-1"}]}), ("eventIdentifier", "evt-1")])
+def test_another_member_of_the_wrong_kind_is_refused(member, written):
+    step = _step()
+    step[member] = written
+    kind = None if member == "action" else "CORR"
+    with pytest.raises(ReportUnkeyable, match="previousWorkflowStep|unknown CDM action|eventIdentifier holds .*want a list"):
+        identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type=kind)
+
+
+def _key(step, kind):
+    ident = identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type=kind)
+    return report_key(ident, scope=SCOPE, run_id=RUN_ID)
+
+
+def _events(*refs):
+    return [{"assignedIdentifier": [{"identifier": ref}]} for ref in refs]
+
+
+ON_THE_EVENT, ON_THE_PRIOR = ["MODI", "REVI", "TERM", "CORR"], ["CORR", "EROR"]
+
+
+def test_the_lists_of_types_above_are_the_reporting_adapters():
+    assert {k for k, on in ACTION_TYPES.items() if "event_ref" in on} == set(ON_THE_EVENT)
+    assert {k for k, on in ACTION_TYPES.items() if "prior_ref" in on} == set(ON_THE_PRIOR)
+
+
+@pytest.mark.parametrize("kind", sorted(ACTION_TYPES))
+def test_two_different_event_identifiers_are_refused_where_the_type_is_keyed_on_them(kind):
+    # CDM lets each party add its own, in any order. The first of them was taken,
+    # so another order made another key, and the report could be submitted twice.
+    under_one = [{"assignedIdentifier": [{"identifier": "evt-A"}, {"identifier": "evt-B"}]}]
+    for refs in (_events("evt-A", "evt-B"), _events("evt-B", "evt-A"), _events("evt-A", "evt-B", "evt-C"), under_one):
+        own, prior = _step(prior_ref="evt-0"), _step(prior_ref="evt-0")
+        own["eventIdentifier"], prior["previousWorkflowStep"]["eventIdentifier"] = refs, refs
+        for step, keyed in ((own, ON_THE_EVENT), (prior, ON_THE_PRIOR)):
+            if kind in keyed:
+                with pytest.raises(ReportUnkeyable, match="two different ones .*evt-A.*evt-B.* the one that your firm keys on"):
+                    _key(step, kind)
+            else:
+                assert _key(step, kind) == _key(_step(prior_ref="evt-0"), kind)
+
+
+@pytest.mark.parametrize("kind", ON_THE_EVENT)
+def test_one_event_identifier_given_twice_is_one(kind):
+    step = _step(prior_ref="evt-0")
+    step["eventIdentifier"] = _events("evt-1", {"@data": "evt-1"})
+    assert _key(step, kind) == _key(_step(prior_ref="evt-0"), kind)
+
+
+@pytest.mark.parametrize("bad", [_events(5)[0], {}, {"issuer": "ISSUER1"}, "evt-2"], ids=["a-number", "empty", "an-issuer-alone", "text"])
+def test_an_event_identifier_that_cannot_be_read_beside_a_good_one_is_refused_where_it_is_keyed(bad):
+    step = _step()
+    step["eventIdentifier"] = _events("evt-1") + [bad]
+    assert _key(step, "NEWT") == _key(_step(), "NEWT")
+    with pytest.raises(ReportUnkeyable, match="eventIdentifier holds "):
+        _key(step, "MODI")
+
+
+@pytest.mark.parametrize("prior", ["evt-0", {"eventIdentifier": "evt-0"}, {"eventIdentifier": _events(5)}],
+                         ids=["text", "a-text-inside", "a-number-inside"])
+def test_a_previous_step_that_cannot_be_read_stops_only_a_type_that_is_keyed_on_it(prior):
+    step = _step()
+    step["previousWorkflowStep"] = prior
+    assert _key(step, "NEWT") == _key(_step(), "NEWT")
+    with pytest.raises(ReportUnkeyable, match="previousWorkflowStep"):
+        _key(step, "CORR")
+
+
+def test_an_event_date_that_cannot_be_read_stops_only_a_type_that_is_keyed_on_it():
+    step = _step()
+    step["businessEvent"]["eventDate"] = 20260821
+    assert _key(step, "NEWT") == _key(_step(), "NEWT")
+    with pytest.raises(ReportUnkeyable, match="eventDate holds 20260821"):
+        _key(step, "VALU")
+
+
+def test_a_third_member_of_an_identifiers_object_is_not_in_the_key():
+    # CDM's samples write "@key:scoped" and "@type" beside "@data".
+    assert _key(_step(uti={"@scheme": SCHEME, "@key:scoped": "k", "@data": UTI}), "NEWT") == _key(_step(), "NEWT")
+
+
+def test_every_instruction_of_a_proposed_event_is_read():
+    step = _step(where="proposedEvent")
+    step["proposedEvent"]["instruction"].append({"before": {"trade": {"tradeIdentifier": [_uti("OTHER")]}}})
+    with pytest.raises(ReportUnkeyable, match="two different UTIs"):
+        _key(step, "NEWT")
+
+
+def test_a_step_with_no_event_date_is_read_where_the_type_does_not_key_on_it():
+    step = _step()
+    del step["businessEvent"]["eventDate"]
+    assert identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES).as_of == ""
+
+
+def test_stated_limits_of_what_the_key_leaves_out():
+    # Each of these shares its key with the plain step, so the second report is
+    # refused. Section 2.7 says so.
+    versioned, untyped, elsewhere = _step(), _step(), _step()
+    versioned["eventIdentifier"][0]["assignedIdentifier"][0]["version"] = 2
+    other = {"trade": {"tradeIdentifier": [{"assignedIdentifier": [{"identifier": "OTHER"}]}]}}
+    untyped["businessEvent"]["after"].append(other)
+    elsewhere["businessEvent"]["instruction"] = [{"before": {"trade": {"tradeIdentifier": [_uti("OTHER")]}}}]
+    assert _key(versioned, "MODI") == _key(untyped, "MODI") == _key(elsewhere, "MODI") == _key(_step(), "MODI")
+
+
+def test_stated_limit_another_text_for_the_same_thing_is_another_key():
+    # FAIL-OPEN, and stated in section 2.7: the bridge compares texts. Pinned so
+    # that a change of it shows: when this turns red, amend the section.
+    whole, split = _step(uti="ISSUER1T1"), _step(uti="T1")
+    for step in (whole, split):
+        step["businessEvent"]["after"][0]["trade"]["tradeIdentifier"][0]["issuer"] = "ISSUER1"
+    assert _key(whole, "NEWT") != _key(split, "NEWT")
+    for kind in ON_THE_EVENT:  # a message sent again under a new identifier
+        assert _key(_step(event_ref="msg-1", prior_ref="evt-0"), kind) != _key(_step(event_ref="msg-2", prior_ref="evt-0"), kind)
+
+
+def test_white_space_around_an_identifier_is_refused_where_it_is_in_the_key():
+    # One of CDM's own samples has a line break in it.
+    assert _key(_step(event_ref=" evt-1"), "NEWT") == _key(_step(), "NEWT")
+    with pytest.raises(ReportUnkeyable):
+        _key(_step(event_ref=" evt-1"), "MODI")
+    for uti in (UTI + "\n", {"@data": "\n" + UTI}):
+        ident = identity_from_workflow_step(_step(uti=uti), reporting_entity=LEI, rule_set=RULES)
+        with pytest.raises(ReportUnkeyable):
+            report_key(ident, scope=SCOPE, run_id=RUN_ID)
+
+
+def test_two_different_utis_under_one_identifier_are_refused():
+    step = _step()
+    step["businessEvent"]["after"][0]["trade"]["tradeIdentifier"][0]["assignedIdentifier"].append({"identifier": {"@data": "OTHER"}})
+    with pytest.raises(ReportUnkeyable, match="two different UTIs"):
+        identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES)
+
+
+def test_a_previous_step_that_is_only_a_reference_is_refused():
+    # CDM's JSON can write it so, and the reference holds no identifier.
+    step = _step(action="Correct")
+    step["previousWorkflowStep"] = {"@ref": "6ee92f6c"}
+    with pytest.raises(ReportUnkeyable, match="previousWorkflowStep"):
+        identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES)
 
 
 def test_qualifier_mismatch_is_refused_before_declaring():

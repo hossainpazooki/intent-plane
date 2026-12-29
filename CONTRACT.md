@@ -986,12 +986,12 @@ call to make. Until that ruling lands, the caller MUST normalize case
 upstream, before constructing a `ReportIdentity`.
 
 **CDM bridge (2026-08-21, dict-shaped).** `declarant/pydeclarant/cdm_adapter.py`
-maps between the FINOS Common Domain Model's `WorkflowStep` (CDM 7.1.0
-JSON shape) and the reporting adapter's `ReportIdentity`, in BOTH directions,
-as plain dicts: it imports no CDM package. `identity_from_workflow_step`
+reads a `WorkflowStep` of the FINOS Common Domain Model, as CDM 7.1.0's JSON
+writes it, into the reporting adapter's `ReportIdentity`, and answers with a step
+modeled on CDM's, as plain dicts: it imports no CDM package. `identity_from_workflow_step`
 reads the UTI from `businessEvent.after[].trade.tradeIdentifier[]` (or the
 `proposedEvent` path) where `identifierType == "UniqueTransactionIdentifier"`,
-the `event_ref` from `eventIdentifier[0].assignedIdentifier[0].identifier`,
+the `event_ref` from the step's `eventIdentifier`,
 the `prior_ref` from `previousWorkflowStep`'s event identifier, and the
 action type from `action` by a DEFAULT mapping (`New` to `NEWT`, `Correct`
 to `CORR`, `Cancel` to `EROR`) that the caller overrides with an explicit
@@ -1006,17 +1006,87 @@ event carries no `eventDate` -- is `ReportUnkeyable` -- refused, never
 guessed. The bridge refuses a step it cannot key rather than build an
 identity the reporting adapter would only refuse later; its message names
 the missing CDM field (`previousWorkflowStep`, `eventDate`), never the
-reporting adapter's field name (`prior_ref`, `as_of`). `workflow_step_for`
-itself refuses (`ReportUnkeyable`) an `identity.action_type` outside the CDM
-action mapping rather than raising a bare `KeyError`. `workflow_step_for`
-emits the plane's outcome as a CDM-shaped
-`WorkflowStep`: `proposedEvent` carries the declaration, `businessEvent` is
+reporting adapter's field name (`prior_ref`, `as_of`).
+
+**How the bridge reads an identifier (2026-12-28).** CDM's JSON writes a field
+that can carry a scheme as an object, `{"@scheme": ..., "@data": ...}`. The
+bridge reads the text in `@data`, or a plain string, and refuses anything else
+(`ReportUnkeyable`), a number and a Python date included. It reads so the UTIs,
+the event's own identifier, and the previous step's identifier and the event
+date where the report's type is keyed on them. Of the UTIs in the trade states
+it reads, one that has no text is refused beside one that has. CDM's mapping
+from FpML can put a report tracking number in the same trade identifier as the
+UTI: such a step is refused as two different UTIs, and the caller gives the UTI
+alone. Before, the bridge took the whole object for text, so the key held the
+scheme and the order of the members. A system that wrote a trade the same way
+each time was refused the second time; one trade written in two ways made two
+keys, and its report could be submitted twice.
+
+**Several event identifiers.** CDM allows several, in any order: one from each
+party, or one that names something else (one of CDM's own samples holds a
+compression's beside the event's). The bridge took the first, so another order
+made another key, and the report could be submitted twice. It does not choose
+between them now: where the type is keyed on the event's identifier (`MODI`,
+`REVI`, `TERM`, `CORR`) or on the previous step's (`CORR`, `EROR`), two
+different ones are refused, and so is one that cannot be read beside one that
+can. The caller gives the step with the one that the firm keys on. The same
+text twice is one. Other types take a step with several, and read the first
+alone.
+
+**Upgrading.** The key of every step that writes its identifiers as objects
+changed with this. A report declared before an upgrade across this change and
+tried again after it is a new action, and can be submitted twice, and
+`reconcile` does not match the old key with the new. A step of plain strings
+with several event identifiers, or with a second text beside the UTI, was keyed
+on the first and is refused now: for a report already declared, give the one
+that stood first. Establish what became of the open reports first.
+
+**What the key of a CDM step leaves out.** The scheme, the issuer and the
+version of an identifier are not in the key: two that differ only there make
+one, and the second report is refused. So a second correction that CDM marks by
+a raised version alone is refused. A trade state that holds no identifier typed
+as a UTI is passed over beside one that does, and one that stands elsewhere, as
+in `businessEvent.instruction`, is not read. An identifier with white space at
+either end is refused where it is part of the key, as a plain string is; one of
+CDM's own samples has a line break in its UTI. CDM's JSON can write
+`previousWorkflowStep` as a reference, `{"@ref": ...}`, which holds no
+identifier, so a correction or a cancellation written so is refused.
+
+**Another text for the same thing still makes another key.** The bridge
+compares texts. Two steps are one report only where the UTI, and whatever else
+the type is keyed on, are the same text. The same thing under another text is a
+new action, and its report can be submitted twice. The cases found, the
+likeliest first:
+
+- A message sent again under a new identifier. CDM's mapping from FpML makes
+  the message's identifier the first event identifier, so a retry with a new
+  one is a new `MODI`, `REVI`, `TERM` or `CORR`.
+- A UTI written whole in the identifier (say, issuer `ISSUER1`, identifier
+  `ISSUER1T1`) or split, with its first part in the issuer alone (identifier
+  `T1`). CDM's own samples write both, and the bridge does not read the issuer.
+- Each party's own event identifier, given alone, for the same types; and the
+  previous step's, for `CORR` and `EROR`.
+- An event date that differs by the time zone it was taken in, for the daily
+  types.
+- A UTI that changes between a proposal and its acceptance.
+
+The list is not complete. A firm settles what stands in these fields before the
+bridge.
+
+**What comes back is modeled on a CDM step and is not a valid one.** It writes
+its identifiers as plain strings, and it leaves out data that CDM requires, the
+trade's date and an identifier's issuer among them.
+
+`workflow_step_for` itself refuses (`ReportUnkeyable`) an
+`identity.action_type` outside the CDM action mapping rather than raising a bare
+`KeyError`. `workflow_step_for` emits the plane's outcome as a step modeled
+on CDM's: `proposedEvent` carries the declaration, `businessEvent` is
 present ONLY for `ACHIEVED`, `rejected` is true for every refusal with the
 class and reason in `messageInformation`, and the idempotency KEY is the
 step's `eventIdentifier` so a CDM consumer can recompute the plane's record
 by key. `gate_cdm_event` closes the loop -- CDM step in, gated submission,
-CDM step out: it reads the identity, gates the caller's `submit()` exactly as
-`gate_submission` does, and returns the outcome as a `WorkflowStep`. Both
+a step out: it reads the identity, gates the caller's `submit()` exactly as
+`gate_submission` does, and returns the outcome as such a step. Both
 functions accept `rule_artifact_hash: str = ""` (2026-11-03): a non-empty
 value rides the declaration as the §2.4 passthrough (omitted from the wire
 when empty) and neither adapter reads it -- the citation is the caller's,
