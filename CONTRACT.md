@@ -2084,7 +2084,8 @@ non-empty key appends the line, `Sync()`s, then inserts into the map and returns
 write/fsync failure is fail-closed: the key is NOT reserved and `Reserve`
 returns `ok=false`. A part of its line can stand in the file, so the next
 reservation starts on a line of its own; joined to that part it would be lost at a
-restart, and its key could be granted twice.
+restart, and its key could be granted twice. `OpenStore` reads a line of any
+length, since `Reserve` writes one.
 
 ```go
 package adapter // core/internal/adapter — TEST-ONLY

@@ -3,6 +3,7 @@ package idempotency
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -318,6 +319,37 @@ func TestOpenStoreIgnoresTornTrailingLine(t *testing.T) {
 	}
 	if ok := s3.Reserve("intent-3", intent.IdempotencyKey("key-a")); ok {
 		t.Fatalf("original reservation lost across restart: got ok=true, want ok=false")
+	}
+}
+
+// TestOpenStoreReadsWhatItWrote: a line can have any length. A long one and the
+// keys around it are recovered, a torn last line is passed over, and the next
+// key begins on a line of its own.
+func TestOpenStoreReadsWhatItWrote(t *testing.T) {
+	dir := t.TempDir()
+	long := intent.IdempotencyKey(strings.Repeat("<", 900_000)) // fits into a declaration; six bytes each in the file
+	s := mustOpen(t, dir)
+	for _, key := range []intent.IdempotencyKey{"first", long, "last"} {
+		if !s.Reserve("intent-1", key) {
+			t.Fatalf("a key of %d bytes is refused", len(key))
+		}
+	}
+	if _, err := s.f.WriteString(`{"key":"torn","i`); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	for n := range 3 { // from the second time on, a key stands behind the torn line
+		s = mustOpen(t, dir)
+		for _, key := range []intent.IdempotencyKey{"first", long, "last"} {
+			if s.Reserve("intent-2", key) {
+				t.Errorf("a key of %d bytes is reserved a second time", len(key))
+			}
+		}
+		if free := s.Reserve("intent-2", "next"); free != (n == 0) {
+			t.Errorf("start %d: the key behind the torn line is free: %v", n+1, free)
+		}
+		s.Close()
 	}
 }
 

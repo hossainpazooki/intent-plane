@@ -13,6 +13,7 @@ package idempotency
 import (
 	"bufio"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -71,41 +72,30 @@ func (s *Store) recover() error {
 	if _, err := s.f.Seek(0, 0); err != nil {
 		return err
 	}
-	sc := bufio.NewScanner(s.f)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 {
-			continue
+	br := bufio.NewReader(s.f) // not a bufio.Scanner: a line can have any length
+	last := byte('\n')
+	for {
+		line, err := br.ReadBytes('\n')
+		if err != nil && err != io.EOF {
+			return err
 		}
+		if len(line) > 0 {
+			last = line[len(line)-1]
+		}
+		// A blank or torn line does not parse and is ignored, and an empty key is
+		// never a valid reservation.
 		var r reservation
-		if err := json.Unmarshal(line, &r); err != nil {
-			// Torn/partial line: ignore it (and anything after would be
-			// unreachable garbage from the same torn write).
-			continue
+		if json.Unmarshal(line, &r) == nil && r.Key != "" {
+			s.reserved[intent.IdempotencyKey(r.Key)] = r.ID
 		}
-		if r.Key == "" {
-			continue // an empty key is never a valid reservation
+		if err == io.EOF {
+			break
 		}
-		s.reserved[intent.IdempotencyKey(r.Key)] = r.ID
-	}
-	if err := sc.Err(); err != nil {
-		return err
 	}
 	// If the file ends in a torn (non-newline-terminated) write, the next append
 	// must start on a fresh line or it would fuse with the garbage fragment and
 	// be lost to the NEXT recovery. Recovery itself never rewrites bytes.
-	st, err := s.f.Stat()
-	if err != nil {
-		return err
-	}
-	if size := st.Size(); size > 0 {
-		last := make([]byte, 1)
-		if _, err := s.f.ReadAt(last, size-1); err != nil {
-			return err
-		}
-		s.needsNL = last[0] != '\n'
-	}
+	s.needsNL = last != '\n'
 	return nil
 }
 
