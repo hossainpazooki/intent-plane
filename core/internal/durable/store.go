@@ -70,8 +70,9 @@ type Store struct {
 	records   []Record
 	known     map[string]bool // every intent id the feed holds a record of
 	// needNewline is true when the recovered file ends in a torn line (no
-	// trailing '\n'); the next Append writes a leading '\n' so the new record
-	// starts on its own line. Recovery itself never writes.
+	// trailing '\n'), or can end in one after a failed write or sync; the next
+	// Append writes a leading '\n' so the new record starts on its own line.
+	// Recovery itself never writes.
 	needNewline bool
 }
 
@@ -148,6 +149,7 @@ func (s *Store) Append(r Record) (Record, error) {
 	buf = append(buf, b...)
 	buf = append(buf, '\n')
 	s.known[r.IntentID] = true // before the write: a failed one may have reached the file
+	s.needNewline = true       // until it is synced: a piece of it may have
 	if _, err := s.f.Write(buf); err != nil {
 		return Record{}, err
 	}

@@ -395,7 +395,12 @@ contract** external consumers code against.
   partial/blank line is ignored (torn last write); everything before it is
   authoritative. **Recovery MUST NOT re-fsync or rewrite existing lines.**
   Because a torn tail is left in place, the first append after recovering one
-  writes a leading `'\n'` so new records never glue onto it.
+  writes a leading `'\n'` so new records never glue onto it. An append after one
+  whose write or sync failed does the same, since a part of that line can stand in
+  the file. Where nothing stands there, this makes an empty line, which recovery
+  and the verifiers pass over. Where all of the record stands there and the gate
+  goes on without a restart, the next record has the same `seq`, and the verifiers
+  refute that feed.
 - `GlobalSeq` is **never** part of the per-intent `TrajectoryHash` (it is
   non-deterministic across replay by design).
 
@@ -2063,7 +2068,9 @@ On a durable store, `Reserve` takes the mutex, checks the map, and on a fresh
 non-empty key appends the line, `Sync()`s, then inserts into the map and returns
 `ok=true`. **A collision or empty key must never write to disk.** A durable
 write/fsync failure is fail-closed: the key is NOT reserved and `Reserve`
-returns `ok=false`.
+returns `ok=false`. A part of its line can stand in the file, so the next
+reservation starts on a line of its own; joined to that part it would be lost at a
+restart, and its key could be granted twice.
 
 ```go
 package adapter // core/internal/adapter — TEST-ONLY

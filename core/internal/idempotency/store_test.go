@@ -320,3 +320,51 @@ func TestOpenStoreIgnoresTornTrailingLine(t *testing.T) {
 		t.Fatalf("original reservation lost across restart: got ok=true, want ok=false")
 	}
 }
+
+// TestAFailedWriteLosesNoLaterKey: a write or a sync that fails can leave any
+// part of its line in the file. The keys reserved after it stay reserved over a
+// restart, or one of them could be granted twice.
+func TestAFailedWriteLosesNoLaterKey(t *testing.T) {
+	t.Run("write", func(t *testing.T) { failedWrite(t, os.O_RDONLY) })
+	t.Run("sync", func(t *testing.T) { failedWrite(t, os.O_WRONLY) })
+}
+
+func failedWrite(t *testing.T, mode int) {
+	const line = `{"key":"failed","id":"intent-1"}` + "\n"
+	for n := 0; n <= len(line); n++ {
+		dir := t.TempDir()
+		s := mustOpen(t, dir)
+		file := s.f
+		// The null device takes no write if it is open for reading, and takes no
+		// sync if it is open for writing.
+		null, err := os.OpenFile(os.DevNull, mode, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode == os.O_WRONLY && null.Sync() == nil {
+			t.Skip("the null device syncs here")
+		}
+		s.f = null
+		if s.Reserve("intent-1", "failed") {
+			t.Fatal("a key is reserved although its write failed")
+		}
+		s.f = file
+		null.Close()
+		if _, err := file.WriteString(line[:n]); err != nil { // the part that reached the file
+			t.Fatal(err)
+		}
+		for _, key := range []intent.IdempotencyKey{"next", "last"} {
+			if !s.Reserve("intent-2", key) {
+				t.Fatalf("%d bytes: %q is refused after the failed write", n, key)
+			}
+		}
+		s.Close()
+		s = mustOpen(t, dir)
+		for _, key := range []intent.IdempotencyKey{"next", "last"} {
+			if s.Reserve("intent-3", key) {
+				t.Errorf("%d bytes: %q is reserved a second time after a restart", n, key)
+			}
+		}
+		s.Close()
+	}
+}

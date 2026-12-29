@@ -33,7 +33,7 @@ type Store struct {
 	mu       sync.Mutex
 	reserved map[intent.IdempotencyKey]string
 	f        *os.File // nil for in-memory stores
-	needsNL  bool     // file ends in a torn (non-\n-terminated) line; prepend \n on next append
+	needsNL  bool     // the file ends, or after a failed write or sync can end, in a piece of a line; prepend \n on next append
 }
 
 // NewStore returns a fresh, empty in-memory store (no file IO).
@@ -151,6 +151,7 @@ func (s *Store) Reserve(id string, key intent.IdempotencyKey) (ok bool) {
 		}
 		buf = append(buf, line...)
 		buf = append(buf, '\n')
+		s.needsNL = true // until it is synced: a later key that joined a piece of this line would be lost at a restart
 		if _, err := s.f.Write(buf); err != nil {
 			return false
 		}

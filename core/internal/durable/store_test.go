@@ -352,3 +352,49 @@ func splitLines(raw []byte) [][]byte {
 	}
 	return out
 }
+
+// TestAFailedAppendLosesNoLaterRecord: an append whose write or sync fails can
+// leave any part of its line in the file. The records appended after it are
+// there over a restart.
+func TestAFailedAppendLosesNoLaterRecord(t *testing.T) {
+	t.Run("write", func(t *testing.T) { failedAppend(t, os.O_RDONLY) })
+	t.Run("sync", func(t *testing.T) { failedAppend(t, os.O_WRONLY) })
+}
+
+func failedAppend(t *testing.T, mode int) {
+	const line = `{"seq":1,"intent_seq":0,"intent_id":"failed","type":"DECLARED","detail":"failed"}` + "\n"
+	for n := 0; n <= len(line); n++ {
+		dir := t.TempDir()
+		s := mustOpen(t, dir)
+		file := s.f
+		// The null device takes no write if it is open for reading, and takes no
+		// sync if it is open for writing.
+		null, err := os.OpenFile(os.DevNull, mode, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode == os.O_WRONLY && null.Sync() == nil {
+			t.Skip("the null device syncs here")
+		}
+		s.f = null
+		if _, err := s.Append(declared("failed")); err == nil {
+			t.Fatal("no error from a write that failed")
+		}
+		s.f = file
+		null.Close()
+		if _, err := file.WriteString(line[:n]); err != nil { // the part that reached the file
+			t.Fatal(err)
+		}
+		for _, id := range []string{"next", "last"} {
+			mustAppend(t, s, declared(id))
+		}
+		s.Close()
+		s = mustOpen(t, dir)
+		for _, id := range []string{"next", "last"} {
+			if got := s.ByIntent(id); len(got) != 1 {
+				t.Errorf("%d bytes: %d records of %q after a restart, want 1", n, len(got), id)
+			}
+		}
+		s.Close()
+	}
+}
