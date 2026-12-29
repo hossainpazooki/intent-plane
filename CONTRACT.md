@@ -1426,7 +1426,8 @@ closed anyway (pinned by `TestFailClosedOutOfDomainScore`, proven red-first).
 
 1. **Single ACHIEVED authority.** The gate is the sole emitter of the `ACHIEVED`
    event; it is a single append-only event, fsynced to the durable feed before
-   success. A consumer acts ONLY after observing it.
+   success. A consumer of the feed acts ONLY after observing it. The adapters of
+   §2.7 act ONLY on the gate's own synchronous answer.
 2. **Tri-state scoring, fail-closed, non-vacuously.** A criterion scores `Pass`,
    `Fail`, or `Unevaluable`. ANY `Fail` or `Unevaluable` ⟹ not authorized.
    `Unevaluable` is logged distinctly and MUST NEVER collapse into pass. In

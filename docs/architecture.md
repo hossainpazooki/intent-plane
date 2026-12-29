@@ -187,7 +187,8 @@ at-most-once holds end to end.
 ## Invariants (enforced by construction, pinned by tests)
 
 1. The gate is the **sole emitter** of the single `ACHIEVED` record, fsynced to the
-   durable feed before success; consumers act only after observing it.
+   durable feed before success; a consumer of the feed acts only after observing it, and the
+   LangChain and reporting adapters only on the gate's own synchronous answer.
 2. **Tri-state, fail-closed** scoring: any `Fail` or `Unevaluable` ⟹ not authorized.
 3. **Stable vs volatile**: stable criteria scored once (declaration); volatile scored
    at declaration *and* re-verified at the dispatch edge by the same authority.

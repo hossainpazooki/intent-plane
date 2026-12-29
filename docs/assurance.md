@@ -27,7 +27,7 @@ flowchart LR
     FW -->|"POST /v2/intents"| G
     G -->|"synchronous terminal:<br/>ACHIEVED or a closed refusal set"| FW
     FEED -->|"poll by cursor — settle only<br/>from observed ACHIEVED"| S["settlement consumer<br/>at-most-once ledger"]
-    FEED -->|"re-derive hashes · replay lifecycle ·<br/>count grants — no trust in the gate"| V
+    FEED -->|"recompute hashes · check numbering ·<br/>count grants — no trust in the gate"| V
     VERIFIER -.->|"requires examinable records"| DECLARANT
 
     classDef neutral fill:#e5e7eb,stroke:#6b7280,stroke-width:1.5px,color:#111827;
@@ -59,7 +59,9 @@ reviewer's own language with no vendor code: recompute the trajectory hash of
 an authorization from its event records (the hash path never touches JSON,
 which is what makes cross-language recomputation exact rather than
 approximate); replay the lifecycle as a walk of the closed transition graph,
-every refusal reason drawn from a closed, pinned vocabulary; prove
+every refusal reason drawn from a closed, pinned vocabulary (the shipped
+verifiers do neither: they check the numbering, the opening and closing records
+and the closed set of event types); prove
 at-most-once — at most one authorization record per idempotency key across
 the entire feed, sequence numbers gap-free; bind records to declarations via
 the deterministic intent identity; and check the witnesses — which scoring
