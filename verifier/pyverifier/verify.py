@@ -15,8 +15,10 @@ hash encoding are UTF-8 BYTE lengths, never len(str) character counts.
 
 from __future__ import annotations
 
+import codecs
 import hashlib
 import json
+import re
 import sys
 
 VERIFIED = "VERIFIED"
@@ -25,14 +27,34 @@ UNVERIFIABLE = "UNVERIFIABLE"
 
 KNOWN_TYPES = {
     "DECLARED", "RESOLVING", "ACTIVE", "VERIFYING", "SCORED", "RECHECK",
-    "UNEVALUABLE", "REVOKED", "IDEMPOTENCY_RESERVED", "ACHIEVED", "FAILED",
-    "FAILED_AT_DISPATCH", "SHADOW_RECORDED",
+    "UNEVALUABLE", "REVOKED", "IDEMPOTENCY_RESERVED", "BOUND", "ACHIEVED",
+    "FAILED", "FAILED_AT_DISPATCH", "SHADOW_RECORDED",
 }
 TERMINAL_TYPES = {
     "ACHIEVED", "SHADOW_RECORDED", "FAILED", "FAILED_AT_DISPATCH",
     "UNEVALUABLE", "REVOKED",
 }
 TRACE_TYPES = {"ACHIEVED", "SHADOW_RECORDED"}
+
+# The one form of a BOUND record's detail (CONTRACT.md section 2.3), character
+# by character: the same text as in the Go twin's binding.go. A repeat here is
+# possessive (*+, ++), which matches the same and keeps no state for each
+# character: a text can be some megabytes long.
+_CHAR = (
+    r'(?:[ !#-\[\]-~]|\\["\\]|\\u(?:00(?:[01][0-9a-f]|7f|[89a-f][0-9a-f])|0[1-9a-f][0-9a-f]{2}|'
+    r"[1-9abcef][0-9a-f]{3}|d[0-7][0-9a-f]{2}|d[89ab][0-9a-f]{2}\\ud[c-f][0-9a-f]{2}))"
+)
+_BOUND_FORM = re.compile(
+    r'\{"binding_version":1'
+    r',"intent_spec_hash":"(' + _CHAR + r'*+)"'
+    r',"rule_artifact_hash":"(' + _CHAR + r'*+)"'
+    r',"approving_keyid":"' + _CHAR + r'*+"'
+    r',(?:"unit":"","unit_version":0,"unit_record":"","owner_keyid":""'
+    r'|"unit":"[a-z0-9][a-z0-9-]{0,62}","unit_version":([1-9][0-9]{0,9}),"unit_record":"[0-9a-f]{64}","owner_keyid":"' + _CHAR + r'++")'
+    r',"action_digest":"((?:[0-9a-f]{64})?)"\}'
+)
+_BOUND_VERSION = re.compile(r'\{"binding_version":([1-9][0-9]*),')
+MAX_UNIT_VERSION = 2147483647  # section 2.6
 
 
 def trajectory_hash(recs: list[dict]) -> str:
@@ -58,10 +80,9 @@ _OPTIONAL_STR_FIELDS = (
 )
 
 
-def _shape_ok(r: object) -> bool:
+def _shape_ok(r: dict) -> bool:
     return (
-        isinstance(r, dict)
-        and isinstance(r.get("seq"), int) and not isinstance(r.get("seq"), bool)
+        isinstance(r.get("seq"), int) and not isinstance(r.get("seq"), bool)
         and r["seq"] >= 1
         and isinstance(r.get("intent_seq"), int) and not isinstance(r.get("intent_seq"), bool)
         and r["intent_seq"] >= 0
@@ -71,23 +92,65 @@ def _shape_ok(r: object) -> bool:
     )
 
 
+# Odd text is read as Go's decoder reads it, or the twins would disagree: each
+# byte that is no UTF-8, and each half of a surrogate pair, is one U+FFFD.
+codecs.register_error("each-byte", lambda e: ("\ufffd" * (e.end - e.start), e.end))
+_HALF = re.compile("[\ud800-\udfff]")
+
+
+def _no_constant(name: str) -> None:
+    raise ValueError(name)  # NaN and the infinities are no JSON
+
+
+def _number(digits: str) -> object:
+    # One that Go's int64 does not hold is no number here either.
+    n = int(digits) if len(digits) < 25 else 2**63
+    return n if -(2**63) <= n < 2**63 else None
+
+
+MAX_DEPTH = 100  # section 9.1: how deep a line may be nested
+_TEXT = re.compile(r'"(?:[^"\\]|\\.)*+"?', re.S)
+
+
+def _too_deep(line: str) -> bool:
+    depth = 0
+    for c in _TEXT.sub("", line):
+        if c in "{[":
+            depth += 1
+            if depth > MAX_DEPTH:
+                return True
+        elif c in "}]":
+            depth -= 1
+    return False
+
+
+def _load(line: str) -> dict:
+    r = json.loads(line, parse_constant=_no_constant, parse_int=_number)
+    if not isinstance(r, dict):
+        raise ValueError("no object")
+    return {k: _HALF.sub("\ufffd", v) if isinstance(v, str) else v for k, v in r.items()}
+
+
 def parse_feed(raw: bytes) -> tuple[list[dict], list[tuple[str, str, str]]]:
     """Split raw events.jsonl bytes, reproducing the section 2.3 read
     tolerance: blank lines skipped, a torn TRAILING line tolerated, an
     unparseable or shape-invalid line anywhere else is a feed finding."""
     recs: list[dict] = []
     findings: list[tuple[str, str, str]] = []
-    lines = raw.decode("utf-8", errors="replace").split("\n")
+    lines = raw.decode("utf-8", errors="each-byte").split("\n")
     for idx, line in enumerate(lines):
         trimmed = line.rstrip("\r\n")
         if trimmed == "":
             continue
         lineno = idx + 1
         torn_tail = idx == len(lines) - 1  # no final newline: torn last write
+        deep = _too_deep(trimmed)
         try:
-            r = json.loads(trimmed)
+            if deep:
+                raise ValueError("nested too deep")
+            r = _load(trimmed)
         except ValueError:
-            if torn_tail:
+            if torn_tail and not deep:
                 continue
             findings.append(("feed", UNVERIFIABLE, f"unparseable-line:{lineno}"))
             continue
@@ -96,6 +159,57 @@ def parse_feed(raw: bytes) -> tuple[list[dict], list[tuple[str, str, str]]]:
             continue
         recs.append(r)
     return recs, findings
+
+
+def _quoted(s: str) -> str:
+    """s as the form of section 2.3 writes it between its quotation marks."""
+    out = []
+    for c in s:
+        n = ord(c)
+        if c in '"\\':
+            out.append("\\" + c)
+        elif 0x20 <= n < 0x7F:
+            out.append(c)
+        else:
+            b = c.encode("utf-16-be")
+            out.extend(f"\\u{b[k]:02x}{b[k + 1]:02x}" for k in range(0, len(b), 2))
+    return "".join(out)
+
+
+def check_binding(intent_id: str, srt: list[dict]) -> tuple[str, str, str]:
+    """What an intent's records say of each other (section 9.1), once its hash
+    recomputed. A verified grant's line ends in the word that says how much of
+    it its BOUND record covers."""
+    last = srt[-1]
+    for i, r in enumerate(srt):
+        if r["type"] == "BOUND" and (last["type"] != "ACHIEVED" or i != len(srt) - 2):
+            return (intent_id, REFUTED, "bound-misplaced")
+    if last["type"] != "ACHIEVED":
+        return (intent_id, VERIFIED, "")
+    bound = srt[-2]["type"] == "BOUND"
+    reserved = srt[-3] if bound else srt[-2]  # DECLARED is first, so there is one
+    key = last["idempotency_key"]
+    if reserved["type"] != "IDEMPOTENCY_RESERVED" or reserved.get("detail", "") != key:
+        return (intent_id, REFUTED, "key-not-reserved")
+    if not bound:
+        return (intent_id, VERIFIED, "grant:unbound")
+
+    text = srt[-2].get("detail", "")
+    version = _BOUND_VERSION.match(text)
+    if version and version[1] != "1":
+        return (intent_id, UNVERIFIABLE, "bound-version")
+    m = _BOUND_FORM.fullmatch(text)
+    if not m or int(m[3] or 0) > MAX_UNIT_VERSION:
+        return (intent_id, REFUTED, "bound-form")
+    if m[1] != _quoted(last["intent_spec_hash"]):
+        return (intent_id, REFUTED, "bound-spec-mismatch")
+    if m[2] != _quoted(last.get("rule_artifact_hash", "")):
+        return (intent_id, REFUTED, "bound-rule-mismatch")
+    if m[4] == "":
+        return (intent_id, VERIFIED, "grant:bound")
+    if not key.endswith(":" + m[4]):
+        return (intent_id, REFUTED, "bound-digest-mismatch")
+    return (intent_id, VERIFIED, "grant:bound-action")
 
 
 def verify_intent(intent_id: str, recs: list[dict]) -> tuple[str, str, str]:
@@ -108,6 +222,10 @@ def verify_intent(intent_id: str, recs: list[dict]) -> tuple[str, str, str]:
             if i > 0 and r["intent_seq"] == srt[i - 1]["intent_seq"]:
                 return (intent_id, REFUTED, f"intent-seq-dup:{r['intent_seq']}")
             return (intent_id, REFUTED, f"intent-seq-gap:{r['intent_seq']}:{i}")
+    # 1b. The file holds them in that order.
+    for i, r in enumerate(recs):
+        if r["intent_seq"] != i:
+            return (intent_id, REFUTED, f"intent-seq-order:{i}")
     # 2. DECLARED first, detail = intent id.
     if srt[0]["type"] != "DECLARED":
         return (intent_id, REFUTED, "missing-declared")
@@ -142,7 +260,8 @@ def verify_intent(intent_id: str, recs: list[dict]) -> tuple[str, str, str]:
     # 7. The commitment itself.
     if trajectory_hash(srt) != last["trajectory_hash"]:
         return (intent_id, REFUTED, "hash-mismatch")
-    return (intent_id, VERIFIED, "")
+    # 8. What the committed records say of each other.
+    return check_binding(intent_id, srt)
 
 
 def verify(raw: bytes) -> dict:
@@ -186,9 +305,9 @@ def render(rep: dict) -> str:
     """The canonical report - the byte surface the twins are held to."""
     out: list[str] = []
     for scope, verdict, reason in rep["feed"]:
-        out.append(f"{scope} {verdict} {reason}".rstrip())
+        out.append(" ".join(filter(None, (scope, verdict, reason))))
     for intent_id, verdict, reason in rep["intents"]:
-        out.append(f"intent {intent_id} {verdict} {reason}".rstrip())
+        out.append(" ".join(filter(None, ("intent", intent_id, verdict, reason))))
     v = sum(1 for _, x, _ in rep["intents"] if x == VERIFIED)
     r = sum(1 for _, x, _ in rep["intents"] if x == REFUTED)
     u = sum(1 for _, x, _ in rep["intents"] if x == UNVERIFIABLE)

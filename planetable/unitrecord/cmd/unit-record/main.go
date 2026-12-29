@@ -22,8 +22,10 @@
 // explain starts from one CDM WorkflowStep the bridge returned (§2.7). A step
 // that was granted leads by its eventIdentifier, the idempotency key, to the
 // feed's ACHIEVED records and from their intent_spec_hash to the unit, if the
-// stored specification verifies under the trust root given and names one; a
-// step whose reason is revoked:<64 hex> leads to the honored record at that
+// stored specification verifies under the trust root given and names one. Where
+// the grant has a BOUND record (§2.3) it prints what the grant was made under
+// and whether the store holds that unit record now. It checks no hash of the
+// feed: the verifier does. A step whose reason is revoked:<64 hex> leads to the honored record at that
 // address, if the store holds one.
 package main
 
@@ -237,11 +239,26 @@ func explain(a map[string]string) error {
 
 // feedRecord is the part of a feed line this command reads (§2.3).
 type feedRecord struct {
-	Seq            int    `json:"seq"`
-	IntentID       string `json:"intent_id"`
-	Type           string `json:"type"`
-	IdempotencyKey string `json:"idempotency_key"`
-	IntentSpecHash string `json:"intent_spec_hash"`
+	Seq                                                    int
+	IntentID, Type, Detail, IdempotencyKey, IntentSpecHash string
+}
+
+// UnmarshalJSON reads the members by their exact names, as the verifiers do: a
+// struct's tags would take "Detail" for "detail" too.
+func (r *feedRecord) UnmarshalJSON(line []byte) error {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(line, &members); err != nil {
+		return err
+	}
+	for name, to := range map[string]any{"seq": &r.Seq, "intent_id": &r.IntentID, "type": &r.Type, "detail": &r.Detail,
+		"idempotency_key": &r.IdempotencyKey, "intent_spec_hash": &r.IntentSpecHash} {
+		if raw, ok := members[name]; ok {
+			if err := json.Unmarshal(raw, to); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // explainGrant prints the feed's ACHIEVED records for one idempotency key and,
@@ -255,7 +272,9 @@ func (r reader) explainGrant(key, feedPath string) error {
 	if err != nil {
 		return err
 	}
-	var grants []feedRecord
+	type grant struct{ achieved, before feedRecord }
+	var grants []grant
+	last := map[string]feedRecord{} // each intent's last record so far
 	for i, line := range bytes.Split(feed, []byte("\n")) {
 		if line = bytes.TrimSpace(line); len(line) == 0 {
 			continue
@@ -266,13 +285,22 @@ func (r reader) explainGrant(key, feedPath string) error {
 			continue
 		}
 		if rec.Type == "ACHIEVED" && rec.IdempotencyKey == key {
-			grants = append(grants, rec)
+			grants = append(grants, grant{rec, last[rec.IntentID]})
 		}
+		last[rec.IntentID] = rec
 	}
 	fmt.Printf("ACHIEVED records in the feed with key %+q: %d\n", key, len(grants))
-	for _, g := range grants {
+	if len(grants) > 0 {
+		fmt.Println("the feed was read and not verified: the verifier says whether it holds")
+	}
+	for _, found := range grants {
+		g := found.achieved
 		fmt.Printf("feed record seq %d, intent %+q, intent_spec_hash %+q\n", g.Seq, g.IntentID, g.IntentSpecHash)
-		fmt.Println("  the trajectory hash does not cover the feed's intent_spec_hash")
+		if found.before.Type == "BOUND" {
+			r.explainBinding(found.before.Detail, g.IntentSpecHash)
+		} else {
+			fmt.Println("  the grant has no BOUND record before it, and the trajectory hash does not cover the feed's intent_spec_hash")
+		}
 		unit, named, err := r.store.StoredUnit(g.IntentSpecHash)
 		switch {
 		case err != nil:
@@ -285,6 +313,39 @@ func (r reader) explainGrant(key, feedPath string) error {
 		}
 	}
 	return nil
+}
+
+// explainBinding prints what a grant was made under and what the store holds of
+// it now. specHash is the one on the grant's ACHIEVED record.
+func (r reader) explainBinding(detail, specHash string) {
+	b, err := plane.ParseBinding(detail)
+	if err != nil {
+		fmt.Printf("  the grant has a BOUND record that cannot be read: %+q\n", err.Error())
+		return
+	}
+	fmt.Println("  what its BOUND record says of the time of the grant:")
+	if b.IntentSpecHash != specHash {
+		fmt.Printf("    it names another specification: %+q\n", b.IntentSpecHash)
+	}
+	fmt.Printf("    approved with key %+q\n", b.ApprovingKeyID)
+	if b.ActionDigest == "" {
+		fmt.Println("    no digest of the action")
+	} else {
+		fmt.Printf("    action digest %+q\n", b.ActionDigest)
+	}
+	if b.Unit == "" {
+		fmt.Println("    under no unit")
+		return
+	}
+	fmt.Printf("    under unit %+q version %d, record %+q, owner %+q\n", b.Unit, b.UnitVersion, b.UnitRecord, b.OwnerKeyID)
+	switch now, err := r.store.Record(b.Unit, b.UnitVersion); {
+	case err != nil:
+		fmt.Println("    the store holds no honored record for it now")
+	case now.Address == b.UnitRecord:
+		fmt.Println("    the store holds that record now")
+	default:
+		fmt.Printf("    the store holds another record for it now: %s\n", now.Address)
+	}
 }
 
 // explainReference prints the record at an address a refusal's reason carries.

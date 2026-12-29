@@ -139,3 +139,28 @@ func TestTheTrustRootDecidesWhetherARecordIsHonored(t *testing.T) {
 		})
 	}
 }
+
+// A grant is bound to the record it resolved under (§2.3), so the answer
+// carries the record that was read, and none where none was needed.
+func TestResolutionCarriesTheRecordItRead(t *testing.T) {
+	keys := newKeys(t, 2)
+	owner, attester := keys[0], keys[1]
+	s := openAt(t, t.TempDir(), owner, attester)
+	plain := publish(t, s, specText("plain", `}`), attester)
+	listed, _, addr := filedUnit(t, s, attester, owner, owner)
+
+	res, err := s.Resolve(plain, nil)
+	if err != nil || res.Record != nil {
+		t.Errorf("a plain specification: record %+v, error %v, want neither", res.Record, err)
+	}
+	res, err = s.Resolve(listed, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.KeyID != attester.KeyID {
+		t.Errorf("approving key %s, want %s", res.KeyID, attester.KeyID)
+	}
+	if r := res.Record; r == nil || r.Address != addr || r.Payload.OwnerKeyID != owner.KeyID || r.Payload.Unit != "desk-1" || r.Payload.Version != 1 {
+		t.Errorf("a unit specification: record %+v, want the one at %s", r, addr)
+	}
+}

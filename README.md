@@ -1,137 +1,121 @@
 # intent-plane
 
-**For AI agents that take irreversible actions, intent-plane provides a fail-closed authorization gate and an audit record that third parties can re-verify without trusting the gate.**
+intent-plane is a test-grade gate for AI agents. It decides whether an agent may take an irreversible action, such as making a payment or filing a report.
 
-Before an agent makes a payment or files a report, the declarant submits the agent's intent.
-The deterministic gate checks that intent against a policy specification signed by a human attester.
-It authorizes or refuses the action and commits the decision to a single durable record.
+An agent can ignore a limit in a prompt. A wrapped tool runs only when the gate approves the call. The gate has no control over unwrapped tools.
+
+1. A person, the *attester*, signs a policy.
+2. The agent's software, the *declarant*, declares the proposed action to the *gate*: a key that stands for the action, and the policy it falls under.
+3. The gate has each of the policy's criteria scored and returns an approval or a refusal to the declarant. If it cannot complete a check, it refuses.
+
+The gate never sees the action itself, and an approval does not show that the action ran.
 
 ```mermaid
-flowchart TD
-    subgraph PLATFORM["platform side — the integrator"]
-        S["the platform team —<br/>how agents call tools"]
-        DECL["declarant/<br/>one integration point,<br/>every agent inherits it"]
-        S --- DECL
-    end
-    subgraph PLANE["the intent plane"]
-        G{"the gate<br/>agents propose —<br/>it disposes"}
-        FEED[("append-only feed<br/>one durable record<br/>per decision")]
-        G -->|fail-closed| FEED
-    end
-    subgraph AUDIT["audit side — the accountability function"]
-        V["verifier/<br/>recomputes each decision's hash<br/>from the feed alone"]
-        D["audit · compliance ·<br/>model risk · diligence"]
-        V --- D
-    end
-    DECL -->|"declare · await the terminal"| G
-    FEED -->|"recompute — no trust<br/>in the gate"| V
-    D -.->|"requires examinable records"| S
-
-    classDef neutral fill:#e5e7eb,stroke:#6b7280,stroke-width:1.5px,color:#111827;
-    classDef pkg fill:#f59e0b,stroke:#b45309,stroke-width:3px,color:#111827;
-    classDef durable fill:#93c5fd,stroke:#1d4ed8,stroke-width:2px,color:#111827;
-    class S,D,G neutral;
-    class DECL,V pkg;
-    class FEED durable;
-    style PLATFORM fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:6 4,color:#111827;
-    style AUDIT fill:#f8fafc,stroke:#94a3b8,stroke-dasharray:6 4,color:#111827;
-    style PLANE fill:#f8fafc,stroke:#94a3b8,color:#111827;
+flowchart LR
+    A["attester<br/>signs the policy"] --> G{"gate"}
+    D["declarant<br/>declares the action"] --> G
+    G -->|"approved or refused"| D
+    G --> F[("feed<br/>every decision")]
+    F --> V["verifier<br/>recomputes each hash"]
 ```
 
-The platform team embeds `declarant/` once at the framework layer, and every agent inherits the gate.
-The gate refuses anything it cannot evaluate and writes one durable record per decision to the feed.
-Auditors run `verifier/` to check each decision record by recomputing its trajectory hash from the feed alone.
-A test fails if the Go verifier imports any gate code.
+## Verify a sample log
 
-## What it refuses
+The gate records each decision it completes in an unsigned log called the *feed*. Each decision ends with a hash. Anyone with the feed can recompute the hashes without running the gate's code.
 
-- The gate refuses an intent if required data is missing, the scorer is unreachable or the specification is unsigned, revoked or empty.
-- The declarant derives an idempotency key from the action's canonical identity. The gate refuses a repeat once that key is reserved.
-- Before declaring anything, the declarant's LangChain adapter refuses tools and calls it cannot key, including tools without a pydantic argument schema and calls that are missing a required argument.
-- The built-in Go and Python SDK clients decline HTTP redirects, as does the gate when it calls the scorer.
-- The declarant classifies outcomes outside the contract's closed vocabulary as `Unknown` and treats them as refusals.
-- The reporting adapter keys regulatory reports by identity. The gate refuses a second submission under the same key even if the content changes.
-
-The [full list of refusals](docs/overview.md#what-it-refuses) includes their limits, and the [assurance map](docs/assurance.md) links each claim to its mechanism.
-
-## Try it
-
-Run the build and test suites from the repository root in Bash with Go 1.26 and Python 3.11+.
-For the Python commands, [create the virtual environment](core/scorer/README.md) at `core/scorer/.venv` and use `.venv/Scripts/python` on Windows (shown below) or `.venv/bin/python` elsewhere.
+With Go 1.26, run the verifier from the repository root. The file contains eight decisions from a gate test. One letter in the first decision has been changed.
 
 ```bash
-go build ./... && go vet ./... && go test ./... -count=1          # Build, vet and test all Go packages
-(cd core/scorer && .venv/Scripts/python -m pytest)                # Python scorer
-go test ./core/internal/contractcheck -count=1 -v                 # Contract and import rules
-go test ./verifier -count=1 -v                                    # Go verifier
-core/scorer/.venv/Scripts/python -m pytest verifier/pyverifier    # Python verifier
-go test ./declarant -count=1 -v                                   # Go declarant
-core/scorer/.venv/Scripts/python -m pytest declarant/pydeclarant  # Python declarant and adapters (LangChain's tests skip without langchain-core)
-```
-
-On the two frozen feeds, the verifier prints `RESULT: VERIFIED` for the good feed (exit 0) and `RESULT: REFUTED` for the tampered feed (exit 1).
-
-```bash
-go run ./verifier/cmd/intent-verify core/contract/feed/events-good.jsonl
 go run ./verifier/cmd/intent-verify core/contract/feed/events-tampered.jsonl
 ```
 
-## Layout
-
 ```text
-intent-plane/
-├── CONTRACT.md   # Current contract for the code
-├── core/         # Go gate, Python scorer, wire and feed fixtures
-├── plane/        # Signed envelopes, specification store and resolver (verification only)
-├── planetable/   # Plane table seats (authoring/, control/, authority/), unitrecord/ and flags/
-├── verifier/     # Audit package in Go, cmd/intent-verify and pyverifier/
-├── declarant/    # Platform package in Go, cmd/intent-declare and pydeclarant/ with adapters
-├── docs/         # Overview, architecture, assurance, integration and decision records
-├── scripts/      # release.sh builds the examiner's kit locally; cdm_types.py makes the CDM table of the tests
-└── go.mod        # Single Go module (Go 1.26)
+intent fb854994e0408042 REFUTED hash-mismatch
+intent ae8a3c8ce2e2fd98 VERIFIED
+intent 791d7be16122ae27 VERIFIED
+intent f40336d4a0dd3cb0 VERIFIED
+intent 79bd54475d38a50b VERIFIED
+intent 57f16447940b9311 VERIFIED
+intent 8ae053b840f2ce5e VERIFIED grant:bound
+intent 74fc7a3078b71c2a VERIFIED grant:bound-action
+RESULT: REFUTED intents=8 verified=7 refuted=1 unverifiable=0
 ```
+
+The unchanged file, `events-good.jsonl`, gives `RESULT: VERIFIED`.
+
+`grant:bound` marks an approval whose hash also covers the policy's hash, the id of the key that signed the policy, a rule hash if the declarant gave one and, for a policy in a [unit](#unit-records), the address of its unit record. `grant:bound-action` adds a digest of the action, as the declarant gave it. The gate does not check the rule hash or compare the digest with the action.
+
+### Limits of verification
+
+The verifier detects a changed event when its hash no longer matches. Among the changes it does not detect:
+
+- Someone rewrites the feed along with its hashes.
+- Someone removes decisions from the end of the feed.
+- Someone changes `scorer_id`, the label that says whether scores were forced.
+- Someone changes the policy hash on an older approval, whose decision hash did not cover it. The verifier marks such approvals `grant:unbound`.
+
+## When the gate refuses a request
+
+The gate refuses a request if data is missing, the scorer does not respond, or the policy is unsigned, revoked, or empty.
+
+Just before approval, the gate checks again: the criteria that the policy marks as volatile, and whether the policy has been revoked. If either check fails, it refuses. A policy can also be set to shadow: its requests are scored and recorded, and never approved.
+
+The gate approves nothing until you give the scorer facts. A fact is a number that the scorer compares with the threshold of one of the policy's criteria. The scorer ships with none, and it does not look at the action either: tying facts to the action is left to a fact source of your own. If you start the server with `INTENT_UNSAFE_FORCE_SCORES=1`, a request can bring its own scores, and a criterion it leaves out passes. That setting is for tests.
+
+### Repeat requests
+
+To recognize a repeat, the declarant makes an *idempotency key* from the action, its scope, and the agent's run. If the LangChain adapter cannot make one, it refuses the call before it reaches the gate.
+
+Once the gate has approved a request, it approves no other with the same idempotency key, even after a restart. This holds for one gate process with its own data folder, not across gates.
+
+The key of a regulatory report is made from what identifies the report, such as its entity, trade, and action type, and not from its numbers. The same report with new numbers is a repeat in the same run.
+
+The same action can run again under a new run ID. One action can also produce two idempotency keys and run twice. `CONTRACT.md` §2.7 lists the cases found so far.
+
+See the [full list](docs/overview.md#what-it-refuses) for the limits of each check.
+
+## Connect a tool or client
+
+No route requires authentication. The team running the gate restricts access.
+
+| To gate | Use |
+|---|---|
+| A LangChain tool | `gate_tool` in `declarant/pydeclarant/langchain_adapter.py` |
+| A regulatory report | `gate_submission` in `reporting_adapter.py` |
+| A CDM `WorkflowStep` as a Python dictionary | `gate_cdm_event` in `cdm_adapter.py` |
+| Anything else | The Go or Python client, or `POST /v2/intents` |
+
+The Python client and adapters are not published as a package. Copy the `declarant/pydeclarant/` tree with `LICENSE` and `NOTICE`. See the [integration guide](docs/integration.md).
 
 ## Status
 
-*Enforced and pinned.* A failing test refutes the claim.
-The gate executes exactly the specification bytes the attester signed. Signed specifications are sealed and revocable.
-The gate refuses thin specifications, including those with no criteria or invalid volatility.
-Only `PASS` satisfies a criterion. Both `FAIL` and `UNEVALUABLE` stop authorization.
-Just before dispatch, the gate rechecks volatile criteria and the specification's revocation status.
-The decision and its record are one byte-exact event.
-Every completed authorization, including a refusal or shadow decision, ends with a record carrying the trajectory hash of the intent's events.
+**Built, test-grade:** the gate, policy signing, the Go and Python verifiers and clients, the three adapters, and unit records. All keys are test keys. Every signature made with a key generated here includes `key_authority: "test"`. The gate reads its trusted keys once, when it starts, and any of them can sign or revoke any policy. Whoever can write to the policy store's folder can remove a revocation.
 
-*Built, test-grade.* These mechanisms run with documented production blockers.
-They include signing envelopes, the Go and Python verifiers and declarants, and the Python adapters.
-This class also covers staged rollout through a signed enforcement posture, the plane table's maker-checker flow and the hook for a live fact source.
+**Not built:** signing the feed, separating roles by workload identity, and exporting traces. The [assurance map](docs/assurance.md) gives each claim with the test or limit behind it.
 
-*Staged, not built.* This covers role separation by workload identity, record signing for the feed and push-based trace export.
+### Unit records
 
-Authority rests on key possession. The code enforces separation between author and attester. Deployment enforcement is staged.
-The author's drafting seat holds no keys. A test checks that only `planetable/control`, the attester's seat, imports `planetable/authority` in production code.
+A unit is a set of policies under one name and version. Its record is signed, lists the policies, and names the key that answers for them. It does not show who holds that key.
 
-Key authority remains test-grade until production key authority exists.
-Every signature made with a key generated here carries `key_authority: "test"`.
+With that key, one `stop` command revokes the listed policies one after another. It succeeds only when every one of them carries that key's revocation. Another command starts from a CDM step that the bridge returned on approval. It names the unit record that the approval was made under and says whether the store still holds that record.
 
-Unit records are built, test-grade (`CONTRACT.md` §2.6): a
-signed record for a unit and a record version, a resolution rule that asks for
-that record, a `stop` command for the record's owner, and a read-only command
-from a grant to the unit its specification names. What is claimed of them,
-with its tests, is `CONTRACT.md` §5.4 claim 22, and limits known of it are
-listed there and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md).
-The idea of a unit and of who answers for it is from "The Unit of Governance:
-Mapping Accountability for Agentic AI" (World Economic Forum, December 2026,
-p. 5), and no conformance to it is claimed.
+The claims and their limits are in `CONTRACT.md` §2.6 and §5.4, claims 22 and 24, and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md). The idea of a unit, and of naming who answers for it, is from "The Unit of Governance: Mapping Accountability for Agentic AI" (World Economic Forum, December 2026, p. 5). No conformance with it is claimed.
 
-Today, from the feed alone, the verifier shows that a record's trajectory hash recomputes.
-Proving that the record was not rewritten requires record signing for the feed, which is staged.
+## Run the tests
 
-## Read next
+In Bash, with Go 1.26 and Python 3.11 or later. First [create the virtual environment](core/scorer/README.md) at `core/scorer/.venv`. The paths are for Windows; elsewhere use `.venv/bin/python`.
 
-- [Assurance](docs/assurance.md) identifies what is enforced, test-grade or staged and what an audit firm can re-run.
-- [Integration](docs/integration.md) covers the synchronous terminal response, idempotency keys, adapters and feed consumption. The Python declarant includes an optional adapter for LangChain tools, an adapter for submitting regulatory reports and a dictionary-based bridge for CDM `WorkflowStep`.
-- [Architecture](docs/architecture.md) explains the mechanism. [CONTRACT.md](CONTRACT.md) is the source the code is held to.
-- The [overview](docs/overview.md) covers two ways to gate a call, the two sides, all refusals, [distribution](docs/overview.md#distribution), the three commitments and the decision flow.
+```bash
+go build ./... && go vet ./... && go test ./... -count=1
+(cd core/scorer && .venv/Scripts/python -m pytest)
+core/scorer/.venv/Scripts/python -m pytest verifier/pyverifier declarant/pydeclarant
+```
+
+Some tests are skipped: LangChain's without `langchain-core`, the comparison with CDM's own types, and the scorer's tests that need a separate package. No test runs the Python client or the Python scorer against the gate as a program of its own. The repository has no CI.
+
+## Repository guide
+
+`core/` holds the gate and the scorer, `plane/` the policy store, `planetable/` the tools to draft, sign, and revoke policies, `declarant/` the clients and adapters, and `verifier/` the verifiers. [CONTRACT.md](CONTRACT.md) has the rules the code must meet. The [overview](docs/overview.md), [architecture](docs/architecture.md), and [assurance](docs/assurance.md) pages go further.
 
 ## License
 

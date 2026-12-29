@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -242,7 +243,7 @@ func TestHTTPScorerFailClosedMatrix(t *testing.T) {
 }
 
 func TestHTTPScorerRequestCarriesAllFields(t *testing.T) {
-	// Happy path: the marshaled request carries all seven §2.4 fields, and the
+	// Happy path: the marshaled request carries all eight §2.4 fields, and the
 	// response Basis is decoded but DISCARDED (observability only — it must not
 	// influence the Score and never reaches the caller).
 	var captured []byte
@@ -256,6 +257,7 @@ func TestHTTPScorerRequestCarriesAllFields(t *testing.T) {
 	i := testIntent()
 	i.RuleArtifactHash = "rule-hash-opaque"
 	i.IntentSpecHash = "spec-hash-opaque"
+	i.ActionDigest = "digest-as-declared"
 	c := intent.Criterion{Name: "balance", Threshold: 100, Volatility: intent.Volatile}
 
 	h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
@@ -275,6 +277,7 @@ func TestHTTPScorerRequestCarriesAllFields(t *testing.T) {
 		"volatility":         "volatile",
 		"rule_artifact_hash": "rule-hash-opaque",
 		"intent_spec_hash":   "spec-hash-opaque",
+		"action_digest":      "digest-as-declared",
 	}
 	if len(req) != len(want) {
 		t.Errorf("request has %d fields, want %d: %s", len(req), len(want), captured)
@@ -313,6 +316,12 @@ func TestRequestFixturesByteIdentical(t *testing.T) {
 			RuleArtifactHash: "13a414cf7f6b25c6b6049c0953a83ff5697044aabafbd44b87e87fc4ed90f8a9",
 			IntentSpecHash:   "c7a36959bfaafc03e0abfb86fce7e1c0c6efebc812b55f83313724c3d024dc51",
 		}},
+		{"request-action-digest.json", EvalRequest{
+			IntentID: "itx-digest-0001", Criterion: "balance", Threshold: 100, Phase: "declaration", Volatility: "stable",
+			RuleArtifactHash: "13a414cf7f6b25c6b6049c0953a83ff5697044aabafbd44b87e87fc4ed90f8a9",
+			IntentSpecHash:   "c7a36959bfaafc03e0abfb86fce7e1c0c6efebc812b55f83313724c3d024dc51",
+			ActionDigest:     strings.Repeat("ab", 32),
+		}},
 	}
 	for _, tc := range cases {
 		got, err := json.Marshal(tc.req)
@@ -337,6 +346,7 @@ func TestResponseFixturesDriveScore(t *testing.T) {
 		{"response-unevaluable-unknown-criterion.json", Unevaluable},
 		{"response-volatile-dispatch.json", Pass},
 		{"response-hashes-present.json", Pass},
+		{"response-action-digest.json", Pass},
 	}
 	for _, tc := range cases {
 		body := fixture(t, tc.name)

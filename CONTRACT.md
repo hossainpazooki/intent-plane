@@ -175,6 +175,7 @@ type intentRequest struct {
 	EpisodeSeed      string                `json:"episode_seed"`
 	IdempotencyKey   string                `json:"idempotency_key"`
 	RuleArtifactHash string                `json:"rule_artifact_hash"`
+	ActionDigest     json.RawMessage       `json:"action_digest"`    // optional: a text, SHA-256 of the action's bytes; "" and null are a 400
 	IntentSpecHash   string                `json:"intent_spec_hash"` // content address of the attested payload
 	Spec             specDTO               `json:"spec"`
 	SpecEnvelope     json.RawMessage       `json:"spec_envelope,omitempty"` // hybrid wire path (§2.6)
@@ -203,7 +204,8 @@ type intentEventsResponse struct {
 ```
 
 The decoder rejects unknown fields (`dec.DisallowUnknownFields()`); a decode
-failure is `400`. An `Authorize` error is `500`, with one exception:
+failure is `400`, and so is a declaration that has one of its own members twice,
+in any letter case (2026-12-29): two readers could take it differently. An `Authorize` error is `500`, with one exception:
 
 **One declaration per episode seed (2026-12-27).** The intent id derives from
 `episode_seed` alone, and the gate takes one declaration per intent id. One
@@ -221,6 +223,16 @@ and after that only if the record is there. A new seed is right in each case. A
 request
 that a proxy delivers twice is authorized once and answered `400` the second
 time; a caller that sees only the second answer executes nothing.
+
+**The action's digest (2026-12-29).** A declaration may carry `action_digest`,
+the SHA-256 of the bytes of the action, as 64 lowercase hex digits. Where it
+does, the idempotency key has to end in `:` and that digest, as `DeriveKey`
+makes it (§2.7). A digest of another form, or a key that does not end in it, is
+answered `400` before the specification is resolved: no record, no reserved
+key, no question to the scorer. An empty text and a `null` are digests of another
+form too; only a member that is left out changes nothing. The gate sees the digest and never the bytes. It gives the digest to the scorer with
+every criterion (§2.4) and writes it into the grant (§2.3); whether the scorer
+looked at the bytes is not something the gate knows.
 
 **`force_scores`** is the documented test affordance, preserved verbatim: a
 request carrying it scores through the inline `forceScorer` (criterion →
@@ -288,18 +300,71 @@ grant, shadow, or refusal — commits durably to its own trajectory (§9 feed
 fixtures; §5.4 claim 13). Recomputing the hashes shows a changed event type or
 detail, and the sequence numbers show a gap. From the feed alone a reader does
 not see that whole intents were cut from its end, or cut with the sequence
-numbers rewritten, or that a log was rewritten together with its hashes. The
-hash does not cover the members that a grant's record carries beside its
-detail: a changed specification hash or rule artifact hash does not show, and a
-changed idempotency key shows only where it repeats another grant's, or beside
-the intent's own reserved record, which the verifiers do not compare. That
+numbers rewritten, or that a log was rewritten together with its hashes. That
 needs record signing, which is staged (`docs/assurance.md`, R1). The three
-provenance fields are UNCHANGED (SHADOW_RECORDED + ACHIEVED only).
+provenance fields are UNCHANGED (SHADOW_RECORDED + ACHIEVED only). The hash is
+made of each record's number, type and detail, so it does not cover them. On a
+grant they are compared with records that it does cover, as the next paragraph
+says; on a shadow record a changed one does not show.
+
+**What a grant is bound to (2026-12-29).** Among an intent's records, directly
+before the `ACHIEVED` record of a grant stands a `BOUND` record, and before it the
+`IDEMPOTENCY_RESERVED` record with the grant's key. (In the file, records of other
+intents can stand between them.) The detail of `BOUND` is one JSON object with
+exactly these members, in this order:
+
+| Member | What the gate writes |
+|---|---|
+| `binding_version` | the integer 1 |
+| `intent_spec_hash` | the specification the grant was decided under, as on the `ACHIEVED` record |
+| `rule_artifact_hash` | as on the `ACHIEVED` record; empty where the declaration gave none |
+| `approving_keyid` | the key id under which the specification's signature verified; where several keys signed it, the first that did |
+| `unit`, `unit_version` | the unit and version that the specification names (§2.6); empty and 0 where it names none |
+| `unit_record` | the address of the unit record it resolved under; empty where there is no unit |
+| `owner_keyid` | the owner that this record names; empty where there is no unit |
+| `action_digest` | the digest that the declaration carried (§2.2), or empty |
+
+The text has one form: no white space between members; a string holds printable ASCII as it is,
+but for `"` and `\`, which take a backslash; every other character is written
+`\u` and four lowercase hex digits, one for each UTF-16 unit. For example, on
+one line:
+
+```
+{"binding_version":1,"intent_spec_hash":"<64 hex>","rule_artifact_hash":"","approving_keyid":"41c2…","unit":"rates-desk","unit_version":2,"unit_record":"<64 hex>","owner_keyid":"9be0…","action_digest":"<64 hex>"}
+```
+
+The trajectory hash covers this text as it covers every detail, so a grant's
+record commits to who approved the policy, under which unit record, and for
+which bytes. Five limits. The names are those that the gate's store and trust
+root gave when the specification was resolved, and a key id is a name in that
+trust root (§2.6), which can be any text, an empty one included. Who sends an
+envelope on the wire chooses which of its signers `BOUND` names, and which of two
+ids where the root holds one key under both, since no signature covers the order
+or the id. `action_digest` is what the
+caller declared and the scorer was told: that the scorer read those bytes is the
+scorer's claim.
+`rule_artifact_hash` is what the caller passed: the gate checks nothing about it,
+and a scorer does only where it has an artifact resolver (§8). A log that is
+rewritten together with its hashes can name anything. And a refusal, a
+collision and a shadow record carry no `BOUND`: they authorize nothing.
+
+`plane.Binding` writes this text and `plane.ParseBinding` reads it, and refuses
+any other form; the verifiers read it with code of their own.
+
+A grant from before this amendment has no `BOUND`, and the verifiers say so
+(§9.1). A reader of the feed skips an event type that it does not know. The
+verifiers from before this amendment never answer `VERIFIED` for a feed that
+holds one. They answer `UNVERIFIABLE unknown-event-type:BOUND`, or `REFUTED`
+where they find a contradiction as well. So replace the verifier first, with
+whatever reads its report: a verified grant's line has a word more, for an old
+grant too (§9.1). Then replace the gate, and only then declare an
+`action_digest`, which a gate from before answers with a `400`.
 
 `scorer_id` ("forced" | "live") witnesses WHICH scoring authority answered a
 SCORED/RECHECK event, so a forced grant is never byte-indistinguishable from a
 live-scored one in the feed. Like `seq` it is **feed-level and hash-exempt**
-(§6): it never enters the in-memory event log or the TrajectoryHash, and the
+(§6): it never enters the in-memory event log or the TrajectoryHash, so a
+changed one does not show, on a grant either, and the
 determinism-conditional-on-scores claim (§5.4 claim 10) holds over every field
 EXCEPT it.
 
@@ -390,6 +455,7 @@ type EvalRequest struct {
 	Volatility       string  `json:"volatility"`                   // "stable" | "volatile"
 	RuleArtifactHash string  `json:"rule_artifact_hash,omitempty"` // opaque passthrough
 	IntentSpecHash   string  `json:"intent_spec_hash,omitempty"`   // opaque passthrough
+	ActionDigest     string  `json:"action_digest,omitempty"`      // SHA-256 of the action's bytes, as declared
 }
 
 // EvalResponse — Basis is observability only; it MUST NOT enter the audit log.
@@ -417,8 +483,8 @@ type FakeScorer struct {
 func (f *FakeScorer) Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) Score
 ```
 
-`HTTPScorer.Score` populates `Volatility` from `c.Volatility` and the two hashes
-from the intent; the default branch of its result mapping is `Unevaluable`.
+`HTTPScorer.Score` populates `Volatility` from `c.Volatility`, and the two hashes
+and the action's digest from the intent; the default branch of its result mapping is `Unevaluable`.
 
 Wire example (the service IGNORES unknown fields for forward compatibility; the
 five original fields are required):
@@ -431,7 +497,8 @@ five original fields are required):
   "phase":              "declaration",
   "volatility":         "stable",
   "rule_artifact_hash": "opaque-or-absent",
-  "intent_spec_hash":   "opaque-or-absent"
+  "intent_spec_hash":   "opaque-or-absent",
+  "action_digest":      "64-hex-or-absent"
 }
 ```
 
@@ -442,6 +509,11 @@ five original fields are required):
 - `phase` ∈ `"declaration" | "dispatch"` (mirrors `intent.Phase`).
 - `volatility` ∈ `"stable" | "volatile"` — so the service can log/route without
   inferring from phase.
+- `action_digest` (2026-12-29) is on every call for a declaration that carried
+  one, the calls at the dispatch edge included. It lets a service that holds the
+  action's bytes answer `FAIL` or `UNEVALUABLE` unless they have that digest, so
+  that what was judged and what was granted are the same bytes. The service in
+  this repository does not read it (§8).
 - The two hashes are optional (`omitempty`) and OPAQUE to the wire. Which of
   them the service verifies is a boot-time choice (`SCORER_VERIFY_HASHES`, §8):
   `all` (the default) verifies every hash present against the artifact store;
@@ -557,7 +629,8 @@ governs any other in-tree instantiation by the same name-free rule.
 `PAE(payloadType, payload)` (DSSE v1 pre-authentication encoding), ed25519.
 `payloadType` is `application/vnd.intent-plane.spec+json` for specs and
 `application/vnd.intent-plane.revocation+json` for tombstones. `keyid` =
-first 16 hex of sha256(pubkey). **`key_authority` is `"test"` until
+first 16 hex of sha256(pubkey), as `KeyIDFor` and the control seat make it; a
+trust root's file can name a key otherwise, and is taken as it is. **`key_authority` is `"test"` until
 production key authority lands (R1)** — every envelope says so.
 
 **Content address.** `intent_spec_hash` = lowercase-hex sha256 over the RAW
@@ -651,6 +724,10 @@ that changes or removes a record.
 | C3 | as C2, but the record for `(U, n)` is not honored (its file is absent, cannot be read, or fails any part of the test above), or it does not list `H` | `ErrUnattested` |
 | C4 | step (3) is reached and the wire envelope's payload is a unit specification | `ErrUnattested`: a unit specification never resolves from the wire |
 
+A specification that resolves under row C2 is answered together with the record that row read
+(`Resolution.Record`, 2026-12-29), so that a grant names that record's address and owner (§2.3) and no second
+read of the store can answer with another.
+
 Tombstones mean the same for every specification, one of a unit or not. **A file at a tombstone's name that
 cannot be read counts as a revocation (2026-12-27):** where the gate finds a file there and cannot read it
 (another program holds it, or access is denied), or it does not parse as an envelope (it is empty, or torn while
@@ -699,7 +776,10 @@ section is the normative text it is held to.
 - **Request marshal.** Exactly the §2.2 declarant-owned fields:
   `episode_seed`, `idempotency_key`, `intent_spec_hash`,
   `spec.idempotency_scope`; `rule_artifact_hash` is an optional passthrough
-  (omitted when empty); `spec_envelope` optional (§2.6 hybrid path).
+  (omitted when empty); `action_digest` optional (2026-12-29, omitted when
+  empty; `-action-digest` in `intent-declare`); `spec_envelope` optional (§2.6
+  hybrid path). A gate from before 2026-12-29 answers a declaration that
+  carries `action_digest` with a `400`.
   **`force_scores` exists in no declarant type** — the guarded test
   affordance is unreachable through the SDK by construction. The server's
   `DisallowUnknownFields` makes any extra field a loud 400: version skew
@@ -717,7 +797,9 @@ section is the normative text it is held to.
   never expire, §7.2). The two faults are not alike. One action that makes two
   keys is **fail-open**: the second key has no reservation to collide with, and
   the action runs twice. Two actions that share one key are fail-closed: the
-  second is refused.
+  second is refused. `action_digest` is the digest of the same bytes: the gate
+  refuses a declaration whose key does not end in it (§2.2). The adapters do not
+  send it.
 - **Terminal classification is TOTAL** over the closed §3.2/§3.3 vocabulary,
   by prefix parsing (specific prefixes before generic; no regex), and
   carries retry-by-reservation-position semantics. Anything outside the
@@ -818,7 +900,8 @@ mirroring the `verifier/pyverifier/` precedent; its core modules
 ONE exception in the tree is the optional LangChain adapter below, which
 imports `langchain_core`). Both are held
 to the same frozen golden request bytes
-(`declarant/testdata/request-golden.json`), the same total classification
+(`request-golden.json` and `request-golden-action-digest.json` in
+`declarant/testdata/`), the same total classification
 table with the same fail-closed `Unknown`, and the same 500-edge call order
 (feed consult BEFORE deciding; unreachable feed ⟹ `Indeterminate`; over a feed
 answer that ends early, its connection closed, or is not JSON, the Python
@@ -1346,6 +1429,7 @@ import (
 	"github.com/hossainpazooki/intent-plane/core/internal/intent"
 	"github.com/hossainpazooki/intent-plane/core/internal/lifecycle"
 	"github.com/hossainpazooki/intent-plane/core/internal/scoring"
+	"github.com/hossainpazooki/intent-plane/plane" // plane.Binding, for the text of BOUND
 	// NOTE: core/internal/adapter is NOT imported here (emit-and-observe).
 )
 
@@ -1472,6 +1556,9 @@ preserving the per-intent `Seq` and `TrajectoryHash` exactly.
       collision (`ok == false`) ⟹ transition to `FAILED_AT_DISPATCH`, reason
       `idempotency-collision`, no settlement. Return. On success append
       `IDEMPOTENCY_RESERVED` with detail = the key.
+   5. **Binding:** append `BOUND` with the detail of §2.3, made from the
+      intent's own specification hash, rule artifact hash and action digest and
+      from the names that the resolution carried.
 
 5. **Authorize — EMIT-ONLY.** Append the single `ACHIEVED` event in-memory
    (detail `i.ID()`), compute `th := log.TrajectoryHash()` (which INCLUDES the
@@ -1491,7 +1578,7 @@ INCLUDING it, and stamps that hash on the mirrored `durable.Record`
 
 Event types appearing in the log: `DECLARED`, `RESOLVING`, `ACTIVE`,
 `VERIFYING`, `SCORED`, `RECHECK`, `UNEVALUABLE`, `REVOKED`,
-`IDEMPOTENCY_RESERVED`, `ACHIEVED`, `FAILED`, `FAILED_AT_DISPATCH`,
+`IDEMPOTENCY_RESERVED`, `BOUND`, `ACHIEVED`, `FAILED`, `FAILED_AT_DISPATCH`,
 `SHADOW_RECORDED`.
 
 ### §4.3 Out-of-domain scores fail closed
@@ -1662,8 +1749,9 @@ first made, not a re-run.
 | 19 | Maker-checker chassis, end to end: authoring pins every provision to the sha256 of its EXACT source passage and defaults a new draft to SHADOW; the attested bytes are the executed bytes — the envelope payload is byte-identical to the draft file, its hash IS the content address, and store resolution returns that same payload; promotion is a NEW artifact, never an edit in place, and leaves the shadow artifact untouched; revocation is scoped to exactly one content address, so a promoted sibling still resolves. | `go test -count=1 ./planetable` — `flow_test.go` builds the REAL seat binaries and execs them as an operator would (author → keygen → root → attest → publish → promote → revoke; no production code is imported from the two `package main` seats), asserting each refusal edge at the point in the chain where it naturally occurs: keygen refuses overwrite right after keygen, wrong-root publish right after publish, double promotion right after promote. Non-vacuity: three plant-red runs recorded when the claim was first written (2026-08-12) — a defect injected into a temp copy, this test watched to fail; they have NOT been re-run since, and green-on-first-run alone proves nothing. |
 | 20 | Name rules are enforced at parse (§2.6, 2026-09-22): a criterion or human-judgment name that is empty, contains `:`, or repeats within its list is refused by `ParseSpecPayload`, and therefore by every seal point that calls it — `control attest`, `Store.Publish`, `Store.Resolve` — and by the authoring chassis before a draft is written. Zero criteria still parse (thinness stays the gate's refusal, step 1b). | `go test ./plane -run TestParseSpecPayloadNameRules` (six refusals, two parses); `go test ./planetable/authoring` (`TestDraftRefusesDuplicateCriterionName` execs the real seat binary and asserts no file is written). Mutant: delete the `validateNames` call ⇒ both go red. Consequence for pre-rule payloads: resolve returns `ErrUnattested` ⇒ `unevaluable:unattested-spec` (fail-closed). |
 | 21 | A live fact source plugs in behind the UNCHANGED `/ml/evaluate` wire (§2.4, §8, 2026-11-03): the module that `SCORER_FACTS_MODULE` names supplies the fact, the signed spec's threshold decides PASS/FAIL in the evaluator, and a missing fact or an exception is `UNEVALUABLE` ⟹ refusal. A human-judgment provision refuses BEFORE the scorer is consulted; where an artifact resolver is configured, an unverifiable `rule_artifact_hash` refuses BEFORE the fact is looked up. | `core/scorer/tests/test_main_config.py` (`test_facts_module_receives_the_static_fallback`: the scorer finds the factory by its hook name and hands it the static map; a module that does not import, or has no factory, refuses the boot), `core/scorer/tests/test_evaluator.py` (threshold and missing fact), `core/scorer/tests/test_app.py` (`test_evaluator_exception_is_200_unevaluable`; `test_rule_mode_failed_verification_never_reaches_the_fact_source`), `TestHumanJudgmentRefuses` in `core/internal/gate` (the scorer is never asked), and `declarant/pydeclarant/test_cdm_adapter.py` (`gate_cdm_event` posts no `rule_artifact_hash` field when none is given). Mutants, planted 2026-12-27 in copies of the tree: move the fact lookup above verification in `app.py`, or delete the human-judgment refusal in `gate.go` ⇒ its test goes red. |
-| 22 | Unit records (§2.6), test-grade, said of trust roots that hold each key under its own key id alone and of signatures in the store that state the key id of the key that made them: a specification that names a unit and a record version resolves only from the store and only under a record for that unit and version, signed by the key the record names as its owner, that lists it; a key of the trust root files the record of a unit and version at whose name no file stands, naming itself its owner, and the same record again, or a record by another key of the trust root, is refused while that file stands (`TestPublishRecordFilesOnce`); what this row says a `stop` that is not refused writes, leaves or prints is said of a store in which no file at a tombstone's name is a symbolic link, has a second hard link, is another hash's tombstone or is a tombstone whose payload holds more than `revoke` and `ref`, the command can read each of those files that is not a folder, and nothing else changes the store while the command runs (where the tombstone names of two listed specifications of the unit were one file, which held the owner's tombstone on the first, the first hash lost that tombstone and the exit was not zero, `TestStopReadsBackEveryListedSpecification`); one `planetable/control stop`, run with the record owner's key under a trust root that honors the record, exits zero only when, at its read-back, every listed specification that the store shows to be of the record's unit and version carries a tombstone signed by the record's owner, and a first `stop` only when every listed hash does; the store finds a tombstone signed under a key id only where such a signature verifies with the key the trust root holds for that id (`TestTombstoneByAsksForOneSigner`); with a key file that states another key id of the trust root the `stop` is refused, and a listed hash that carried no tombstone is not revoked after it (`TestStopRefusesWithoutTheRecordOwnersKey`); what a gate over that store then answers for a listed hash is claimed only as `TestStopHoldsUnderOtherTrustRoots` shows it (after a `stop` that exited zero under each of three trust roots that hold the owner's key, every listed hash, each a specification of the record's unit and version, answers revoked under all three and is unattested under a trust root without the owner's key) and is otherwise not promised: limits of it, and of the rest of this row, are in the next cell, in its "Not tested" list and the one entry after that list, and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md), a log of what probes showed that is not part of this claim, and none of these is complete; a `stop` names the listed hashes in the record's order (`TestStopRevokesEveryListedSpecification`) and is not one act: where its write of one tombstone fails, it goes on with the rest of the list, and the exit is not zero unless the owner's tombstone on that hash reads back (`TestStopFailsWhenAHashDoesNotAnswerRevoked`); an earlier tombstone that the owner signed, with a reference that is not empty, is left byte for byte, also where another key signed it first (`TestStopHoldsUnderOtherTrustRoots`, `TestStopLeavesATombstoneTheOwnerAlsoSigned`), and another key's, on a specification that the store shows to be of the record's unit and version, is replaced by the owner's at that hash's name where that write succeeds, the signer and the reference of a tombstone that one key signed being printed where the trust root the command was given holds that key, and no `replacing the tombstone` line being printed of one whose only signer that trust root does not hold (`TestStopPrintsATombstoneBeforeItReplacesIt`); a first `stop` does not exit zero where a listed hash whose payload names no unit, or another unit or version, lacks a tombstone signed by the record's owner, and the `stop` writes nothing on such a hash (`TestStopWritesOnlyOnItsOwnUnitsSpecifications`, `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner`), and `PublishRecord` refuses a record that lists, after a specification of its own unit and version, one that names no unit, another unit or another version (`TestPublishRecordRefuses`); on such a hash, and on one for which the store holds no envelope, the `stop` writes and replaces nothing, and it says apart from its exit whether the listed hashes shown to be of the record's unit and version carry the owner's tombstone; a hash the store cannot show may be shown later: the `stop` is to be run again once the store can show it, and it writes no tombstone in advance, so a specification of the record's own unit that the store could not show, and that no tombstone revokes, can resolve from its envelope's return until the `stop` is run again; a key of the gate's trust root that attested a specification, or that owns its record, can revoke it where the tombstone can be written and the gate can read it (`TestResolutionRowsByTheStorePath`, `TestStopHoldsUnderOtherTrustRoots`); and a reviewer can go from the step the CDM bridge returned for a grant, by the `ACHIEVED` record the feed holds for its key, to the unit and record version that its specification names in the store, and where the feed holds none or two for the key the read-only command prints how many and the place of each in the feed, as `TestExplainAGrantedStep` shows it (over a step and feed lines the test writes, a store that holds the specification and a trust root under which its stored envelope verifies), by way of the feed's `intent_spec_hash`, a member of the feed record that the trajectory hash does not cover, the committed hash recomputing from the types and details of the intent's feed records in their order (`TestTerminalHashCommitment`); the unit and record version are in the specification's payload bytes, which hash to the feed's `intent_spec_hash`, but the grant's feed record names no signing key and no unit record address, so the unit record the reviewer then reaches (its owner, its statement, whether it is honored) is the one the store and the trust root hold when the reviewer asks, not one bound when the grant was made. | `go test -count=1 ./plane`: `TestUnitMemberRows` and `TestPlainPayloadFollowedByAUnitObjectIsRowP1` (rows P1 to P3), `TestUnitMemberVersionBound` and `TestUnitRecordVersionBound` (a version from 1 to 2147483647, in digits only), `TestUnitSpecificationSpecVersion` and `TestPlainSpecificationSpecVersionIsAsBefore` (in a unit specification `spec_version` is the digit 1, once; a plain one is parsed as before), `TestUnitSpecificationSpecVersionFurtherForms` (a long s that holds 1, and the numbers 10 and 2147483647), `TestRecordIsHonored` and `TestTheTrustRootDecidesWhetherARecordIsHonored` (several signers in either order, a root that gains a key, a root without the owner's), `TestPublishRecordRefuses`, `TestPublishRecordFilesOnce` and `TestLeftoverTemporaryFileCannotChangeAFiledRecord` (filing), `TestResolutionRowsByTheStorePath` and `TestResolutionRowsByTheWirePath` (rows C1 to C4), `TestAnotherRecordDoesNotCarryASpecification` (an honored record of another unit or another version that lists the hash), `TestUnitSpecificationResolvesWithItsAttestersKey`, `TestTombstoneByAsksForOneSigner` (whether one key signed a tombstone, with several signers in either order), `TestPayloadUnitReadsTheBytesAlone` (the unit a stored payload names, with no signature asked), `TestUnitRecordPayloadIsValidUTF8` and `TestUnitRecordFieldsAreValidUTF8` (a record's payload holding a byte that is not UTF-8, in its statement and outside it). `go test -count=1 ./planetable/...`: `TestStopRevokesEveryListedSpecification`, `TestStopHoldsUnderOtherTrustRoots` (a stop under each of three trust roots, then every listed hash asked under all three and under one that does not hold the owner's key; the owner's earlier tombstone stays byte-identical), `TestStopPrintsATombstoneBeforeItReplacesIt`, `TestStopReadsBackEveryListedSpecification` (a hash the command left, and one that only another key revoked), `TestStopWritesOnlyOnItsOwnUnitsSpecifications` (a record put in the store by hand that lists a plain specification, one of another unit, one of another version and a hash with no envelope: another key's tombstone on each stays byte-identical, and a gate that holds only that key answers as before), `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner` (the same kinds, with another key's tombstone and with none, under a trust root that holds the owner's key alone), `TestStopNamesAnOwnSpecificationThatLostItsTombstone` and `TestStopNamesOnlyItsOwnSpecificationsAsLacking` (the line on the unit's own specifications), `TestStopIsRunAgainOnceTheStoreShowsTheSpecification` (an envelope removed and put back: nothing resolves the hash while it is absent, from the store or by the wire, it resolves when the envelope is back, and the second stop revokes it), `TestStopLeavesATombstoneTheOwnerAlsoSigned`, `TestStopPrintsTheTombstoneAlsoWhenTheWriteFails`, `TestStopRefusesWithoutTheRecordOwnersKey`, `TestStopFailsWhenAHashDoesNotAnswerRevoked`, `TestStatementRequiredMembers`, `TestPromoteReissuesAUnitSpecificationUnderAGreaterVersion`. The walk from a granted step to the unit rests on `TestStoredUnitReadsWhatResolveReads` and `TestStoredUnitNeverAnswersFromTheWire` in `plane` (the unit the store's own envelope names, read by the tests `Resolve`'s store path applies, the same for a revoked hash and with no record) and on the read-only command's `TestExplainAGrantedStep` and `TestTheCommandOpensNoStoreFile`. `go test -count=1 ./core/cmd/server -run TestUnitRecordThroughTheGate`: the server's own handlers, in process, over a real store: unattested before the record, `ACHIEVED` under it, `FAILED_AT_DISPATCH` `revoked:<record address>` when tombstones the test writes land while the edge is scoring. `go test -count=1 ./planetable -run TestUnitRecordFlow`: the authoring and control binaries from draft to `stop`; the test then asks its one store, under its one trust root, and each version 1 specification answers revoked with the record's address; it then files version 2 of the unit, whose specifications resolve there while version 1's answer as before. `go test -count=1 ./core/internal/gate -run TestTerminalHashCommitment`: the hash committed for a completed intent recomputes from the types and details of its feed records in their order. `python -m pytest declarant/pydeclarant/test_cdm_adapter.py`: when the gate answers a refusal on the call itself, the step carries `revoked:<64 hex>` unchanged with nothing submitted; a grant read back from the feed after an answer of 500 is `ALREADY_ACHIEVED` with nothing submitted. Mutants, each planted in a copy of the tree: let the first signature that verifies stand for the owner's ⇒ `TestRecordIsHonored` red; drop the listing test ⇒ `TestResolutionRowsByTheStorePath` red; accept any honored record that lists the hash ⇒ `TestAnotherRecordDoesNotCarryASpecification` red; resolve a unit specification from the wire (row C4) ⇒ `TestResolutionRowsByTheWirePath` red; accept a repeated or mis-cased member ⇒ `TestUnitMemberRows` red; let filing replace a file ⇒ `TestPublishRecordFilesOnce` red; skip the signature test or the hash test in `StoredUnit` ⇒ `TestStoredUnitReadsWhatResolveReads` red; let the stop count any verified tombstone as done ⇒ `TestStopHoldsUnderOtherTrustRoots` red; replace a tombstone without printing it ⇒ `TestStopPrintsATombstoneBeforeItReplacesIt` red; read back only the hashes the stop wrote, or by `RevokedRef` ⇒ `TestStopReadsBackEveryListedSpecification` red; drop the stop's read-back ⇒ `TestStopFailsWhenAHashDoesNotAnswerRevoked` red; let the first signature that verifies stand for the owner's on a tombstone ⇒ `TestTombstoneByAsksForOneSigner` red, and in the stop's skip or read-back ⇒ `TestStopLeavesATombstoneTheOwnerAlsoSigned` red; let the stop write where the payload names no unit, another unit or another version, or cannot be shown ⇒ `TestStopWritesOnlyOnItsOwnUnitsSpecifications` red; leave such a hash only where a tombstone verifies under the command's own trust root ⇒ `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner` red; write in advance where the store cannot show the hash and no tombstone stands ⇒ `TestStopIsRunAgainOnceTheStoreShowsTheSpecification` red; take the line on the unit's own specifications from the writes that failed ⇒ `TestStopNamesAnOwnSpecificationThatLostItsTombstone` red; name every lacking hash in that line ⇒ `TestStopNamesOnlyItsOwnSpecificationsAsLacking` red; ask for a signature before the stop takes a payload as shown ⇒ `TestStopHoldsUnderOtherTrustRoots` red; print a replaced tombstone only after a successful write ⇒ `TestStopPrintsTheTombstoneAlsoWhenTheWriteFails` red; hold the record's statement alone to valid UTF-8 ⇒ `TestUnitRecordFieldsAreValidUTF8` red. Not tested: the sync before the link (read in the code), a crash between them, the replacement of another key's tombstone while it is written, or cut off between the emptying and the writing of its file (read in the code: the file is emptied before it is written, and a gate answers `revoked:unreadable-tombstone` for it until the write ends, §2.6), that the line on a replaced tombstone precedes a write that succeeds (read in the code), a `stop` over a stored envelope that is there and cannot be shown, a filesystem without hard links, a loss of power after a `stop` that exited zero (a tombstone is written without a sync; read in the code), that the read-only command counts `ACHIEVED` records only (read in the code; with that test of a record's type taken out, every Go package of this tree stays green), that the signer printed of a tombstone is the first whose signature verifies under the trust root the command was given, where an earlier one does not (read in the code), that a grant's feed record carries no unit record address and, for a unit specification, no signing key (read in the code), that a gate reads its trust root once, when it starts, so that a key taken out of that file would still be held by a gate already running (read in the code: the server reads the file in `main` and nowhere else; no test changes the file under a running gate), that a `stop` writes its tombstones one after another (read in the code: one loop writes them), that nothing recalls a grant made: its `ACHIEVED` record stays in the feed and a later revocation by itself adds nothing to the feed about it (an intent is declared once, claim 23; a feed older than that rule can hold two runs of one id, and theirs do not), that the unit record reached from a grant is the one held when the reviewer asks (read in the code: the command reads the store and the trust root when it is run; no test changes a record or a trust root between a grant and the question), and a unit record in a gate that runs as its own process. Held by no test in this tree, and shown by a probe that is not part of it: what the CDM bridge returns after a refusal whose answer is not a 200, and after no HTTP answer at all (the call then raises and returns no step). |
+| 22 | Unit records (§2.6), test-grade, said of trust roots that hold each key under its own key id alone and of signatures in the store that state the key id of the key that made them: a specification that names a unit and a record version resolves only from the store and only under a record for that unit and version, signed by the key the record names as its owner, that lists it; a key of the trust root files the record of a unit and version at whose name no file stands, naming itself its owner, and the same record again, or a record by another key of the trust root, is refused while that file stands (`TestPublishRecordFilesOnce`); what this row says a `stop` that is not refused writes, leaves or prints is said of a store in which no file at a tombstone's name is a symbolic link, has a second hard link, is another hash's tombstone or is a tombstone whose payload holds more than `revoke` and `ref`, the command can read each of those files that is not a folder, and nothing else changes the store while the command runs (where the tombstone names of two listed specifications of the unit were one file, which held the owner's tombstone on the first, the first hash lost that tombstone and the exit was not zero, `TestStopReadsBackEveryListedSpecification`); one `planetable/control stop`, run with the record owner's key under a trust root that honors the record, exits zero only when, at its read-back, every listed specification that the store shows to be of the record's unit and version carries a tombstone signed by the record's owner, and a first `stop` only when every listed hash does; the store finds a tombstone signed under a key id only where such a signature verifies with the key the trust root holds for that id (`TestTombstoneByAsksForOneSigner`); with a key file that states another key id of the trust root the `stop` is refused, and a listed hash that carried no tombstone is not revoked after it (`TestStopRefusesWithoutTheRecordOwnersKey`); what a gate over that store then answers for a listed hash is claimed only as `TestStopHoldsUnderOtherTrustRoots` shows it (after a `stop` that exited zero under each of three trust roots that hold the owner's key, every listed hash, each a specification of the record's unit and version, answers revoked under all three and is unattested under a trust root without the owner's key) and is otherwise not promised: limits of it, and of the rest of this row, are in the next cell, in its "Not tested" list and the one entry after that list, and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md), a log of what probes showed that is not part of this claim, and none of these is complete; a `stop` names the listed hashes in the record's order (`TestStopRevokesEveryListedSpecification`) and is not one act: where its write of one tombstone fails, it goes on with the rest of the list, and the exit is not zero unless the owner's tombstone on that hash reads back (`TestStopFailsWhenAHashDoesNotAnswerRevoked`); an earlier tombstone that the owner signed, with a reference that is not empty, is left byte for byte, also where another key signed it first (`TestStopHoldsUnderOtherTrustRoots`, `TestStopLeavesATombstoneTheOwnerAlsoSigned`), and another key's, on a specification that the store shows to be of the record's unit and version, is replaced by the owner's at that hash's name where that write succeeds, the signer and the reference of a tombstone that one key signed being printed where the trust root the command was given holds that key, and no `replacing the tombstone` line being printed of one whose only signer that trust root does not hold (`TestStopPrintsATombstoneBeforeItReplacesIt`); a first `stop` does not exit zero where a listed hash whose payload names no unit, or another unit or version, lacks a tombstone signed by the record's owner, and the `stop` writes nothing on such a hash (`TestStopWritesOnlyOnItsOwnUnitsSpecifications`, `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner`), and `PublishRecord` refuses a record that lists, after a specification of its own unit and version, one that names no unit, another unit or another version (`TestPublishRecordRefuses`); on such a hash, and on one for which the store holds no envelope, the `stop` writes and replaces nothing, and it says apart from its exit whether the listed hashes shown to be of the record's unit and version carry the owner's tombstone; a hash the store cannot show may be shown later: the `stop` is to be run again once the store can show it, and it writes no tombstone in advance, so a specification of the record's own unit that the store could not show, and that no tombstone revokes, can resolve from its envelope's return until the `stop` is run again; a key of the gate's trust root that attested a specification, or that owns its record, can revoke it where the tombstone can be written and the gate can read it (`TestResolutionRowsByTheStorePath`, `TestStopHoldsUnderOtherTrustRoots`); and a reviewer can go from the step the CDM bridge returned for a grant, by the `ACHIEVED` record the feed holds for its key, to the unit and record version that its specification names in the store, and where the feed holds none or two for the key the read-only command prints how many and the place of each in the feed, as `TestExplainAGrantedStep` shows it (over a step and feed lines the test writes, a store that holds the specification and a trust root under which its stored envelope verifies), by way of the feed's `intent_spec_hash`, which the trajectory hash covers only through the grant's `BOUND` record (claim 24), the committed hash recomputing from the types and details of the intent's feed records in their order (`TestTerminalHashCommitment`); the unit and record version are in the specification's payload bytes, which hash to the feed's `intent_spec_hash`; the unit record the reviewer then reaches (its owner, its statement, whether it is honored) is the one the store and the trust root hold when the reviewer asks, and for a grant that has a `BOUND` record the command prints the record address, the owner and the approving key that stand there and whether the store holds that record now (`TestExplainABoundGrant`); for a grant from before 2026-12-29 nothing in the feed says it. | `go test -count=1 ./plane`: `TestUnitMemberRows` and `TestPlainPayloadFollowedByAUnitObjectIsRowP1` (rows P1 to P3), `TestUnitMemberVersionBound` and `TestUnitRecordVersionBound` (a version from 1 to 2147483647, in digits only), `TestUnitSpecificationSpecVersion` and `TestPlainSpecificationSpecVersionIsAsBefore` (in a unit specification `spec_version` is the digit 1, once; a plain one is parsed as before), `TestUnitSpecificationSpecVersionFurtherForms` (a long s that holds 1, and the numbers 10 and 2147483647), `TestRecordIsHonored` and `TestTheTrustRootDecidesWhetherARecordIsHonored` (several signers in either order, a root that gains a key, a root without the owner's), `TestPublishRecordRefuses`, `TestPublishRecordFilesOnce` and `TestLeftoverTemporaryFileCannotChangeAFiledRecord` (filing), `TestResolutionRowsByTheStorePath` and `TestResolutionRowsByTheWirePath` (rows C1 to C4), `TestAnotherRecordDoesNotCarryASpecification` (an honored record of another unit or another version that lists the hash), `TestUnitSpecificationResolvesWithItsAttestersKey`, `TestTombstoneByAsksForOneSigner` (whether one key signed a tombstone, with several signers in either order), `TestPayloadUnitReadsTheBytesAlone` (the unit a stored payload names, with no signature asked), `TestUnitRecordPayloadIsValidUTF8` and `TestUnitRecordFieldsAreValidUTF8` (a record's payload holding a byte that is not UTF-8, in its statement and outside it). `go test -count=1 ./planetable/...`: `TestStopRevokesEveryListedSpecification`, `TestStopHoldsUnderOtherTrustRoots` (a stop under each of three trust roots, then every listed hash asked under all three and under one that does not hold the owner's key; the owner's earlier tombstone stays byte-identical), `TestStopPrintsATombstoneBeforeItReplacesIt`, `TestStopReadsBackEveryListedSpecification` (a hash the command left, and one that only another key revoked), `TestStopWritesOnlyOnItsOwnUnitsSpecifications` (a record put in the store by hand that lists a plain specification, one of another unit, one of another version and a hash with no envelope: another key's tombstone on each stays byte-identical, and a gate that holds only that key answers as before), `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner` (the same kinds, with another key's tombstone and with none, under a trust root that holds the owner's key alone), `TestStopNamesAnOwnSpecificationThatLostItsTombstone` and `TestStopNamesOnlyItsOwnSpecificationsAsLacking` (the line on the unit's own specifications), `TestStopIsRunAgainOnceTheStoreShowsTheSpecification` (an envelope removed and put back: nothing resolves the hash while it is absent, from the store or by the wire, it resolves when the envelope is back, and the second stop revokes it), `TestStopLeavesATombstoneTheOwnerAlsoSigned`, `TestStopPrintsTheTombstoneAlsoWhenTheWriteFails`, `TestStopRefusesWithoutTheRecordOwnersKey`, `TestStopFailsWhenAHashDoesNotAnswerRevoked`, `TestStatementRequiredMembers`, `TestPromoteReissuesAUnitSpecificationUnderAGreaterVersion`. The walk from a granted step to the unit rests on `TestStoredUnitReadsWhatResolveReads` and `TestStoredUnitNeverAnswersFromTheWire` in `plane` (the unit the store's own envelope names, read by the tests `Resolve`'s store path applies, the same for a revoked hash and with no record) and on the read-only command's `TestExplainAGrantedStep` and `TestTheCommandOpensNoStoreFile`. `go test -count=1 ./core/cmd/server -run TestUnitRecordThroughTheGate`: the server's own handlers, in process, over a real store: unattested before the record, `ACHIEVED` under it, `FAILED_AT_DISPATCH` `revoked:<record address>` when tombstones the test writes land while the edge is scoring. `go test -count=1 ./planetable -run TestUnitRecordFlow`: the authoring and control binaries from draft to `stop`; the test then asks its one store, under its one trust root, and each version 1 specification answers revoked with the record's address; it then files version 2 of the unit, whose specifications resolve there while version 1's answer as before. `go test -count=1 ./core/internal/gate -run TestTerminalHashCommitment`: the hash committed for a completed intent recomputes from the types and details of its feed records in their order. `python -m pytest declarant/pydeclarant/test_cdm_adapter.py`: when the gate answers a refusal on the call itself, the step carries `revoked:<64 hex>` unchanged with nothing submitted; a grant read back from the feed after an answer of 500 is `ALREADY_ACHIEVED` with nothing submitted. Mutants, each planted in a copy of the tree: let the first signature that verifies stand for the owner's ⇒ `TestRecordIsHonored` red; drop the listing test ⇒ `TestResolutionRowsByTheStorePath` red; accept any honored record that lists the hash ⇒ `TestAnotherRecordDoesNotCarryASpecification` red; resolve a unit specification from the wire (row C4) ⇒ `TestResolutionRowsByTheWirePath` red; accept a repeated or mis-cased member ⇒ `TestUnitMemberRows` red; let filing replace a file ⇒ `TestPublishRecordFilesOnce` red; skip the signature test or the hash test in `StoredUnit` ⇒ `TestStoredUnitReadsWhatResolveReads` red; let the stop count any verified tombstone as done ⇒ `TestStopHoldsUnderOtherTrustRoots` red; replace a tombstone without printing it ⇒ `TestStopPrintsATombstoneBeforeItReplacesIt` red; read back only the hashes the stop wrote, or by `RevokedRef` ⇒ `TestStopReadsBackEveryListedSpecification` red; drop the stop's read-back ⇒ `TestStopFailsWhenAHashDoesNotAnswerRevoked` red; let the first signature that verifies stand for the owner's on a tombstone ⇒ `TestTombstoneByAsksForOneSigner` red, and in the stop's skip or read-back ⇒ `TestStopLeavesATombstoneTheOwnerAlsoSigned` red; let the stop write where the payload names no unit, another unit or another version, or cannot be shown ⇒ `TestStopWritesOnlyOnItsOwnUnitsSpecifications` red; leave such a hash only where a tombstone verifies under the command's own trust root ⇒ `TestStopLeavesOtherHashesUnderARootWithoutTheirSigner` red; write in advance where the store cannot show the hash and no tombstone stands ⇒ `TestStopIsRunAgainOnceTheStoreShowsTheSpecification` red; take the line on the unit's own specifications from the writes that failed ⇒ `TestStopNamesAnOwnSpecificationThatLostItsTombstone` red; name every lacking hash in that line ⇒ `TestStopNamesOnlyItsOwnSpecificationsAsLacking` red; ask for a signature before the stop takes a payload as shown ⇒ `TestStopHoldsUnderOtherTrustRoots` red; print a replaced tombstone only after a successful write ⇒ `TestStopPrintsTheTombstoneAlsoWhenTheWriteFails` red; hold the record's statement alone to valid UTF-8 ⇒ `TestUnitRecordFieldsAreValidUTF8` red. Not tested: the sync before the link (read in the code), a crash between them, the replacement of another key's tombstone while it is written, or cut off between the emptying and the writing of its file (read in the code: the file is emptied before it is written, and a gate answers `revoked:unreadable-tombstone` for it until the write ends, §2.6), that the line on a replaced tombstone precedes a write that succeeds (read in the code), a `stop` over a stored envelope that is there and cannot be shown, a filesystem without hard links, a loss of power after a `stop` that exited zero (a tombstone is written without a sync; read in the code), that the read-only command counts `ACHIEVED` records only (read in the code; with that test of a record's type taken out, every Go package of this tree stays green), that the signer printed of a tombstone is the first whose signature verifies under the trust root the command was given, where an earlier one does not (read in the code), that a gate reads its trust root once, when it starts, so that a key taken out of that file would still be held by a gate already running (read in the code: the server reads the file in `main` and nowhere else; no test changes the file under a running gate), that a `stop` writes its tombstones one after another (read in the code: one loop writes them), that nothing recalls a grant made: its `ACHIEVED` record stays in the feed and a later revocation by itself adds nothing to the feed about it (an intent is declared once, claim 23; a feed older than that rule can hold two runs of one id, and theirs do not), that a trust root changed between a grant and the question changes what the reviewer is shown (read in the code: the command reads the trust root when it is run), and a unit record in a gate that runs as its own process. Held by no test in this tree, and shown by a probe that is not part of it: what the CDM bridge returns after a refusal whose answer is not a 200, and after no HTTP answer at all (the call then raises and returns no step). |
 | 23 | One declaration per episode seed (§2.2, §2.3): a declaration whose intent id the feed already holds is answered `400` and writes nothing, asks no scorer and reserves no key; of two at once exactly one runs; it holds across a restart; and neither SDK client reads the feed when that `400` reaches it, so the first declaration's `ACHIEVED` is not taken for the second's; a proxy that turns the `400` into another error status undoes this. A declaration under a new seed is not affected. | `go test -count=1 ./core/internal/durable` (`TestAnIntentIsDeclaredOnce`, `TestTwoDeclarationsAtOnceWriteOne`, `TestAFailedFirstWriteSpendsTheSeed`, `TestAFeedThatHoldsARepeatStillOpens`), `./core/cmd/server` (`TestASeedIsDeclaredOnceOverWire`, `TestARefusedIntentIsDeclaredAgainUnderANewSeed`, `TestTwoDeclarationsOfOneSeedAtOnceRunOne`), `./declarant` and `declarant/pydeclarant/test_client.py` (the `400` with an `ACHIEVED` waiting in the feed), and `./planetable` (`TestASeedIsDeclaredOnceAcrossARestart`: the gate as its own process, stopped and started over one feed, which both verifiers then find `VERIFIED`; the Python one is skipped without Python 3.11, which `go test` shows with `-v`). Mutants: drop the check in `Append`, or do not read the known ids at `Open` ⇒ red; answer `409` ⇒ the clients read the feed and the `./planetable` test goes red. |
+| 24 | A grant is bound to its policy, its approval and its bytes (§2.2, §2.3), said of a feed that was not rewritten together with its hashes, and of trust roots that hold each key under one key id alone: every grant of the gate carries, directly before `ACHIEVED` and under the trajectory hash, one `BOUND` record that names the specification's hash, the rule artifact hash, the approving key (where several keys signed, the first whose signature verified), the unit, its version, its record's address and owner where there is a unit, and the declared digest of the action; no refusal, collision or shadow record carries one; a declaration whose digest is malformed or does not end its key is answered `400` with nothing written, scored or reserved; the scorer is given the digest on every call; and both verifiers refute a grant whose key is not the one reserved for it or does not end in the digest that `BOUND` holds, whose specification hash or rule artifact hash is not the one there, or whose `BOUND` is in any other form or place, and answer `UNVERIFIABLE` for a `BOUND` of a later version. Not claimed: that the scorer looked at the bytes, that the caller declared the digest of the bytes it then used, that the approving key was still good when a reader asks. | `go test -count=1 ./core/internal/gate -run Bound` (the order, the exact text, nothing on the other terminals), `./plane -run 'Binding|TestResolutionCarriesTheRecordItRead'` (key ids outside ASCII, every other form refused), `./core/cmd/server -run ActionDigest` (both `400`s with the feed, the key store and the scorer untouched) and `-run TestBoundOverTheServer` (a plain, a wire and a unit specification), `./core/internal/scoring` and `core/scorer/tests/test_fixtures.py` (the `action-digest` pair), `./declarant` and `declarant/pydeclarant` (the second golden request), `./verifier` and `verifier/pyverifier` (§9.1: the faults, the feed from before, the reports of both byte for byte), `./planetable/unitrecord/... -run TestExplainABoundGrant`. Mutants: leave out the `BOUND` event, write it after `ACHIEVED`, drop either `400`, leave the digest out of a scorer call, drop the escaping, the colon before the digest or any one row of §9.1's table in either verifier ⇒ red. |
 
 ---
 
@@ -1680,6 +1768,9 @@ RECOMPUTE path (calls `OnAchieved` again), never a re-read of a stored event.
   is non-deterministic across replay by design. Two independent runs may carry
   different `GlobalSeq` values and MUST carry the same hash.
 - `basis` from the scorer never enters the log, the feed, or any hash.
+- A grant's events hold what it is bound to (§2.3), so its hash is the same only
+  where the policy was approved under the same key id and the same unit record
+  stands behind it. A refusal's and a shadow record's events do not.
 - Determinism is **conditional on scores** at the `/ml/evaluate` seam: given the
   same score per (criterion, phase), the gate's events and hash are
   byte-identical regardless of which `Scorer` produced them. **Live facts are
@@ -1742,7 +1833,7 @@ Production edges (intra-module only):
 |---|---|
 | `core/cmd/server` | `core/internal/{durable, gate, idempotency, intent, scoring}`, `plane` |
 | `plane` | — (leaf) |
-| `core/internal/gate` | `core/internal/{audit, durable, idempotency, intent, lifecycle, scoring}` |
+| `core/internal/gate` | `core/internal/{audit, durable, idempotency, intent, lifecycle, scoring}`, `plane` (for the text of `BOUND` alone, §2.3) |
 | `core/internal/adapter` | `core/internal/intent` |
 | `core/internal/idempotency` | `core/internal/intent` |
 | `core/internal/scoring` | `core/internal/intent` |
@@ -1851,6 +1942,21 @@ type Intent struct {
 	IdempotencyKey   IdempotencyKey // required; "" is invalid
 	RuleArtifactHash string         // opaque
 	IntentSpecHash   string         // opaque
+	ActionDigest     string         // optional; checked by the server (§2.2), opaque here
+	Resolution       Resolution     // how Spec was obtained (§2.6); zero value refuses
+}
+
+// Resolution says how the specification was obtained and which names a grant is
+// bound to (§2.3). The server copies it from plane's.
+type Resolution struct {
+	Attested    bool
+	Source      string // "store" | "wire" | "" when unattested
+	KeyID       string // the key under which the specification's signature verified
+	RevokedRef  string
+	Unit        string // the four are empty and 0 for a specification of no unit
+	UnitVersion int
+	UnitRecord  string // address of the unit record it resolved under
+	OwnerKeyID  string // owner that this record names
 }
 
 // ID is deterministically derived from EpisodeSeed (stable across runs): the
@@ -1865,7 +1971,7 @@ package audit // core/internal/audit
 // (0,1,2,…), NEVER wallclock.
 type Event struct {
 	Seq    int
-	Type   string // "DECLARED","RESOLVING","ACTIVE","VERIFYING","SCORED","RECHECK","UNEVALUABLE","IDEMPOTENCY_RESERVED","ACHIEVED","FAILED","FAILED_AT_DISPATCH"
+	Type   string // "DECLARED","RESOLVING","ACTIVE","VERIFYING","SCORED","RECHECK","UNEVALUABLE","REVOKED","IDEMPOTENCY_RESERVED","BOUND","ACHIEVED","FAILED","FAILED_AT_DISPATCH","SHADOW_RECORDED"
 	Detail string // free-form, deterministic (e.g. "alpha:PASS")
 }
 
@@ -2031,6 +2137,9 @@ carries a criterion → number JSON object; **unset means an EMPTY fact map**, s
 every criterion is `UNEVALUABLE` and the gate refuses everything. That
 fail-closed posture is what a neutral core boots into; a deployment injects
 its own facts through the same seam. A non-object value is a boot refusal.
+The service ignores `action_digest`: a fact source is
+asked by criterion and intent id alone. A deployment that judges the action's
+own bytes answers `/ml/evaluate` with a service of its own.
 
 **Resolver, all-or-nothing.** `ArtifactResolver.verify(rule_artifact_hash,
 intent_spec_hash) -> bool`, run via `loop.run_in_executor` — `ke-artifact-py`'s
@@ -2080,8 +2189,9 @@ FastAPI title is `intent-scorer`.
 ## §9 Fixture discipline
 
 Golden JSON pairs live at `core/contract/scorer/` — `request-<case>.json` /
-`response-<case>.json` for five cases: **pass, fail,
-unevaluable-unknown-criterion, volatile-dispatch, hashes-present**.
+`response-<case>.json` for six cases: **pass, fail,
+unevaluable-unknown-criterion, volatile-dispatch, hashes-present,
+action-digest**.
 
 - The Go side (`core/internal/scoring/scorer_test.go`) asserts `EvalRequest`
   marshals **byte-identically** to each request fixture and decodes each
@@ -2115,16 +2225,24 @@ A second frozen surface extends the same discipline to the feed:
 class, NEUTRAL exemplar names — no §9 exemption applies or is needed),
 `events-tampered.jsonl` (the good fixture with ONE detail byte changed — the
 standing mutant), and the expected canonical reports `report-good.txt` /
-`report-tampered.txt`.
+`report-tampered.txt`. Three more since 2026-12-29: `events-before-binding.jsonl`,
+the good fixture as the gate wrote it before `BOUND` (§2.3), which is never made
+again; `events-binding-faults.jsonl`, one grant for each fault of a binding,
+with every hash made to recompute, so that the fault alone is what refutes; and
+`events-odd-text.jsonl`, written by hand, with text that two languages' decoders
+could read differently. Their reports are `report-before-binding.txt`,
+`report-binding-faults.txt` and `report-odd-text.txt`.
 
 - The **generator test** (`core/internal/gate`) re-drives the good fixture's
   scenarios through the real gate into a temp feed and asserts the produced
   `events.jsonl` matches the frozen bytes — the fixture can never drift from
-  the gate that emits it.
+  the gate that emits it. For the faults it has the same gate make one grant
+  each, and then does the fault to its records.
 - The **Go verifier** (`verifier/`) and the **Python twin**
-  (`verifier/pyverifier/`) each run both fixtures and byte-compare their full
-  report against the frozen expected reports: `VERIFIED` on good, `REFUTED`
-  on tampered. If the fixture directory is absent those tests **skip
+  (`verifier/pyverifier/`) each run the five fixtures and byte-compare their full
+  report against the frozen expected reports: `VERIFIED` on good and on the
+  feed from before, `REFUTED` on tampered, on the faults
+  and on the odd text. If the fixture directory is absent those tests **skip
   visibly** — a skipped fixture test is never a green one.
 
 **Verifier verdict semantics (contractual):** tri-state, like the gate it
@@ -2147,7 +2265,37 @@ ONLY on `VERIFIED`. The verifier reads `events.jsonl` directly and MUST
 reproduce the store's read tolerance exactly (§2.3): trim trailing `\r\n`,
 tolerate a torn/blank TRAILING line, never rewrite. Recomputation parses
 records and re-derives hashes from raw field bytes (UTF-8 byte lengths, never
-character counts); it never re-serializes JSON for comparison.
+character counts); it never re-serializes a record for comparison. A byte that is
+no UTF-8 and a `\u` escape that is half of a surrogate pair are each read as one
+U+FFFD. A line that is no object, or holds `NaN` or an infinity, does not parse; a
+`null` for a text that they read is a bad record. A line nested deeper than 100 levels is not
+read, and is `unparseable-line` also as the last one without its end: how deep
+a JSON reader goes is its language's matter.
+
+Since 2026-12-29 an intent whose records stand in the file in another order than
+their `intent_seq` is `REFUTED intent-seq-order:<n>`, where n is the first place
+that is wrong.
+
+**What a grant's records say of each other (2026-12-29).** For an intent whose
+hash recomputes, the verifiers then compare, in this order, and report the first
+that fails:
+
+| Report | When |
+|---|---|
+| `REFUTED bound-misplaced` | in any intent, a `BOUND` record that is not directly before the `ACHIEVED` record that ends it |
+| `REFUTED key-not-reserved` | on a grant, the record before `ACHIEVED`, or before its `BOUND`, is not `IDEMPOTENCY_RESERVED` with the grant's `idempotency_key` as its detail |
+| `UNVERIFIABLE bound-version` | the detail of `BOUND` begins with `{"binding_version":`, a whole number above 1 without a leading zero, and `,` |
+| `REFUTED bound-form` | the detail is not byte for byte the form of §2.3; `action_digest` or `unit_record` is neither empty nor 64 lowercase hex digits; `unit` or `unit_version` is not as §2.6 has them; or these two, `unit_record` and `owner_keyid` are not all given or all empty |
+| `REFUTED bound-spec-mismatch` | its `intent_spec_hash` is not the grant's |
+| `REFUTED bound-rule-mismatch` | its `rule_artifact_hash` is not the grant's |
+| `REFUTED bound-digest-mismatch` | its `action_digest` is not empty and the grant's key does not end in `:` and that digest |
+
+A verified grant's line in the report ends in one word that says how much of it
+this covers: `grant:unbound` (no `BOUND`, as gates wrote it before 2026-12-29),
+`grant:bound` (no digest of the action in it) or `grant:bound-action`. The word
+changes no verdict and no exit. A gate that writes `BOUND` writes it on every
+grant, so an unbound grant after a bound one in a feed is for the reader to ask
+about; the verifiers do not refute it.
 
 ---
 

@@ -1,0 +1,19 @@
+feed UNVERIFIABLE unparseable-line:13
+feed UNVERIFIABLE unparseable-line:14
+feed UNVERIFIABLE unparseable-line:15
+feed REFUTED bad-record:17
+feed REFUTED bad-record:19
+feed UNVERIFIABLE unparseable-line:25
+feed UNVERIFIABLE unparseable-line:26
+intent 7a10968b4a3d34bc VERIFIED grant:unbound
+intent 9874a099f030616d VERIFIED
+intent c12cc101f5a0f823 VERIFIED
+intent bafdf2eadc0d55b8 VERIFIED
+intent 4b9e7acf0c0f6229 UNVERIFIABLE unknown-event-type:OTHER  
+intent 18e523bd8632291f UNVERIFIABLE no-terminal-hash
+intent 6eefa3f78088f82c UNVERIFIABLE no-terminal-hash
+intent fdaa1b8fce619ce7 UNVERIFIABLE no-terminal-hash
+intent ecbc3d6eb040c193 VERIFIED
+intent c6517b911f0b1409 REFUTED intent-seq-order:0
+intent 8cc4c2512a93c892 UNVERIFIABLE no-terminal-hash
+RESULT: REFUTED intents=11 verified=5 refuted=1 unverifiable=5

@@ -51,7 +51,36 @@ func TestFixtureTamperedRefutes(t *testing.T) {
 	runFixture(t, "events-tampered.jsonl", "report-tampered.txt", Refuted)
 }
 
+// The good feed as the gate wrote it before grants were bound (§2.3): it stays
+// as it is, and verifies.
+func TestFixtureFromBeforeBindingVerifies(t *testing.T) {
+	runFixture(t, "events-before-binding.jsonl", "report-before-binding.txt", Verified)
+}
+
+// One grant for each fault of a binding, every hash recomputing.
+func TestFixtureBindingFaultsRefute(t *testing.T) {
+	runFixture(t, "events-binding-faults.jsonl", "report-binding-faults.txt", Refuted)
+}
+
+// Text that two languages' decoders could read differently.
+func TestFixtureOddTextIsReadAlike(t *testing.T) {
+	runFixture(t, "events-odd-text.jsonl", "report-odd-text.txt", Refuted)
+}
+
 // --- unit checks over synthetic feeds ---------------------------------------
+
+func TestBracketsInATextAreNoNesting(t *testing.T) {
+	record := func(rest string) []byte {
+		return []byte(`{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":` + rest + "}\n")
+	}
+	if rep := Verify(record(`"\\\"` + strings.Repeat("[", 200) + `"`)); len(rep.Feed) != 0 {
+		t.Errorf("brackets in a text: %+v", rep.Feed)
+	}
+	behind := record(`"\\","more":` + strings.Repeat("[", 200) + strings.Repeat("]", 200))
+	if rep := Verify(behind); len(rep.Feed) == 0 || rep.Feed[0].Reason != "unparseable-line:1" {
+		t.Errorf("brackets behind a text: %+v", rep.Feed)
+	}
+}
 
 func TestEmptyFeedUnverifiable(t *testing.T) {
 	rep := Verify(nil)

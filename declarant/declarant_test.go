@@ -34,8 +34,16 @@ func goldenRequest() Request {
 }
 
 func TestGoldenRequestBytes(t *testing.T) {
-	golden := filepath.Join("testdata", "request-golden.json")
-	got, err := MarshalRequest(goldenRequest())
+	bound := goldenRequest()
+	bound.ActionDigest = bound.IdempotencyKey[strings.LastIndex(bound.IdempotencyKey, ":")+1:]
+	for name, r := range map[string]Request{"request-golden.json": goldenRequest(), "request-golden-action-digest.json": bound} {
+		t.Run(name, func(t *testing.T) { checkGolden(t, name, r) })
+	}
+}
+
+func checkGolden(t *testing.T, name string, r Request) {
+	golden := filepath.Join("testdata", name)
+	got, err := MarshalRequest(r)
 	if err != nil {
 		t.Fatalf("MarshalRequest: %v", err)
 	}
@@ -55,9 +63,9 @@ func TestGoldenRequestBytes(t *testing.T) {
 	if string(got) != string(want) {
 		t.Fatalf("request marshal drifted from the golden bytes:\n got: %s\nwant: %s", got, want)
 	}
-	// The empty optional passthrough must be OMITTED, not sent blank.
-	if strings.Contains(string(got), "rule_artifact_hash") {
-		t.Fatalf("empty rule_artifact_hash must be omitted from the wire: %s", got)
+	// An empty optional member must be OMITTED, not sent blank.
+	if strings.Contains(string(got), "rule_artifact_hash") || r.ActionDigest == "" && strings.Contains(string(got), "action_digest") {
+		t.Fatalf("an empty optional member is on the wire: %s", got)
 	}
 }
 

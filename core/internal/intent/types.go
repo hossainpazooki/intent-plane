@@ -50,12 +50,18 @@ const (
 // by the plane resolver after signature verification and content-address
 // equality; the zero value refuses at the gate (P1: no verified spec, no
 // scoring). RevokedRef carries the ref of a revocation found at declaration
-// time: a verified tombstone's, or the one for a file that cannot be read.
+// time: a verified tombstone's, or the one for a file that cannot be read. The
+// last four name the unit record that a unit specification resolved under and
+// are empty for any other; with KeyID they are what a grant is bound to (§2.3).
 type Resolution struct {
-	Attested   bool
-	Source     string // "store" | "wire" | "" when unattested
-	KeyID      string // attester keyid (author of record)
-	RevokedRef string
+	Attested    bool
+	Source      string // "store" | "wire" | "" when unattested
+	KeyID       string // attester keyid (author of record)
+	RevokedRef  string
+	Unit        string
+	UnitVersion int
+	UnitRecord  string // the record's address
+	OwnerKeyID  string
 }
 
 // IntentSpecParams carries the criteria/thresholds/idempotency the gate consumes
@@ -79,6 +85,7 @@ type Intent struct {
 	IdempotencyKey   IdempotencyKey // required; "" is invalid
 	RuleArtifactHash string         // opaque
 	IntentSpecHash   string         // content address of the attested spec payload
+	ActionDigest     string         // optional SHA-256 of the action's bytes, checked by the server (§2.2)
 	Resolution       Resolution     // how Spec was obtained; zero value refuses
 }
 

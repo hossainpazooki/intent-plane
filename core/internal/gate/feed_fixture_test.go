@@ -12,10 +12,15 @@ package gate
 // Scenario names are NEUTRAL exemplars (§9.1: no neutrality exemption needed).
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/hossainpazooki/intent-plane/core/internal/audit"
 	"github.com/hossainpazooki/intent-plane/core/internal/durable"
 	"github.com/hossainpazooki/intent-plane/core/internal/idempotency"
 	"github.com/hossainpazooki/intent-plane/core/internal/intent"
@@ -24,8 +29,9 @@ import (
 
 // driveFixtureScenarios runs one intent per terminal class — ACHIEVED,
 // criteria-FAILED, volatile-recheck FAILED_AT_DISPATCH, idempotency
-// collision, SHADOW_RECORDED, and a step-1 thin-spec refusal — into dir's
-// feed. Everything is deterministic (fixed order, logical clocks, FakeScorer),
+// collision, SHADOW_RECORDED, and a step-1 thin-spec refusal — and one grant
+// that is bound to a unit record and an action's digest into dir's feed.
+// Everything is deterministic (fixed order, logical clocks, FakeScorer),
 // so two drives produce byte-identical events.jsonl.
 func driveFixtureScenarios(t *testing.T, dir string) {
 	t.Helper()
@@ -56,21 +62,28 @@ func driveFixtureScenarios(t *testing.T, dir string) {
 		shadow,
 		mkIntent("fixture-thin", "key-thin", "hash-thin"),
 		noRule,
+		unitIntent("fixture-bound-action"),
 	} {
 		mustAuthorize(t, g, i)
 	}
 }
 
 func TestFeedFixtureMatchesGate(t *testing.T) {
-	fixture := filepath.Join("..", "..", "contract", "feed", "events-good.jsonl")
-
 	tmp := t.TempDir()
 	driveFixtureScenarios(t, tmp)
 	produced, err := os.ReadFile(filepath.Join(tmp, "events.jsonl"))
 	if err != nil {
 		t.Fatalf("reading produced feed: %v", err)
 	}
+	matchFixture(t, "events-good.jsonl", produced)
+	matchFixture(t, "events-tampered.jsonl", bytes.Replace(produced, []byte("alpha:PASS"), []byte("alpha:PAST"), 1))
+	matchFixture(t, "events-binding-faults.jsonl", faultyFeed(t))
+}
 
+// matchFixture compares one frozen feed with what the gate gives now.
+func matchFixture(t *testing.T, name string, produced []byte) {
+	t.Helper()
+	fixture := filepath.Join("..", "..", "contract", "feed", name)
 	if os.Getenv("INTENT_FEED_FIXTURE_WRITE") == "1" {
 		if err := os.MkdirAll(filepath.Dir(fixture), 0o755); err != nil {
 			t.Fatalf("mkdir fixture dir: %v", err)
@@ -88,6 +101,154 @@ func TestFeedFixtureMatchesGate(t *testing.T) {
 		t.Fatalf("frozen fixture missing (%v) - regenerate with INTENT_FEED_FIXTURE_WRITE=1", err)
 	}
 	if string(frozen) != string(produced) {
-		t.Fatalf("frozen fixture does not match a fresh gate drive (%d vs %d bytes): the gate's feed encoding drifted, or the fixture was edited; amend CONTRACT.md first, then regenerate", len(frozen), len(produced))
+		t.Fatalf("frozen %s does not match a fresh gate drive (%d vs %d bytes): the gate's feed encoding drifted, or the fixture was edited; amend CONTRACT.md first, then regenerate", name, len(frozen), len(produced))
 	}
+}
+
+// bindingFaults are the ways a grant's records can disagree with each other or
+// leave the form of §2.3, each done to a real grant of its own. The reports'
+// lines stand in this order.
+var bindingFaults = []struct {
+	name string
+	do   func(recs []durable.Record) []durable.Record
+}{
+	{"none: two key ids and a rule artifact outside ASCII", func(recs []durable.Record) []durable.Record { return recs }},
+	{"none: a character that is not printed", inBound(`Zo\u00eb`, `Zo\u007f`)},
+	{"the grant's key is not the reserved one", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-1].IdempotencyKey = "other:" + strings.Repeat("ab", 32)
+		return recs
+	}},
+	{"the same without a BOUND", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-1].IdempotencyKey = "other"
+		return slices.Delete(recs, len(recs)-2, len(recs)-1)
+	}},
+	{"no reservation", func(recs []durable.Record) []durable.Record {
+		return slices.Delete(recs, len(recs)-3, len(recs)-2)
+	}},
+	{"the key on a record that is no reservation", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-3].Type = "SCORED"
+		return recs
+	}},
+	{"another specification", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-1].IntentSpecHash = strings.Repeat("33", 32)
+		return recs
+	}},
+	{"another rule artifact", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-1].RuleArtifactHash = "other"
+		return recs
+	}},
+	{"the rule artifact left out", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-1].RuleArtifactHash = ""
+		return recs
+	}},
+	{"another action's digest", inBound(strings.Repeat("ab", 32), strings.Repeat("cd", 32))},
+	{"a key that ends in the digest without its colon", func(recs []durable.Record) []durable.Record {
+		key := "k" + strings.Repeat("ab", 32)
+		recs[len(recs)-1].IdempotencyKey, recs[len(recs)-3].Detail = key, key
+		return recs
+	}},
+	{"a key that goes on after the digest", func(recs []durable.Record) []durable.Record {
+		key := "k:" + strings.Repeat("ab", 32) + ":more"
+		recs[len(recs)-1].IdempotencyKey, recs[len(recs)-3].Detail = key, key
+		return recs
+	}},
+	{"a space", inBound(`,"unit"`, `, "unit"`)},
+	{"a line end after it", inBound(`"}`, "\"}\n")},
+	{"two members change places", inBound(`"unit":"desk-one","unit_version":2`, `"unit_version":2,"unit":"desk-one"`)},
+	{"a member left out", inBound(`,"owner_keyid":"owner \u00eb"`, "")},
+	{"a member more", inBound(`"}`, `","more":""}`)},
+	{"a member twice", inBound(`,"unit_version":2`, `,"unit_version":1,"unit_version":2`)},
+	{"a member in other letters", inBound(`"unit_record"`, `"Unit_Record"`)},
+	{"null for a text", inBound(`"owner_keyid":"owner \u00eb"`, `"owner_keyid":null`)},
+	{"a printable character escaped", inBound(`"owner `, `"\u006fwner `)},
+	{"another printable character escaped", inBound(`"owner `, `"owne\u0072 `)},
+	{"a digit in upper case", inBound(`Zo\u00eb`, `Zo\u00EB`)},
+	{"half of a surrogate pair", inBound(`Zo\u00eb`, `Zo\ud83d`)},
+	{"a character that is not escaped", inBound(`Zo\u00eb`, "Zo\u00eb")},
+	{"a digest in upper case", inBound(strings.Repeat("ab", 32), strings.Repeat("AB", 32))},
+	{"a version with a leading zero", inBound(`"unit_version":2`, `"unit_version":02`)},
+	{"a version above the limit", inBound(`"unit_version":2`, `"unit_version":2147483648`)},
+	{"a unit with no owner", inBound(`"owner_keyid":"owner \u00eb"`, `"owner_keyid":""`)},
+	{"a short record address", inBound(strings.Repeat("22", 32), "2222")},
+	{"a unit name that starts with a hyphen", inBound(`"desk-one"`, `"-desk"`)},
+	{"a unit name of 64 characters", inBound(`"desk-one"`, `"`+strings.Repeat("d", 64)+`"`)},
+	{"a unit name in capitals", inBound(`"desk-one"`, `"DESK"`)},
+	{"a short digest", inBound(strings.Repeat("ab", 32), "abab")},
+	{"the second half of a surrogate pair alone", inBound(`Zo\u00eb`, `Zo\udd11`)},
+	{"a short escape", inBound(`Zo\u00eb`, `Zo\n`)},
+	{"a slash escaped", inBound(`Zo\u00eb`, `Zo\/`)},
+	{"a unit with no record", inBound(strings.Repeat("22", 32), "")},
+	{"a record with no unit", inBound(`"unit":"desk-one","unit_version":2`, `"unit":"","unit_version":0`)},
+	{"no text", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-2].Detail = ""
+		return recs
+	}},
+	{"another binding version", inBound(`"binding_version":1`, `"binding_version":2`)},
+	{"another version with a leading zero", inBound(`"binding_version":1`, `"binding_version":02`)},
+	{"version 0", inBound(`"binding_version":1`, `"binding_version":0`)},
+	{"BOUND before the reservation", func(recs []durable.Record) []durable.Record {
+		n := len(recs)
+		recs[n-3], recs[n-2] = recs[n-2], recs[n-3]
+		return recs
+	}},
+	{"BOUND twice", func(recs []durable.Record) []durable.Record {
+		return slices.Insert(recs, len(recs)-1, recs[len(recs)-2])
+	}},
+	{"BOUND in a refusal", func(recs []durable.Record) []durable.Record {
+		recs = recs[:len(recs)-1]
+		return append(recs, durable.Record{IntentID: recs[0].IntentID, Type: "FAILED_AT_DISPATCH", Detail: "idempotency-collision"})
+	}},
+	{"BOUND in a shadow record", func(recs []durable.Record) []durable.Record {
+		recs[len(recs)-1].Type = "SHADOW_RECORDED"
+		return recs
+	}},
+}
+
+func inBound(old, new string) func([]durable.Record) []durable.Record {
+	return func(recs []durable.Record) []durable.Record {
+		d := &recs[len(recs)-2].Detail
+		if !strings.Contains(*d, old) {
+			panic("no " + old + " in " + *d)
+		}
+		*d = strings.Replace(*d, old, new, 1)
+		return recs
+	}
+}
+
+// faultyFeed lets the gate make one grant for each fault, does the fault, and
+// numbers and hashes the records again: what is left to find is the fault.
+func faultyFeed(t *testing.T) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	seq := 0
+	for _, f := range bindingFaults {
+		feed, err := durable.Open(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := unitIntent("fixture-fault: " + f.name)
+		i.IdempotencyKey = intent.IdempotencyKey(f.name + ":" + i.ActionDigest)
+		i.Resolution.KeyID, i.Resolution.OwnerKeyID, i.RuleArtifactHash = "Zoë \U0001F511", "owner ë", "a \"rule\\ é"
+		mustAuthorize(t, New(newScorer(), feed, idempotency.NewStore(), WithScorerID("live")), i)
+		recs := f.do(feed.ByIntent(i.ID()))
+		if err := feed.Close(); err != nil {
+			t.Fatal(err)
+		}
+
+		log := audit.NewEventLog()
+		for n := range recs {
+			seq++
+			recs[n].GlobalSeq, recs[n].IntentSeq, recs[n].TrajectoryHash = seq, n, ""
+			log.Append(recs[n].Type, recs[n].Detail)
+			if n == len(recs)-1 {
+				recs[n].TrajectoryHash = log.TrajectoryHash()
+			}
+			line, err := json.Marshal(recs[n])
+			if err != nil {
+				t.Fatal(err)
+			}
+			out.Write(append(line, '\n'))
+		}
+	}
+	return out.Bytes()
 }

@@ -28,8 +28,22 @@ unverifiable never passes), `2` usage/IO error.
 
 Proves today: the record's **hashes recompute** — every per-intent
 trajectory hash from the record bytes; terminal commitments are
-present where required, and the verdict is tri-state fail-closed (an empty
-or unreadable feed is UNVERIFIABLE, never verified).
+present where required; a grant's idempotency key is the one that its own hashed
+records reserved; and a bound grant's specification hash and rule artifact hash
+are the ones they name. The verdict is tri-state fail-closed (an empty or
+unreadable feed is UNVERIFIABLE, never verified).
+
+A verified grant's line ends in a word. `grant:unbound`: the grant
+says nothing of what it was made under, as gates wrote it before 2026-12-29. `grant:bound`: its
+`BOUND` record names the approving key and, for a unit, the unit record.
+`grant:bound-action`: it names the digest of the action too, as the caller
+declared it. A key is named by the id that the gate's own list of trusted keys
+gives it.
+
+Two things to look at in the feed yourself, since neither changes the verdict. An
+unbound grant after a bound one: a gate that binds its grants binds each. And
+`scorer_id` on the `SCORED` and `RECHECK` records: `forced` is a test setting, and
+no hash covers the field.
 
 Not yet provable, stated rather than hidden (`docs/assurance.md`, stage
 table): that the log was **never rewritten** (record signing is staged, R1)
@@ -38,9 +52,9 @@ table): that the log was **never rewritten** (record signing is staged, R1)
 test-grade and say so on every envelope (`key_authority: "test"`).
 
 A second, independent implementation of this verifier ships in the same
-repository (`verifier/pyverifier/`): pure-stdlib Python (its only imports
-are `hashlib`, `json`, `sys`), held byte-identical to the Go lane on the
-same frozen fixture pair. The Go verifier tree is mechanically import-pinned
+repository (`verifier/pyverifier/`): pure-stdlib Python, 3.11 or later (its only imports
+are `codecs`, `hashlib`, `json`, `re`, `sys`), held byte-identical to the Go lane on the
+same frozen fixtures. The Go verifier tree is mechanically import-pinned
 to run none of the gate's code; the Python twin is held to the same reading
 by the fixtures. Recompute with both if you want to distrust the examiner
 too.

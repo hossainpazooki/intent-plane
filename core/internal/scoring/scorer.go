@@ -89,6 +89,7 @@ func (h *HTTPScorer) Score(ctx context.Context, i intent.Intent, c intent.Criter
 		Volatility:       string(c.Volatility),
 		RuleArtifactHash: i.RuleArtifactHash,
 		IntentSpecHash:   i.IntentSpecHash,
+		ActionDigest:     i.ActionDigest,
 	})
 	if err != nil {
 		return Unevaluable
@@ -142,6 +143,7 @@ type EvalRequest struct {
 	Volatility       string  `json:"volatility"`                   // "stable" | "volatile"
 	RuleArtifactHash string  `json:"rule_artifact_hash,omitempty"` // opaque passthrough
 	IntentSpecHash   string  `json:"intent_spec_hash,omitempty"`   // opaque passthrough
+	ActionDigest     string  `json:"action_digest,omitempty"`      // SHA-256 of the action's bytes, as declared
 }
 
 // EvalResponse is the /ml/evaluate response JSON contract. Basis is

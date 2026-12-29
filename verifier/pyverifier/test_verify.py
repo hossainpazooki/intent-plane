@@ -7,6 +7,8 @@ against deletion is the Go generator test, which fails on absence).
 """
 
 import hashlib
+import json
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -40,6 +42,61 @@ def test_fixture_tampered_refutes():
     rep = verify(_fixture("events-tampered.jsonl"))
     assert rep["overall"] == REFUTED
     assert render(rep).encode("utf-8") == _fixture("report-tampered.txt")
+
+
+def test_fixture_from_before_binding_verifies():
+    rep = verify(_fixture("events-before-binding.jsonl"))
+    assert rep["overall"] == VERIFIED
+    assert render(rep).encode("utf-8") == _fixture("report-before-binding.txt")
+
+
+def test_fixture_binding_faults_refute():
+    rep = verify(_fixture("events-binding-faults.jsonl"))
+    assert rep["overall"] == REFUTED
+    assert render(rep).encode("utf-8") == _fixture("report-binding-faults.txt")
+
+
+def test_fixture_odd_text_is_read_alike():
+    rep = verify(_fixture("events-odd-text.jsonl"))
+    assert rep["overall"] == REFUTED
+    assert render(rep).encode("utf-8") == _fixture("report-odd-text.txt")
+
+
+def test_a_line_nested_too_deep_is_not_read():
+    # Past the depth at which Python's JSON reader gives up, and does not crash.
+    raw = b'{"seq":1,"more":' + b"[" * 500_000 + b"]" * 500_000 + b"}\n"
+    assert verify(raw)["overall"] != VERIFIED
+
+
+def test_brackets_in_a_text_are_no_nesting():
+    record = '{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":%s}\n'
+    inside = verify((record % ('"\\\\\\"' + "[" * 200 + '"')).encode())
+    assert inside["feed"] == []
+    behind = verify((record % ('"\\\\","more":' + "[" * 200 + "]" * 200)).encode())
+    assert behind["feed"][0] == ("feed", UNVERIFIABLE, "unparseable-line:1")
+
+
+@pytest.mark.parametrize("long", ["spec", "rule", "approver", "owner"])
+def test_a_long_text_costs_a_few_copies_of_itself(long):
+    # The gate sets no limit to a text, and one that it granted has to verify.
+    text, key = {"spec": "s", "rule": "r", "approver": "a", "owner": "o"} | {long: 'a"' * 300_000}, "k"
+    bound = (
+        '{"binding_version":1,"intent_spec_hash":%s,"rule_artifact_hash":%s,"approving_keyid":%s,"unit":"u",'
+        '"unit_version":1,"unit_record":"%s","owner_keyid":%s,"action_digest":""}'
+        % (*(json.dumps(text[k]) for k in ("spec", "rule", "approver")), "22" * 32, json.dumps(text["owner"]))
+    )
+    steps = [("DECLARED", "i"), ("IDEMPOTENCY_RESERVED", key), ("BOUND", bound), ("ACHIEVED", "i")]
+    recs = [{"seq": n + 1, "intent_seq": n, "intent_id": "i", "type": t, "detail": d} for n, (t, d) in enumerate(steps)]
+    recs[-1] |= {"idempotency_key": key, "intent_spec_hash": text["spec"], "rule_artifact_hash": text["rule"], "trajectory_hash": trajectory_hash(recs)}
+    raw = "".join(json.dumps(r) + "\n" for r in recs).encode()
+    tracemalloc.start()
+    try:
+        rep = verify(raw)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert rep["overall"] == VERIFIED
+    assert peak < 20 * len(raw)
 
 
 def test_hash_uses_byte_lengths_not_char_counts():

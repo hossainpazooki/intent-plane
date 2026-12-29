@@ -63,6 +63,15 @@ def test_golden_request_bytes():
     assert b"rule_artifact_hash" not in got
 
 
+def test_golden_request_bytes_with_the_action_digest():
+    r = golden_request()
+    r.action_digest = r.idempotency_key.rpartition(":")[2]
+    path = GOLDEN_PATH.with_name("request-golden-action-digest.json")
+    if not path.exists():
+        pytest.skip(f"declarant golden fixture absent: {path}")
+    assert marshal_request(r) == path.read_bytes()
+
+
 def test_marshal_omits_empty_optionals_and_orders_fields():
     r = Request(
         episode_seed="s",
@@ -75,6 +84,7 @@ def test_marshal_omits_empty_optionals_and_orders_fields():
     got = marshal_request(r)
 
     assert b"rule_artifact_hash" not in got
+    assert b"action_digest" not in got
     assert b"spec_envelope" not in got
 
     # spec.idempotency_scope is ALWAYS present, even when set to "".

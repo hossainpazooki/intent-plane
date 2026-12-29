@@ -40,6 +40,7 @@ CASES = [
     ("unevaluable-unknown-criterion", {}),
     ("volatile-dispatch", {"fx_rate": 1.30}),
     ("hashes-present", {"balance": 250.0}),
+    ("action-digest", {"balance": 250.0}),
 ]
 
 
@@ -69,11 +70,11 @@ def test_request_fixtures_parse_as_eval_request():
 
     d = contract_dir()
     names = sorted(p.name for p in d.glob("request-*.json"))
-    assert len(names) == 5, f"expected the 5 CONTRACT.md §9 request fixtures, found {names}"
+    assert len(names) == 6, f"expected the 6 CONTRACT.md §9 request fixtures, found {names}"
     for name in names:
         raw = json.loads((d / name).read_text())
         req = EvalRequest.model_validate(raw)
         want = {"intent_id", "criterion", "threshold", "phase", "volatility"}
-        if "hashes" in name:
+        if "hashes" in name or "digest" in name:
             want |= {"rule_artifact_hash", "intent_spec_hash"}
         assert set(req.model_dump(exclude_none=True)) == want, name

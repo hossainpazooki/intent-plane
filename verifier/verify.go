@@ -12,7 +12,8 @@
 // unparseable non-trailing line, an unknown event type, or a missing terminal
 // hash is UNVERIFIABLE, never VERIFIED. REFUTED is reserved for positive
 // contradiction (a committed hash that fails recomputation, a sequence gap, a
-// hash on a non-terminal record, a duplicated ACHIEVED).
+// hash on a non-terminal record, a duplicated ACHIEVED, a grant whose records
+// disagree on what it was made under).
 package verifier
 
 import (
@@ -38,8 +39,8 @@ const (
 // not imported from core/internal/durable. Unknown fields are ignored
 // (forward-compatible read); missing detail decodes as "".
 type record struct {
-	Seq              int
-	IntentSeq        int
+	Seq              int64
+	IntentSeq        int64
 	IntentID         string
 	Type             string
 	Detail           string
@@ -54,7 +55,7 @@ type record struct {
 var knownTypes = map[string]bool{
 	"DECLARED": true, "RESOLVING": true, "ACTIVE": true, "VERIFYING": true,
 	"SCORED": true, "RECHECK": true, "UNEVALUABLE": true, "REVOKED": true,
-	"IDEMPOTENCY_RESERVED": true, "ACHIEVED": true, "FAILED": true,
+	"IDEMPOTENCY_RESERVED": true, "BOUND": true, "ACHIEVED": true, "FAILED": true,
 	"FAILED_AT_DISPATCH": true, "SHADOW_RECORDED": true,
 }
 
@@ -70,7 +71,8 @@ var terminalTypes = map[string]bool{
 var traceTypes = map[string]bool{"ACHIEVED": true, "SHADOW_RECORDED": true}
 
 // Finding is one reported line: a scope ("feed" or an intent id), a verdict,
-// and a closed-vocabulary reason ("" only for VERIFIED).
+// and a closed-vocabulary reason. For VERIFIED it is "", or on a grant the word
+// that says how much of it is bound (binding.go).
 type Finding struct {
 	Scope   string
 	Verdict Verdict
@@ -97,7 +99,7 @@ func trajectoryHash(recs []record) string {
 		h.Write([]byte{'\n'})
 	}
 	for _, r := range recs {
-		writeField(strconv.Itoa(r.IntentSeq))
+		writeField(strconv.FormatInt(r.IntentSeq, 10))
 		writeField(r.Type)
 		writeField(r.Detail)
 	}
@@ -106,12 +108,12 @@ func trajectoryHash(recs []record) string {
 
 // intField extracts a required integer-LITERAL field ("3", never "3.0" —
 // both twins reject non-integer literals identically) with a minimum value.
-func intField(m map[string]json.RawMessage, key string, min int) (int, bool) {
+func intField(m map[string]json.RawMessage, key string, min int64) (int64, bool) {
 	raw, ok := m[key]
 	if !ok {
 		return 0, false
 	}
-	n, err := strconv.Atoi(string(raw))
+	n, err := strconv.ParseInt(string(raw), 10, 64)
 	if err != nil || n < min {
 		return 0, false
 	}
@@ -126,7 +128,7 @@ func strField(m map[string]json.RawMessage, key string) (string, bool) {
 		return "", true
 	}
 	var s string
-	if err := json.Unmarshal(raw, &s); err != nil {
+	if err := json.Unmarshal(raw, &s); err != nil || string(raw) == "null" {
 		return "", false
 	}
 	return s, true
@@ -137,7 +139,7 @@ func strField(m map[string]json.RawMessage, key string) (string, bool) {
 // "unparseable", valid JSON with wrong field shapes is "bad-record".
 func parseLine(trimmed string) (record, bool, bool) { // (rec, parseOK, shapeOK)
 	var m map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(trimmed), &m); err != nil {
+	if err := json.Unmarshal([]byte(trimmed), &m); err != nil || m == nil {
 		return record{}, false, false
 	}
 	var r record
@@ -170,6 +172,31 @@ func parseLine(trimmed string) (record, bool, bool) { // (rec, parseOK, shapeOK)
 	return r, true, true
 }
 
+// maxDepth is how deep a line may be nested. A record is flat; the limit is for
+// members that a later gate may add, and keeps the answer from depending on how
+// deep a language's JSON reader goes.
+const maxDepth = 100
+
+func tooDeep(line string) bool {
+	depth, inText := 0, false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case inText && c == '\\':
+			i++
+		case c == '"':
+			inText = !inText
+		case inText:
+		case c == '{' || c == '[':
+			if depth++; depth > maxDepth {
+				return true
+			}
+		case c == '}' || c == ']':
+			depth--
+		}
+	}
+	return false
+}
+
 // parseFeed splits raw events.jsonl bytes into records, reproducing the §2.3
 // read tolerance exactly: lines split on '\n', trailing '\r'/'\n' trimmed,
 // blank lines skipped, a torn TRAILING line (nonblank, unparseable, no final
@@ -186,9 +213,14 @@ func parseFeed(raw []byte) ([]record, []Finding) {
 		}
 		lineno := idx + 1
 		tornTail := idx == len(lines)-1 // no final newline: a torn last write
-		r, parseOK, shapeOK := parseLine(trimmed)
+		deep := tooDeep(trimmed)
+		var r record
+		var parseOK, shapeOK bool
+		if !deep {
+			r, parseOK, shapeOK = parseLine(trimmed)
+		}
 		if !parseOK {
-			if tornTail {
+			if tornTail && !deep {
 				continue
 			}
 			findings = append(findings, Finding{"feed", Unverifiable, "unparseable-line:" + strconv.Itoa(lineno)})
@@ -213,11 +245,17 @@ func verifyIntent(id string, recs []record) Finding {
 
 	// 1. intent_seq contiguity: gap-free 0..n, no duplicates.
 	for i, r := range sorted {
-		if r.IntentSeq != i {
+		if r.IntentSeq != int64(i) {
 			if i > 0 && r.IntentSeq == sorted[i-1].IntentSeq {
-				return Finding{id, Refuted, "intent-seq-dup:" + strconv.Itoa(r.IntentSeq)}
+				return Finding{id, Refuted, "intent-seq-dup:" + strconv.FormatInt(r.IntentSeq, 10)}
 			}
 			return Finding{id, Refuted, fmt.Sprintf("intent-seq-gap:%d:%d", r.IntentSeq, i)}
+		}
+	}
+	// 1b. The file holds them in that order.
+	for i, r := range recs {
+		if r.IntentSeq != int64(i) {
+			return Finding{id, Refuted, "intent-seq-order:" + strconv.Itoa(i)}
 		}
 	}
 	// 2. DECLARED first, detail = intent id (the declaration binding).
@@ -237,7 +275,7 @@ func verifyIntent(id string, recs []record) Finding {
 	last := sorted[len(sorted)-1]
 	for _, r := range sorted[:len(sorted)-1] {
 		if r.TrajectoryHash != "" {
-			return Finding{id, Refuted, "hash-on-nonterminal:" + strconv.Itoa(r.IntentSeq)}
+			return Finding{id, Refuted, "hash-on-nonterminal:" + strconv.FormatInt(r.IntentSeq, 10)}
 		}
 	}
 	// 5. Terminal hash present (absence = pre-amendment or torn intent:
@@ -286,7 +324,8 @@ func verifyIntent(id string, recs []record) Finding {
 	if got := trajectoryHash(sorted); got != last.TrajectoryHash {
 		return Finding{id, Refuted, "hash-mismatch"}
 	}
-	return Finding{id, Verified, ""}
+	// 8. What the committed records say of each other.
+	return checkBinding(id, sorted)
 }
 
 // Verify runs the full §9.1 check set over raw events.jsonl bytes.
@@ -300,7 +339,7 @@ func Verify(raw []byte) Report {
 
 	// Global seq: strictly ascending, gap-free from 1, in file order.
 	for i, r := range recs {
-		if r.Seq != i+1 {
+		if r.Seq != int64(i+1) {
 			rep.Feed = append(rep.Feed, Finding{"feed", Refuted, fmt.Sprintf("seq-gap:%d:%d", r.Seq, i+1)})
 			break // one report; everything after the first gap is suspect
 		}
@@ -347,7 +386,7 @@ func Verify(raw []byte) Report {
 
 // Render prints the canonical report — the byte surface the twins are held
 // to: feed findings first, then one line per intent in first-appearance
-// order, then the RESULT line. LF line endings, no trailing spaces.
+// order, then the RESULT line. LF line endings; a reason stands as it is.
 func Render(rep Report) string {
 	var b strings.Builder
 	line := func(f Finding) {

@@ -1,6 +1,7 @@
 package planetable
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -8,7 +9,8 @@ import (
 )
 
 // TestASeedIsDeclaredOnceAcrossARestart: the gate's process learns at start
-// which intents its feed already holds. The feed it leaves verifies.
+// which intents its feed already holds, an older gate's among them. The feed it
+// leaves verifies.
 func TestASeedIsDeclaredOnceAcrossARestart(t *testing.T) {
 	gate := goBuild(t, "../core/cmd/server")
 	declare := goBuild(t, "../declarant/cmd/intent-declare")
@@ -22,6 +24,18 @@ func TestASeedIsDeclaredOnceAcrossARestart(t *testing.T) {
 		out, _ := run(t, declare, "-gate", g.url, "-seed", seed, "-spec-hash", hash,
 			"-scope", "per-actor", "-run", "run-1", "-tool", "sample.action", "-args", args)
 		return out
+	}
+
+	// The feed begins as a gate from before `BOUND` left it (CONTRACT.md §2.3).
+	old, err := os.ReadFile("../core/contract/feed/events-before-binding.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(p("data"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p("data/events.jsonl"), old, 0o600); err != nil {
+		t.Fatal(err)
 	}
 
 	g := startGate(t, gate, env...)
@@ -39,13 +53,16 @@ func TestASeedIsDeclaredOnceAcrossARestart(t *testing.T) {
 	if out := ask(g, "seed-1", `{"n":3}`); !strings.Contains(out, "class=SDK_BUG") {
 		t.Fatalf("same seed after a restart:\n%s", out)
 	}
+	if out := ask(g, "fixture-achieved", `{"n":4}`); !strings.Contains(out, "class=SDK_BUG") {
+		t.Fatalf("a seed that the older gate took:\n%s", out)
+	}
 	if out := ask(g, "seed-2", `{"n":3}`); !strings.Contains(out, "class=PROCEED") {
 		t.Fatalf("a new seed after a restart:\n%s", out)
 	}
 	g.stop()
 
 	want := mustRun(t, verify, p("data/events.jsonl"))
-	if !strings.Contains(want, "RESULT: VERIFIED intents=2 verified=2") {
+	if !strings.Contains(want, "RESULT: VERIFIED intents=9 verified=9") || strings.Count(want, " grant:unbound\n") != 2 || strings.Count(want, " grant:bound\n") != 2 {
 		t.Fatalf("Go verifier:\n%s", want)
 	}
 	t.Run("python twin", func(t *testing.T) {

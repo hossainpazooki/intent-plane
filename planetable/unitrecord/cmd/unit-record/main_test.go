@@ -151,6 +151,21 @@ func (w *world) grant(seq int, key, hash string) {
 	fmt.Fprintf(f, `{"seq":%d,"intent_seq":4,"intent_id":"i%d","type":"ACHIEVED","idempotency_key":%q,"intent_spec_hash":%q,"trajectory_hash":"t"}`+"\n", seq, seq, key, hash)
 }
 
+// bound appends a grant with its BOUND line before it.
+func (w *world) bound(seq int, key, hash, detail string) {
+	w.t.Helper()
+	line, err := json.Marshal(map[string]any{"seq": seq - 1, "intent_seq": 3, "intent_id": fmt.Sprintf("i%d", seq), "type": "BOUND", "detail": detail})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	feed, err := os.ReadFile(w.path("events.jsonl"))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.write("events.jsonl", string(feed)+string(line)+"\n")
+	w.grant(seq, key, hash)
+}
+
 // draws matches a line that would conclude something from what was printed.
 var draws = regexp.MustCompile(`(?i)\bstop|\bbecause\b|\bowner's\b|\bby (the|its) owner\b|\bwhy\b|\btherefore\b`)
 
@@ -298,6 +313,65 @@ func TestExplainAGrantedStep(t *testing.T) {
 
 	w.write("events.jsonl", `{"seq":1,"type":"ACHIEVED","idempotency_key":"k1","intent_spec_hash":"`+w.h1+`"}`+"\r\n"+`{"seq":2,"ty`)
 	w.has(w.explain(identified("k1", "")), `with key "k1": 1`, "feed line 2 does not parse")
+}
+
+func TestExplainABoundGrant(t *testing.T) {
+	w := newWorld(t)
+	digest, other := strings.Repeat("ab", 32), strings.Repeat("0", 64)
+	text := func(hash, unit, digest string) string {
+		return `{"binding_version":1,"intent_spec_hash":"` + hash + `","rule_artifact_hash":"","approving_keyid":"` + w.b.KeyID + `",` + unit + `,"action_digest":"` + digest + `"}`
+	}
+	unit := func(version, address, owner string) string {
+		return `"unit":"desk-1","unit_version":` + version + `,"unit_record":"` + address + `","owner_keyid":"` + owner + `"`
+	}
+	const same, another, none = "the store holds that record now", "the store holds another record", "the store holds no honored record"
+	const unread = "BOUND record that cannot be read"
+
+	w.bound(5, "k1", w.h1, text(w.h1, unit("1", w.address, w.owner.KeyID), digest))
+	out := w.explain(identified("k1", ""))
+	w.has(out, `approved with key "`+w.b.KeyID+`"`, `under unit "desk-1" version 1, record "`+w.address+`", owner "`+w.owner.KeyID+`"`,
+		`action digest "`+digest+`"`, same, "names unit desk-1 version 1")
+	w.lacks(out, "no BOUND record", "names another specification", another, none, unread)
+
+	w.bound(9, "k2", w.h1, text(w.h1, unit("1", other, w.owner.KeyID), ""))
+	out = w.explain(identified("k2", ""))
+	w.has(out, "the store holds another record for it now: "+w.address, "no digest of the action")
+	w.lacks(out, same, none)
+
+	w.bound(12, "k3", w.h1, text(w.h1, unit("7", other, w.owner.KeyID), ""))
+	w.has(w.explain(identified("k3", "")), none)
+
+	w.bound(15, "k4", w.plain, text(w.plain, `"unit":"","unit_version":0,"unit_record":"","owner_keyid":""`, digest))
+	out = w.explain(identified("k4", ""))
+	w.has(out, "under no unit", "names no unit")
+	w.lacks(out, same, another, none)
+
+	w.bound(18, "k5", w.h2, text(w.h1, unit("1", w.address, w.owner.KeyID), digest))
+	w.has(w.explain(identified("k5", "")), `names another specification: "`+w.h1+`"`)
+
+	good := text(w.h1, unit("1", w.address, w.owner.KeyID), digest)
+	for i, detail := range []string{"", good + "}", good + "x", `{"binding_version":1}`, strings.Replace(good, `"desk-1"`, `""`, 1)} {
+		key := fmt.Sprintf("bad%d", i)
+		w.bound(30+3*i, key, w.h1, detail)
+		w.has(w.explain(identified(key, "")), unread, "names unit desk-1 version 1")
+	}
+
+	// Another grant's BOUND record is not this one's, and neither is one that
+	// does not stand directly before it.
+	w.grant(60, "old", w.h1)
+	w.has(w.explain(identified("old", "")), "the grant has no BOUND record before it", "trajectory hash does not cover", "read and not verified")
+	w.write("events.jsonl", `{"seq":1,"intent_id":"i","type":"BOUND","detail":`+strconv.Quote(good)+`}`+"\n"+`{"seq":2,"intent_id":"i","type":"SCORED"}`+"\n"+
+		`{"seq":3,"intent_id":"i","type":"ACHIEVED","idempotency_key":"apart","intent_spec_hash":"`+w.h1+`"}`+"\n"+`{"seq":4,"intent_id":"i","type":"BOUND","detail":`+strconv.Quote(good)+`}`+"\n")
+	out = w.explain(identified("apart", ""))
+	w.has(out, "the grant has no BOUND record before it")
+	w.lacks(out, "approved with key")
+
+	// "Detail" is no member of a feed record.
+	w.write("events.jsonl", `{"seq":1,"intent_id":"i","type":"BOUND","detail":`+strconv.Quote(good)+`,"Detail":`+strconv.Quote(strings.Replace(good, w.b.KeyID, "somebody-else", 1))+`}`+"\n"+
+		`{"seq":2,"intent_id":"i","type":"ACHIEVED","idempotency_key":"cased","intent_spec_hash":"`+w.h1+`"}`+"\n")
+	out = w.explain(identified("cased", ""))
+	w.has(out, `approved with key "`+w.b.KeyID+`"`)
+	w.lacks(out, "somebody-else")
 }
 
 func TestExplainARefusedStep(t *testing.T) {

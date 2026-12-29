@@ -27,6 +27,7 @@ type Request struct {
 	IntentSpecHash   string          // content address of the attested payload
 	IdempotencyScope string          // carried data, not a keyspace partition — fold scope into the KEY (DeriveKey)
 	SpecEnvelope     json.RawMessage // optional §2.6 hybrid wire path
+	ActionDigest     string          // optional SHA-256 of the action's bytes, 64 lowercase hex: the key has to end in it (§2.2)
 }
 
 // wire mirrors the §2.2 DTO tags exactly. The server rejects unknown fields,
@@ -40,6 +41,7 @@ type wireRequest struct {
 	EpisodeSeed      string          `json:"episode_seed"`
 	IdempotencyKey   string          `json:"idempotency_key"`
 	RuleArtifactHash string          `json:"rule_artifact_hash,omitempty"`
+	ActionDigest     string          `json:"action_digest,omitempty"`
 	IntentSpecHash   string          `json:"intent_spec_hash"`
 	Spec             wireSpec        `json:"spec"`
 	SpecEnvelope     json.RawMessage `json:"spec_envelope,omitempty"`
@@ -52,6 +54,7 @@ func MarshalRequest(r Request) ([]byte, error) {
 		EpisodeSeed:      r.EpisodeSeed,
 		IdempotencyKey:   r.IdempotencyKey,
 		RuleArtifactHash: r.RuleArtifactHash,
+		ActionDigest:     r.ActionDigest,
 		IntentSpecHash:   r.IntentSpecHash,
 		Spec:             wireSpec{IdempotencyScope: r.IdempotencyScope},
 		SpecEnvelope:     r.SpecEnvelope,

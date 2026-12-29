@@ -5,7 +5,11 @@
 //
 //	intent-declare -gate http://127.0.0.1:8080 -seed run-42 -spec-hash <hex> \
 //	    (-key K [-scope per-actor] | -scope per-actor -run R -tool T -args '<canonical-json>') \
-//	    [-rule-hash H]
+//	    [-rule-hash H] [-action-digest D]
+//
+// -action-digest is the SHA-256 of the action's bytes, 64 lowercase hex digits.
+// The gate takes it only where the key ends in ':' and the same digits, as a
+// derived key does when -args is those bytes, and writes it into the grant.
 //
 // Prints one line:
 //
@@ -40,6 +44,7 @@ func main() {
 	tool := flag.String("tool", "", "tool name (key derivation)")
 	args := flag.String("args", "", "canonical action args (key derivation; caller-canonicalized bytes)")
 	ruleHash := flag.String("rule-hash", "", "optional rule artifact hash passthrough")
+	actionDigest := flag.String("action-digest", "", "optional SHA-256 of the action's bytes, 64 lowercase hex; the key has to end in it")
 	// ContinueOnError: by default the package exits 0 on -h, and 0 is a grant here.
 	flag.CommandLine.Init("intent-declare", flag.ContinueOnError)
 	if err := flag.CommandLine.Parse(os.Args[1:]); err != nil {
@@ -53,12 +58,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: intent-declare -gate URL -seed S -spec-hash H (-key K [-scope SC] | -scope SC -run R -tool T -args A)")
 		os.Exit(2)
 	}
+	given := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	if given["action-digest"] && *actionDigest == "" { // the grant would not name the action
+		fmt.Fprintln(os.Stderr, "intent-declare: -action-digest is given and empty")
+		os.Exit(2)
+	}
 	k := *key
 	if k == "" {
 		// A -scope or -args left out would make another key for the same action.
 		// Until 2026-12-28 it was taken as empty, so an empty one keeps that key.
-		given := map[string]bool{}
-		flag.Visit(func(f *flag.Flag) { given[f.Name] = true })
 		if *run == "" || *tool == "" || !given["scope"] || !given["args"] {
 			fmt.Fprintln(os.Stderr, "intent-declare: need -key, or all of -scope, -run, -tool and -args to derive one\n"+
 				"(an action declared before without -scope or -args keeps its key with an empty one: -scope= or -args=)")
@@ -72,6 +81,7 @@ func main() {
 		EpisodeSeed:      *seed,
 		IdempotencyKey:   k,
 		RuleArtifactHash: *ruleHash,
+		ActionDigest:     *actionDigest,
 		IntentSpecHash:   *specHash,
 		IdempotencyScope: *scope,
 	})

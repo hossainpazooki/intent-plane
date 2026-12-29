@@ -674,7 +674,8 @@ func TestDeterminismConditionalOnScores(t *testing.T) {
 
 	// Run A: forced scorer, PASS at both phases.
 	t.Setenv("INTENT_SCORER_URL", "")
-	tsA := boot(t, t.TempDir())
+	dirA, dirB := t.TempDir(), t.TempDir()
+	tsA := boot(t, dirA)
 	respA := tsA.postIntent(intentBody("seed-det", "key-det", tsA.attestVolatileAlpha(), "PASS", "PASS"))
 	eventsA := tsA.getEvents("?since=0").Events
 	tsA.close()
@@ -687,7 +688,15 @@ func TestDeterminismConditionalOnScores(t *testing.T) {
 	}))
 	defer srv.Close()
 	t.Setenv("INTENT_SCORER_URL", srv.URL)
-	tsB := boot(t, t.TempDir())
+	// The same approver: a grant names the key that approved its policy (§2.3).
+	key, err := os.ReadFile(filepath.Join(dirA, "attester.key.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirB, "attester.key.json"), key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tsB := boot(t, dirB)
 	respB := tsB.postIntent(intentBodyNoForce("seed-det", "key-det", tsB.attestVolatileAlpha()))
 	eventsB := tsB.getEvents("?since=0").Events
 

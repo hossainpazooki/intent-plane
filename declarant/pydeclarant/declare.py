@@ -40,13 +40,15 @@ class Request:
     intent_spec_hash: str = ""        # content address of the attested payload
     idempotency_scope: str = ""       # carried data; folded into the KEY, NOT a keyspace partition
     spec_envelope: object | None = None   # optional S2.6 hybrid path; mirrors Go json.RawMessage; None => omitted
+    action_digest: str = ""           # optional SHA-256 of the action's bytes, 64 lowercase hex: the key has to end in it (S2.2)
 
 
 def marshal_request(r: Request) -> bytes:
     """Mirror Go MarshalRequest: produce the exact wire bytes.
 
     Field order is load-bearing and mirrors Go wireRequest exactly:
-    episode_seed, idempotency_key, [rule_artifact_hash], intent_spec_hash,
+    episode_seed, idempotency_key, [rule_artifact_hash], [action_digest],
+    intent_spec_hash,
     spec (always present; inner idempotency_scope always present, even
     when ""), [spec_envelope] (always last, inlined raw JSON). Optional
     fields are OMITTED from the wire (Go `omitempty`), never emitted blank.
@@ -57,6 +59,8 @@ def marshal_request(r: Request) -> bytes:
     ordered["idempotency_key"] = r.idempotency_key
     if r.rule_artifact_hash != "":
         ordered["rule_artifact_hash"] = r.rule_artifact_hash
+    if r.action_digest != "":
+        ordered["action_digest"] = r.action_digest
     ordered["intent_spec_hash"] = r.intent_spec_hash
     ordered["spec"] = {"idempotency_scope": r.idempotency_scope}
     if r.spec_envelope is not None:

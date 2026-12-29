@@ -19,6 +19,7 @@ import (
 	"github.com/hossainpazooki/intent-plane/core/internal/intent"
 	"github.com/hossainpazooki/intent-plane/core/internal/lifecycle"
 	"github.com/hossainpazooki/intent-plane/core/internal/scoring"
+	"github.com/hossainpazooki/intent-plane/plane"
 )
 
 // Result is the terminal outcome of one authorization. Settlement is REMOVED
@@ -89,6 +90,21 @@ func (g *Gate) revokedRef(hash string) (string, bool) {
 	return g.revocations.RevokedRef(hash)
 }
 
+// bindingOf is what a grant of i is made under (CONTRACT.md §2.3): the hashes
+// and the digest i was declared with, and the names it was resolved with.
+func bindingOf(i intent.Intent) plane.Binding {
+	return plane.Binding{
+		IntentSpecHash:   i.IntentSpecHash,
+		RuleArtifactHash: i.RuleArtifactHash,
+		ApprovingKeyID:   i.Resolution.KeyID,
+		Unit:             i.Resolution.Unit,
+		UnitVersion:      i.Resolution.UnitVersion,
+		UnitRecord:       i.Resolution.UnitRecord,
+		OwnerKeyID:       i.Resolution.OwnerKeyID,
+		ActionDigest:     i.ActionDigest,
+	}
+}
+
 // Authorize drives the full lifecycle deterministically (CONTRACT.md §4.2, the
 // gate algorithm). It mirrors EVERY event to the durable
 // feed as it appends to the in-memory per-intent log, preserving the per-intent
@@ -112,7 +128,7 @@ func (g *Gate) revokedRef(hash string) (string, bool) {
 //     "<name>:<score>"; any not Pass -> FAILED_AT_DISPATCH
 //     "volatile-recheck:<name>". (b) reserve the idempotency key; collision ->
 //     FAILED_AT_DISPATCH "idempotency-collision"; success -> append
-//     IDEMPOTENCY_RESERVED.
+//     IDEMPOTENCY_RESERVED, then BOUND: what the grant is made under (§2.3).
 //  5. EMIT-ONLY authorize: append the single ACHIEVED event in-memory, compute
 //     the TrajectoryHash (which includes ACHIEVED, same value as slice 1), then
 //     feed.Append the ACHIEVED durable.Record carrying the four trace fields
@@ -433,6 +449,10 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 		return terminal(lifecycle.FailedAtDispatch, reason), nil
 	}
 	if err := emit("IDEMPOTENCY_RESERVED", string(i.IdempotencyKey)); err != nil {
+		return partial(), err
+	}
+	// Step 4c: the names the grant is bound to, under the trajectory hash.
+	if err := emit("BOUND", bindingOf(i).Text()); err != nil {
 		return partial(), err
 	}
 

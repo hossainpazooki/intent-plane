@@ -26,6 +26,15 @@ included: the gate answers a seed it has seen with a 400), the idempotency key a
 (`intent_spec_hash`), and optionally a `spec_envelope` (the hybrid wire path
 for attested specs). Criteria never ride the wire — the field does not exist.
 
+It can also supply `action_digest`, the SHA-256 of the action's canonical bytes,
+which is the digest that ends a derived key. The gate then answers `400` if the
+key does not end in `:` and the digest, or if the digest is empty or `null`. It
+gives it to the scorer with every question and writes it into the grant, so that
+a reader of the feed can say for which bytes the grant was made (`CONTRACT.md`
+§2.2, §2.3). Whether the scorer looked at those bytes is up to the scorer: the one
+in this repository does not. The LangChain, reporting and CDM adapters do not
+send it.
+
 ## The two disciplines the framework owns
 
 1. **Derive the idempotency key deterministically from the action's

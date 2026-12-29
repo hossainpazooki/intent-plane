@@ -42,7 +42,7 @@ var allowedProd = map[string][]string{
 	"core/internal/audit":         {},
 	"core/internal/contractcheck": {},
 	"core/internal/durable":       {},
-	"core/internal/gate":          {"core/internal/audit", "core/internal/durable", "core/internal/idempotency", "core/internal/intent", "core/internal/lifecycle", "core/internal/scoring"},
+	"core/internal/gate":          {"core/internal/audit", "core/internal/durable", "core/internal/idempotency", "core/internal/intent", "core/internal/lifecycle", "core/internal/scoring", "plane"},
 	"core/internal/idempotency":   {"core/internal/intent"},
 	"core/internal/intent":        {},
 	"core/internal/lifecycle":     {},

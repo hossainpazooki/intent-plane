@@ -35,15 +35,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/hossainpazooki/intent-plane/core/internal/durable"
 	"github.com/hossainpazooki/intent-plane/core/internal/gate"
@@ -71,11 +75,14 @@ type forceScore struct {
 }
 
 type intentRequest struct {
-	EpisodeSeed      string  `json:"episode_seed"`
-	IdempotencyKey   string  `json:"idempotency_key"`
-	RuleArtifactHash string  `json:"rule_artifact_hash"`
-	IntentSpecHash   string  `json:"intent_spec_hash"`
-	Spec             specDTO `json:"spec"`
+	EpisodeSeed      string `json:"episode_seed"`
+	IdempotencyKey   string `json:"idempotency_key"`
+	RuleArtifactHash string `json:"rule_artifact_hash"`
+	// ActionDigest is the SHA-256 of the action's bytes, read by actionDigest:
+	// a string here could not tell a null from a member that is left out.
+	ActionDigest   json.RawMessage `json:"action_digest"`
+	IntentSpecHash string          `json:"intent_spec_hash"`
+	Spec           specDTO         `json:"spec"`
 	// SpecEnvelope is the hybrid wire path: a full signed envelope, accepted
 	// iff it verifies against the trust root AND its hash is pinned in the
 	// store. Optional; the store path needs only intent_spec_hash.
@@ -144,6 +151,61 @@ func (f forceScorer) Score(_ context.Context, _ intent.Intent, c intent.Criterio
 	return scoring.Pass
 }
 
+// noMemberTwice refuses a declaration that has one of its members twice, in any
+// letter case (CONTRACT.md §2.2). The decoder would take the last, or the first
+// where the last is null, and say nothing. What is no object it leaves to it.
+func noMemberTwice(body []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	if start, err := dec.Token(); err != nil || start != json.Delim('{') {
+		return nil
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		member, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		name := foldName(member.(string))
+		if seen[name] {
+			return fmt.Errorf("%q stands twice", member)
+		}
+		seen[name] = true
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// foldName gives all spellings that the decoder takes for one member one text.
+func foldName(name string) string {
+	return strings.Map(func(c rune) rune {
+		for f := unicode.SimpleFold(c); f != c; f = unicode.SimpleFold(f) {
+			if f < c {
+				c = f
+			}
+		}
+		return c
+	}, name)
+}
+
+var digestRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// actionDigest reads a declaration's action_digest (CONTRACT.md §2.2). It is
+// optional. One that is there is 64 lowercase hex digits, and the key ends in
+// it as DeriveKey makes it: an empty or a null one would be a grant that does
+// not name the action its caller meant to name.
+func actionDigest(raw json.RawMessage, key string) (digest string, ok bool) {
+	if raw == nil {
+		return "", true
+	}
+	if err := json.Unmarshal(raw, &digest); err != nil {
+		return "", false
+	}
+	return digest, digestRe.MatchString(digest) && strings.HasSuffix(key, ":"+digest)
+}
+
 // --- handlers (closing over the boot-time shared stores) ---
 
 func handleHealthz(w http.ResponseWriter, _ *http.Request) {
@@ -162,7 +224,15 @@ func scorerFromEnv() *scoring.HTTPScorer {
 func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.Scorer, specs *plane.Store, allowForce bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req intentRequest
-		dec := json.NewDecoder(r.Body)
+		body, err := io.ReadAll(r.Body)
+		if err == nil {
+			err = noMemberTwice(body)
+		}
+		if err != nil {
+			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		dec := json.NewDecoder(bytes.NewReader(body))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&req); err != nil {
 			http.Error(w, "bad request: "+err.Error(), http.StatusBadRequest)
@@ -177,11 +247,19 @@ func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.
 			return
 		}
 
+		// Before anything is resolved, scored, reserved or written.
+		digest, ok := actionDigest(req.ActionDigest, req.IdempotencyKey)
+		if !ok {
+			http.Error(w, "bad request: action_digest has to be 64 lowercase hex digits, and idempotency_key has to end in ':' and the same digits", http.StatusBadRequest)
+			return
+		}
+
 		i := intent.Intent{
 			EpisodeSeed:      req.EpisodeSeed,
 			IdempotencyKey:   intent.IdempotencyKey(req.IdempotencyKey),
 			RuleArtifactHash: req.RuleArtifactHash,
 			IntentSpecHash:   req.IntentSpecHash,
+			ActionDigest:     digest,
 			Spec: intent.IntentSpecParams{
 				IdempotencyScope: req.Spec.IdempotencyScope,
 			},
@@ -196,6 +274,12 @@ func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.
 		switch res, err := specs.Resolve(req.IntentSpecHash, req.SpecEnvelope); {
 		case err == nil:
 			i.Resolution = intent.Resolution{Attested: true, Source: res.Source, KeyID: res.KeyID}
+			if res.Record != nil {
+				i.Resolution.Unit = res.Record.Payload.Unit
+				i.Resolution.UnitVersion = res.Record.Payload.Version
+				i.Resolution.UnitRecord = res.Record.Address
+				i.Resolution.OwnerKeyID = res.Record.Payload.OwnerKeyID
+			}
 			i.Spec.ActionClass = res.Payload.ActionClass
 			i.Spec.Posture = intent.Posture(res.Payload.Posture)
 			for _, c := range res.Payload.Criteria {

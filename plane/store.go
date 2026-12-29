@@ -144,11 +144,14 @@ func (s *Store) RevokedRef(hash string) (string, bool) {
 }
 
 // Resolution is what the gate receives for a declared intent: the verified
-// payload, where it came from, and which key attested it.
+// payload, where it came from, and which key attested it. Record is the unit
+// record that a unit specification resolved under, as it was read for that, and
+// nil for a specification of no unit.
 type Resolution struct {
 	Payload SpecPayload
 	Source  string // "store" | "wire"
 	KeyID   string
+	Record  *RecordView
 }
 
 // ErrUnattested means no verified, pinned spec exists for the claimed hash:
@@ -192,6 +195,7 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 		if err != nil {
 			return Resolution{}, ErrUnattested
 		}
+		var record *RecordView
 		if p.Unit != nil {
 			// Rows C2 and C3 (§2.6): a unit specification resolves only under
 			// the honored record of its unit and version, and only if that
@@ -200,8 +204,9 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			if err != nil || !slices.Contains(rec.Payload.Specs, hash) {
 				return Resolution{}, ErrUnattested
 			}
+			record = &rec
 		}
-		return Resolution{Payload: p, Source: "store", KeyID: keyid}, nil
+		return Resolution{Payload: p, Source: "store", KeyID: keyid, Record: record}, nil
 	}
 	// Wire path (hybrid): verified AND pinned, else unattested.
 	if len(wireEnv) > 0 && s.Pinned(hash) {

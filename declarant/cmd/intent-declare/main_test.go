@@ -153,20 +153,22 @@ func TestAGrantUnderAnotherStatusIsNoAnswer(t *testing.T) {
 	}
 }
 
-// What is declared is what was asked for: the key, the scope and the rule hash.
+// What is declared is what was asked for: the key, the scope, the rule hash and
+// the action's digest.
 func TestTheDeclarationIsWhatTheFlagsSay(t *testing.T) {
 	const args = `{"n":1}`
 	sum := sha256.Sum256([]byte(args))
 	empty := sha256.Sum256(nil)
 	for name, c := range map[string]struct {
-		flags            []string
-		key, scope, rule string
+		flags                    []string
+		key, scope, rule, digest string
 	}{
-		"a derived key":       {[]string{"-scope", "s", "-run", "r", "-tool", "t", "-args", args, "-rule-hash", "rh"}, "s:r:t:" + hex.EncodeToString(sum[:]), "s", "rh"},
-		"a key of the caller": {[]string{"-key", "k", "-scope", "s", "-rule-hash", "rh"}, "k", "s", "rh"},
-		"a key, no scope":     {[]string{"-key", "k"}, "k", "", ""},
+		"a derived key":       {[]string{"-scope", "s", "-run", "r", "-tool", "t", "-args", args, "-rule-hash", "rh"}, "s:r:t:" + hex.EncodeToString(sum[:]), "s", "rh", ""},
+		"a key of the caller": {[]string{"-key", "k", "-scope", "s", "-rule-hash", "rh"}, "k", "s", "rh", ""},
+		"a key, no scope":     {[]string{"-key", "k"}, "k", "", "", ""},
+		"a digest":            {[]string{"-key", "k", "-action-digest", "d"}, "k", "", "", "d"},
 		// the key that a call without -scope and -args had until 2026-12-28
-		"both empty": {[]string{"-scope=", "-run", "r", "-tool", "t", "-args="}, ":r:t:" + hex.EncodeToString(empty[:]), "", ""},
+		"both empty": {[]string{"-scope=", "-run", "r", "-tool", "t", "-args="}, ":r:t:" + hex.EncodeToString(empty[:]), "", "", ""},
 	} {
 		var got []byte
 		gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -174,7 +176,7 @@ func TestTheDeclarationIsWhatTheFlagsSay(t *testing.T) {
 			w.Write([]byte(`{"terminal":"ACHIEVED"}`))
 		}))
 		want, err := declarant.MarshalRequest(declarant.Request{EpisodeSeed: "seed-1", IdempotencyKey: c.key,
-			RuleArtifactHash: c.rule, IntentSpecHash: "h", IdempotencyScope: c.scope})
+			RuleArtifactHash: c.rule, ActionDigest: c.digest, IntentSpecHash: "h", IdempotencyScope: c.scope})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,6 +220,7 @@ func TestWrongUsageExitsTwoAndDeclaresNothing(t *testing.T) {
 		"help":                    append([]string{"-h"}, good...),
 		"one word more":           with("1}"),
 		"a word and a flag more":  with("1}", "-rule-hash", "x"),
+		"an empty digest":         with("-action-digest", ""),
 		"flags after --":          append([]string{"--"}, good...),
 		"-- and a flag more":      with("--", "-rule-hash", "x"),
 	}
