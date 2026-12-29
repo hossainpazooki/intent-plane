@@ -113,9 +113,10 @@ construction, not by assertion. The key's governance as a signed,
 expert-attested criterion lives in the attested spec payload
 (`CONTRACT.md` §2.6) — the gate consumes and enforces it.
 
-Both `FAILED` and `FAILED_AT_DISPATCH` guarantee **no `ACHIEVED` record
-exists** in the durable feed — so no consumer ever settles. The audit reading
-is unambiguous: a duplicate or drifted intent ⟹ **no value moved**.
+Both `FAILED` and `FAILED_AT_DISPATCH` leave **no `ACHIEVED` record for this
+declaration**, so no consumer settles it. After a duplicate, an earlier
+declaration may have been approved under the same key: the feed then holds its
+record, and does not say whether its action ran.
 
 ## Emit-and-observe
 
