@@ -224,6 +224,20 @@ request
 that a proxy delivers twice is authorized once and answered `400` the second
 time; a caller that sees only the second answer executes nothing.
 
+**The size of a declaration (2026-12-29).** The body has at most 1 MiB
+(1,048,576 bytes, counted as they are sent: the two clients do not write every
+character in the same number). A larger one is answered `400` before it is
+decoded: no record, no reserved key, no question to the scorer, and neither the
+seed nor the key is spent. It is not a `413`, because after any status but `200`
+and `400` both clients read the feed (§2.7), which has no record of a
+declaration that was not taken, and nothing would be decided; a proxy in front of
+the gate that answers `413` by itself brings that back. The gate reads such a
+body to its end before it answers, and holds no more of it than 1 MiB and one
+byte: a client that is still sending when a server stops reading can lose the
+answer. It has no limit on time: a caller that never stops sending holds one
+connection. A signed specification that is too large for `spec_envelope` goes
+into the gate's store, and the declaration names its hash (§2.6).
+
 **The action's digest (2026-12-29).** A declaration may carry `action_digest`,
 the SHA-256 of the bytes of the action, as 64 lowercase hex digits. Where it
 does, the idempotency key has to end in `:` and that digest, as `DeriveKey`

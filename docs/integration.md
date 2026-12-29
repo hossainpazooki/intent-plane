@@ -20,6 +20,9 @@ the terminal — no asynchronous state machine to build. Refusal reasons form a
 **contractually closed set** (`CONTRACT.md` §3.3 — adding a cause amends the
 table first), so the framework switches on stable strings and version skew
 fails loudly (`DisallowUnknownFields`: any speculative extra field is a 400).
+A declaration has at most 1 MiB, counted as it is sent; a larger one is a 400
+too (`SDKBug` in both clients), and spends nothing. A signed specification that does not fit into it goes
+into the gate's store, and the declaration names its hash.
 
 The declarant supplies: `episode_seed` (a new one for each declaration, a retry
 included: the gate answers a seed it has seen with a 400), the idempotency key and scope, the spec's content address

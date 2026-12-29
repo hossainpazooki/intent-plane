@@ -151,6 +151,24 @@ func (f forceScorer) Score(_ context.Context, _ intent.Intent, c intent.Criterio
 	return scoring.Pass
 }
 
+// maxDeclaration is the most bytes that a declaration's body can have
+// (CONTRACT.md §2.2).
+const maxDeclaration = 1 << 20
+
+// readDeclaration reads a body, and refuses one that is too large. Of that it
+// keeps nothing, and still reads it to its end: http.MaxBytesReader does not,
+// and a client that is sending when the connection closes can lose the 400.
+func readDeclaration(r io.Reader) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(r, maxDeclaration+1))
+	if err != nil || len(body) <= maxDeclaration {
+		return body, err
+	}
+	if _, err := io.Copy(io.Discard, r); err != nil {
+		return nil, err
+	}
+	return nil, fmt.Errorf("a declaration has at most %d bytes", maxDeclaration)
+}
+
 // noMemberTwice refuses a declaration that has one of its members twice, in any
 // letter case (CONTRACT.md §2.2). The decoder would take the last, or the first
 // where the last is null, and say nothing. What is no object it leaves to it.
@@ -224,7 +242,7 @@ func scorerFromEnv() *scoring.HTTPScorer {
 func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.Scorer, specs *plane.Store, allowForce bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req intentRequest
-		body, err := io.ReadAll(r.Body)
+		body, err := readDeclaration(r.Body)
 		if err == nil {
 			err = noMemberTwice(body)
 		}
