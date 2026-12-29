@@ -277,8 +277,8 @@ func TestExplainAGrantedStep(t *testing.T) {
 		t.Errorf("ALREADY_ACHIEVED printed something else:\n%s", again)
 	}
 	// So it is once the specification is revoked: the unit is still found.
-	w.revoke(w.b, w.h1, "")
-	w.has(w.explain(identified("k1", "")), "names unit desk-1 version 1", "Resolve answers: revoked", `reference "", signed by key "`+w.b.KeyID+`"`)
+	w.revoke(w.b, w.h1, "r")
+	w.has(w.explain(identified("k1", "")), "names unit desk-1 version 1", "Resolve answers: revoked", `reference "r", signed by key "`+w.b.KeyID+`"`)
 
 	w.has(w.explain(identified("k2", "")), "seq 9,", "names no unit")
 	w.has(w.explain(identified("twice", "")), `with key "twice": 2`, "seq 12,", "seq 15,")
@@ -380,7 +380,8 @@ func TestTheCommandOpensNoStoreFile(t *testing.T) {
 		imports = append(imports, path)
 	}
 	if want := []string{"bytes", "encoding/json", "errors", "fmt", "os", "regexp", "strings", "unicode/utf16",
-		"github.com/hossainpazooki/intent-plane/plane", "github.com/hossainpazooki/intent-plane/planetable/unitrecord"}; !reflect.DeepEqual(imports, want) {
+		"github.com/hossainpazooki/intent-plane/plane", "github.com/hossainpazooki/intent-plane/planetable/flags",
+		"github.com/hossainpazooki/intent-plane/planetable/unitrecord"}; !reflect.DeepEqual(imports, want) {
 		t.Errorf("the command imports\n %q\nwant\n %q", imports, want)
 	}
 	if files, err := filepath.Glob("*.go"); err != nil || !reflect.DeepEqual(files, []string{"main.go", "main_test.go"}) {

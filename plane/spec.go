@@ -273,12 +273,20 @@ type RevocationPayload struct {
 	Ref    string `json:"ref"`    // reason reference carried into `revoked:<ref>`
 }
 
-// ParseRevocationPayload parses verified tombstone payload bytes.
+// noReason is the reference read from a tombstone that was signed without one.
+const noReason = "no-reason-given"
+
+// ParseRevocationPayload parses verified tombstone payload bytes. A blank
+// reference is read as noReason and is not an error: RevokedRef ignores what
+// this refuses, so an error would lift the revocation.
 func ParseRevocationPayload(b []byte) (RevocationPayload, error) {
 	var p RevocationPayload
 	dec := jsonDecoderStrict(b)
 	if err := dec.Decode(&p); err != nil {
 		return RevocationPayload{}, fmt.Errorf("plane: revocation payload: %w", err)
+	}
+	if strings.TrimSpace(p.Ref) == "" {
+		p.Ref = noReason
 	}
 	return p, nil
 }

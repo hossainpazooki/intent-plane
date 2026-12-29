@@ -658,11 +658,17 @@ it is written), the specification is revoked with the reference `unreadable-tomb
 the dispatch edge. Before, the gate took such a file for no tombstone and granted. An envelope that parses and
 does not verify is ignored, as before (a file that holds the word `null` is read as one), and so is one whose
 signed payload is not of the form that `Revoke` files, one member more included, whoever signed it. No key is
-reserved, so the same call can be made again once the file reads or is gone. A tombstone has force at a gate
+reserved, so the same call can be made again once the file reads or is gone. **A tombstone whose reference is
+blank (2026-12-28)** revokes like any other, and its reference is read as `no-reason-given`. Before, a declaration
+under one with an empty reference was refused as `unevaluable:unattested-spec`, which hid that the specification
+had been revoked. The seats sign none any more. A tombstone has force at a gate
 only while a key that signed it is in that gate's trust root, and whoever can write the store's folder can
 replace or remove any file in it; the plane trusts that folder's writers.
 
-**The seats** (`planetable/control`): `attest-record` signs a record draft and refuses unless its key's id is
+**The seats** (`planetable/control`). Each subcommand takes its flags, each once and with a value. An argument it
+cannot pair, a flag it does not know, a flag given twice, a blank value and a missing flag (`promote`'s
+`-unit-version` can be left out) are refused before any key is read or file written (2026-12-28). Before, a misspelled `-ref`
+signed a revocation without a reason. `attest-record` signs a record draft and refuses unless its key's id is
 the draft's `owner_keyid`; `publish-record` calls `PublishRecord`; `stop` reads the honored record for a unit
 and version from the store, refuses unless its key's id is the record's `owner_keyid`, and takes each hash the
 record lists, in listed order. A hash whose tombstone carries a signature under the record's `owner_keyid` that
@@ -1235,7 +1241,7 @@ four append `UNEVALUABLE` only, before any lifecycle transition):
 | `unevaluable:invalid-posture` | the attested payload's `enforcement_posture` is neither `enforce` nor `shadow` — the zero value never silently becomes enforce |
 | `unevaluable:human-judgment:<name>` | the attested payload carries an unresolved deliberately-unquantified obligation; abstention is the plane working (P6) |
 | `unevaluable:empty-criteria`, `unevaluable:invalid-volatility:<name>` | thin-spec defense (§4.2 step 1b) — attestation does not launder vacuity |
-| `revoked:<ref>` | a verified tombstone existed at declaration (resolver or live checker) and the ref names it, or a file at its name could not be read (`unreadable-tombstone`, §2.6). Ordering: a revoked resolution WINS over unattested — collapsing it into `unevaluable:unattested-spec` would erase a fact the feed exists to witness (`TestRevokedResolutionWinsOverUnattested`) |
+| `revoked:<ref>` | a verified tombstone existed at declaration (resolver or live checker) and the ref names it, or a file at its name could not be read (`unreadable-tombstone`, §2.6); a blank ref is read as `no-reason-given`. Ordering: a revoked resolution WINS over unattested — collapsing it into `unevaluable:unattested-spec` would erase a fact the feed exists to witness (`TestRevokedResolutionWinsOverUnattested`) |
 
 ---
 
@@ -1626,7 +1632,8 @@ private-key operation; production-importable ONLY from `planetable/control`,
 attest-record/publish-record/stop), `planetable/authoring` (drafting chassis;
 holds no keys by import graph), `planetable/unitrecord` (the shape of a unit
 record's statement, and a read-only command; holds no keys by import graph),
-each importing only `plane` from the SDK.
+`planetable/flags` (how the three commands read their arguments), each importing
+only `plane` from the SDK or nothing.
 The core never imports an application package — applications depend on the
 SDK, never the reverse. The
 mechanical pin (`boundary_test.go`) is two-part and deliberately asymmetric:
@@ -1678,11 +1685,12 @@ actually have today (the core's own adjacency is pinned exactly by the table
 above, and `core/cmd/server` belongs to it, not here):
 
 - `planetable/authority` → `plane`
-- `planetable/control` → `plane`, `planetable/authority`
+- `planetable/flags` → — (leaf)
+- `planetable/control` → `plane`, `planetable/authority`, `planetable/flags`
 - `planetable/unitrecord` → `plane`
-- `planetable/unitrecord/cmd/unit-record` → `plane`, `planetable/unitrecord` (and
+- `planetable/unitrecord/cmd/unit-record` → `plane`, `planetable/flags`, `planetable/unitrecord` (and
   `planetable/authority` in `main_test.go` alone — a test edge, not a production one)
-- `planetable/authoring` → `plane`, `planetable/unitrecord`
+- `planetable/authoring` → `plane`, `planetable/flags`, `planetable/unitrecord`
 - `planetable` → `plane` (in `flow_test.go`; the folder itself holds test files
   only — a test edge, not a production one)
 

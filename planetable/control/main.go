@@ -31,6 +31,11 @@
 //	        -version <n>                         record owner's key; write on no other listed hash;
 //	                                             exit 0 only if every listed hash then carries a
 //	                                             tombstone that key signed
+//
+// Each subcommand takes the flags above, each once and with a value. An argument
+// it cannot pair, a flag it does not know, a flag given twice, a blank value and
+// a missing flag that is not in brackets are refused before any key is read or
+// file written.
 package main
 
 import (
@@ -43,6 +48,7 @@ import (
 
 	"github.com/hossainpazooki/intent-plane/plane"
 	"github.com/hossainpazooki/intent-plane/planetable/authority"
+	"github.com/hossainpazooki/intent-plane/planetable/flags"
 )
 
 func fail(err error) {
@@ -50,13 +56,18 @@ func fail(err error) {
 	os.Exit(1)
 }
 
-// args parses "-k v" pairs after the subcommand.
-func args(argv []string) map[string]string {
-	m := map[string]string{}
-	for i := 0; i+1 < len(argv); i += 2 {
-		m[argv[i]] = argv[i+1]
-	}
-	return m
+// required holds the flags each subcommand takes, all of them. promote takes
+// -unit-version beside them, for a unit specification.
+var required = map[string][]string{
+	"keygen":         {"-key"},
+	"root":           {"-key", "-out"},
+	"attest":         {"-key", "-draft", "-out"},
+	"publish":        {"-root", "-store", "-env"},
+	"revoke":         {"-key", "-root", "-store", "-hash", "-ref"},
+	"promote":        {"-key", "-draft", "-out"},
+	"attest-record":  {"-key", "-draft", "-out"},
+	"publish-record": {"-root", "-store", "-env"},
+	"stop":           {"-key", "-root", "-store", "-unit", "-version"},
 }
 
 func loadRoot(path string) plane.TrustRoot {
@@ -221,7 +232,18 @@ func main() {
 	if len(os.Args) < 2 {
 		fail(fmt.Errorf("usage: control <keygen|root|attest|publish|revoke|promote|attest-record|publish-record|stop> ..."))
 	}
-	a := args(os.Args[2:])
+	names, known := required[os.Args[1]]
+	if !known {
+		fail(fmt.Errorf("unknown subcommand %q", os.Args[1]))
+	}
+	var optional []string
+	if os.Args[1] == "promote" {
+		optional = []string{"-unit-version"}
+	}
+	a, err := flags.Pair(os.Args[2:], names, optional)
+	if err != nil {
+		fail(fmt.Errorf("%s: %w", os.Args[1], err))
+	}
 	switch os.Args[1] {
 
 	case "keygen":
@@ -372,8 +394,5 @@ func main() {
 		if err := stop(kf, store, a["-unit"], number(a, "-version")); err != nil {
 			fail(err)
 		}
-
-	default:
-		fail(fmt.Errorf("unknown subcommand %q", os.Args[1]))
 	}
 }

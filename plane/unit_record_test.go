@@ -222,7 +222,8 @@ func TestTombstoneOfNamesASignerOfWhatRevokedRefVerified(t *testing.T) {
 		ref  string
 	}{
 		{"a verified tombstone", tomb(key, h, "r"), true, "r"},
-		{"a verified tombstone with an empty reference", tomb(key, h, ""), true, ""},
+		{"a verified tombstone with an empty reference", tomb(key, h, ""), true, "no-reason-given"},
+		{"a verified tombstone with a blank reference", tomb(key, h, " \t"), true, "no-reason-given"},
 		{"signed by a key outside the root", tomb(stranger, h, "r"), false, ""},
 		{"naming another hash", tomb(key, other, "r"), false, ""},
 		{"another payload type", specType, false, ""},

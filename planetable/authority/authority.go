@@ -16,8 +16,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/hossainpazooki/intent-plane/plane"
 )
@@ -116,8 +118,12 @@ func (kf KeyFile) Attest(payload []byte) (plane.Envelope, string, error) {
 	return env, plane.SpecHash(payload), nil
 }
 
-// RevocationTombstone signs a revocation of the given spec hash.
+// RevocationTombstone signs a revocation of the given spec hash. It refuses a
+// blank ref: the reason goes into the feed with every refusal it causes.
 func (kf KeyFile) RevocationTombstone(hash, ref string) (plane.Envelope, error) {
+	if strings.TrimSpace(ref) == "" {
+		return plane.Envelope{}, errors.New("authority: a revocation needs a reason")
+	}
 	payload, err := json.Marshal(plane.RevocationPayload{Revoke: hash, Ref: ref})
 	if err != nil {
 		return plane.Envelope{}, err

@@ -77,21 +77,25 @@ func (kf testKeyFile) TrustRootJSON() ([]byte, error) {
 }
 
 func (kf testKeyFile) Attest(payload []byte) (plane.Envelope, string, error) {
+	env, err := kf.sign(plane.PayloadType, payload)
+	return env, plane.SpecHash(payload), err
+}
+
+func (kf testKeyFile) sign(payloadType string, payload []byte) (plane.Envelope, error) {
 	rawPriv, err := base64.StdEncoding.DecodeString(kf.Private)
 	if err != nil {
-		return plane.Envelope{}, "", err
+		return plane.Envelope{}, err
 	}
-	sig := ed25519.Sign(ed25519.PrivateKey(rawPriv), plane.PAE(plane.PayloadType, payload))
-	env := plane.Envelope{
-		PayloadType: plane.PayloadType,
+	sig := ed25519.Sign(ed25519.PrivateKey(rawPriv), plane.PAE(payloadType, payload))
+	return plane.Envelope{
+		PayloadType: payloadType,
 		Payload:     base64.StdEncoding.EncodeToString(payload),
 		Signatures: []plane.Signature{{
 			KeyID:        kf.KeyID,
 			Sig:          base64.StdEncoding.EncodeToString(sig),
 			KeyAuthority: kf.KeyAuthority,
 		}},
-	}
-	return env, plane.SpecHash(payload), nil
+	}, nil
 }
 
 // testServer is one booted server instance: the mux over the shared boot-time

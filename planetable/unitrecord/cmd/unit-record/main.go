@@ -38,6 +38,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/hossainpazooki/intent-plane/plane"
+	"github.com/hossainpazooki/intent-plane/planetable/flags"
 	"github.com/hossainpazooki/intent-plane/planetable/unitrecord"
 )
 
@@ -60,44 +61,13 @@ func main() {
 	default:
 		fail(fmt.Errorf("unknown subcommand %q", os.Args[1]))
 	}
-	a, err := flags(os.Args[2:], names)
+	a, err := flags.Pair(os.Args[2:], names, nil)
 	if err != nil {
 		fail(fmt.Errorf("%s: %w", os.Args[1], err))
 	}
 	if err := command(a); err != nil {
 		fail(err)
 	}
-}
-
-// flags pairs a command's arguments with their values. The command takes every
-// name in names and nothing else: whatever is missing, cannot be paired or is
-// not known is an error, so that a slip of the hand is not answered as if the
-// store had been asked something else.
-func flags(args, names []string) (map[string]string, error) {
-	known := map[string]bool{}
-	for _, name := range names {
-		known[name] = true
-	}
-	a := map[string]string{}
-	for i := 0; i < len(args); i += 2 {
-		flag := args[i]
-		if !known[flag] {
-			return nil, fmt.Errorf("unknown argument %+q: want %s, each with a value", flag, strings.Join(names, ", "))
-		}
-		if i+1 == len(args) || known[args[i+1]] {
-			return nil, fmt.Errorf("%s has no value", flag)
-		}
-		if _, given := a[flag]; given {
-			return nil, fmt.Errorf("%s is given twice", flag)
-		}
-		a[flag] = args[i+1]
-	}
-	for _, name := range names {
-		if a[name] == "" {
-			return nil, fmt.Errorf("%s is missing", name)
-		}
-	}
-	return a, nil
 }
 
 // reader prints what one spec store answers.

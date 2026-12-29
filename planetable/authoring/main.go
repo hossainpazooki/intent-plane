@@ -31,8 +31,8 @@
 // must sign it. Both are drafts like any other: this role still holds no keys.
 //
 // Each command takes the flags above, each once and with a value. An argument
-// it cannot pair, a flag it does not know and a flag given twice are refused
-// before any file is written.
+// it cannot pair, a flag it does not know, a flag given twice, a blank value and
+// a missing flag that is not in brackets are refused before any file is written.
 //
 // Source shape (strict-decoded):
 //
@@ -54,11 +54,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/hossainpazooki/intent-plane/plane"
+	"github.com/hossainpazooki/intent-plane/planetable/flags"
 	"github.com/hossainpazooki/intent-plane/planetable/unitrecord"
 )
 
@@ -99,36 +99,15 @@ func main() {
 		fail(fmt.Errorf("usage: authoring draft -source <policy.json> -out <draft.json> [-posture shadow|enforce] [-unit <name> -unit-version <n>]\n" +
 			"       authoring record -unit <name> -version <n> -owner <keyid> -specs <hash,...> -statement <statement.json> -out <record.json>"))
 	}
-	command, known := draftSpec, []string{"-source", "-out", "-posture", "-unit", "-unit-version"}
+	command, required, optional := draftSpec, []string{"-source", "-out"}, []string{"-posture", "-unit", "-unit-version"}
 	if os.Args[1] == "record" {
-		command, known = draftRecord, []string{"-unit", "-version", "-owner", "-specs", "-statement", "-out"}
+		command, required, optional = draftRecord, []string{"-unit", "-version", "-owner", "-specs", "-statement", "-out"}, nil
 	}
-	a, err := flags(os.Args[2:], known)
+	a, err := flags.Pair(os.Args[2:], required, optional)
 	if err != nil {
 		fail(fmt.Errorf("%s: %w", os.Args[1], err))
 	}
 	command(a)
-}
-
-// flags pairs a command's arguments with their values. Whatever it cannot pair
-// or the command does not know is an error, so that a slip of the hand does not
-// draft something else than what was asked for.
-func flags(args, known []string) (map[string]string, error) {
-	a := map[string]string{}
-	for i := 0; i < len(args); i += 2 {
-		flag := args[i]
-		if !slices.Contains(known, flag) {
-			return nil, fmt.Errorf("unknown argument %+q: want %s, each with a value", flag, strings.Join(known, ", "))
-		}
-		if i+1 == len(args) || slices.Contains(known, args[i+1]) {
-			return nil, fmt.Errorf("%s has no value", flag)
-		}
-		if _, given := a[flag]; given {
-			return nil, fmt.Errorf("%s is given twice", flag)
-		}
-		a[flag] = args[i+1]
-	}
-	return a, nil
 }
 
 // number reads a flag that holds a unit version. An absent flag, and a number

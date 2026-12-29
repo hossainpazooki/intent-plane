@@ -83,7 +83,7 @@ intent-plane/
 ├── CONTRACT.md   # Current contract for the code
 ├── core/         # Go gate, Python scorer, wire and feed fixtures
 ├── plane/        # Signed envelopes, specification store and resolver (verification only)
-├── planetable/   # Plane table seats (authoring/, control/, authority/) and unitrecord/
+├── planetable/   # Plane table seats (authoring/, control/, authority/), unitrecord/ and flags/
 ├── verifier/     # Audit package in Go, cmd/intent-verify and pyverifier/
 ├── declarant/    # Platform package in Go, cmd/intent-declare and pydeclarant/ with adapters
 ├── docs/         # Overview, architecture, assurance, integration and decision records
