@@ -382,9 +382,19 @@ func failedWrite(t *testing.T, mode int) {
 		}
 		s.f = file
 		null.Close()
+		if _, held := s.reserved["failed"]; held {
+			t.Fatal("the running store holds a key whose write failed")
+		}
 		if _, err := file.WriteString(line[:n]); err != nil { // the part that reached the file
 			t.Fatal(err)
 		}
+		// The failed key at a start: taken if its whole line stands in the file,
+		// with or without its line end.
+		again := mustOpen(t, dir)
+		if _, held := again.reserved["failed"]; held != (n >= len(line)-1) {
+			t.Errorf("%d of %d bytes: a start takes the failed key: %v", n, len(line), held)
+		}
+		again.Close()
 		for _, key := range []intent.IdempotencyKey{"next", "last"} {
 			if !s.Reserve("intent-2", key) {
 				t.Fatalf("%d bytes: %q is refused after the failed write", n, key)

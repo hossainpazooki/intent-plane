@@ -119,8 +119,9 @@ func (s *Store) Close() error {
 //
 // On a durable store, a successful Reserve appends {"key":..,"id":..} and
 // fsyncs BEFORE returning ok=true. A collision or empty key never writes to
-// disk. A durable write/fsync failure is fail-closed: the key is NOT reserved
-// and Reserve returns ok=false.
+// disk. A durable write/fsync failure is fail-closed: Reserve returns ok=false,
+// and the key is not reserved in this process. If the whole line stands in the
+// file at the next start, it is reserved from then on.
 func (s *Store) Reserve(id string, key intent.IdempotencyKey) (ok bool) {
 	if key == "" {
 		return false

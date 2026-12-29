@@ -2081,11 +2081,14 @@ func (s *Store) Reserve(id string, key intent.IdempotencyKey) (ok bool)
 On a durable store, `Reserve` takes the mutex, checks the map, and on a fresh
 non-empty key appends the line, `Sync()`s, then inserts into the map and returns
 `ok=true`. **A collision or empty key must never write to disk.** A durable
-write/fsync failure is fail-closed: the key is NOT reserved and `Reserve`
-returns `ok=false`. A part of its line can stand in the file, so the next
-reservation starts on a line of its own; joined to that part it would be lost at a
-restart, and its key could be granted twice. `OpenStore` reads a line of any
-length, since `Reserve` writes one.
+write/fsync failure is fail-closed: `Reserve` returns `ok=false`, and the key is
+not reserved in the running gate. The gate answers `idempotency-collision` to that
+declaration too, though no action was granted. Where the whole line stands in the
+file at the next start, with or without its line end, the key is reserved from
+then on, and a declaration that uses it is refused. A part of the line can stand
+there too, so the next reservation starts on a line of its own; joined to that
+part it would be lost at a restart, and its key could be granted twice.
+`OpenStore` reads a line of any length, since `Reserve` writes one.
 
 ```go
 package adapter // core/internal/adapter — TEST-ONLY
