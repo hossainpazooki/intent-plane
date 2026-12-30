@@ -81,6 +81,7 @@ No route requires authentication. The team running the gate restricts access.
 | To gate | Use |
 |---|---|
 | A LangChain tool with a pydantic argument schema | `gate_tool` in `declarant/pydeclarant/langchain_adapter.py` |
+| A coded tool of a neuro-san network | `gate_coded_tool` in `neuro_san_adapter.py` |
 | A regulatory report | `gate_submission` in `reporting_adapter.py` |
 | A CDM `WorkflowStep` as a Python dictionary | `gate_cdm_event` in `cdm_adapter.py` |
 | Anything else | The Go or Python client, or `POST /v2/intents` |
@@ -89,13 +90,13 @@ The Python client and adapters are not published as a package. Copy the `declara
 
 ### Limits of the adapters
 
-- **Which LangChain tools work.** Only tools with a pydantic argument schema and a body that works, sync or async, and not all of those; `CONTRACT.md` §2.7 lists the exceptions. Tools from an MCP server through LangChain's MCP adapter and neuro-san's own tools do not work: `gate_tool` refuses them. A tool whose body always fails can be approved, and then fails.
-- **What a criterion can check.** For LangChain tools, the code behind a criterion can read a call's arguments, if you [switch it on](docs/integration.md#rules-on-a-calls-arguments). Whether it checks them is up to that code and your policy. With the reporting and CDM adapters it cannot read what a report or a step contains. With the Go or Python client you can hand the bytes over yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check) does.
+- **Which LangChain tools work.** Only tools with a pydantic argument schema and a body that works, sync or async, and not all of those; `CONTRACT.md` §2.7 lists the exceptions. Tools from an MCP server through LangChain's MCP adapter and the tools that neuro-san makes itself do not work: `gate_tool` refuses them. A neuro-san tool that you write yourself can be [gated from inside](docs/integration.md#neuro-san-gate-a-coded-tool), if each request brings an ID for its operation. A tool whose body always fails can be approved, and then fails.
+- **What a criterion can check.** For LangChain tools, and neuro-san tools gated from inside, the code behind a criterion can read a call's arguments, if you [switch it on](docs/integration.md#rules-on-a-calls-arguments). Whether it checks them is up to that code and your policy. With the reporting and CDM adapters it cannot read what a report or a step contains. With the Go or Python client you can hand the bytes over yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check) does.
 - **Whoever can read the feed can test guesses.** The feed holds the keys of approved and shadow calls. The adapters end a key in a plain hash of the call's arguments or of the report's identifiers, so simple values can be found by trying. Reading the feed needs no authentication.
 
 ## Status
 
-**Built, test-grade:** the gate, policy signing, the Go and Python verifiers and clients, the three adapters, and unit records. All keys are test keys. Every signature made with a key generated here includes `key_authority: "test"`. The gate reads its trusted keys once, when it starts, and any of them can sign or revoke any policy. Whoever can write to the policy store's folder can remove a revocation.
+**Built, test-grade:** the gate, policy signing, the Go and Python verifiers and clients, the four adapters, and unit records. All keys are test keys. Every signature made with a key generated here includes `key_authority: "test"`. The gate reads its trusted keys once, when it starts, and any of them can sign or revoke any policy. Whoever can write to the policy store's folder can remove a revocation.
 
 **Not built:** signing the feed, separating roles by workload identity, and exporting traces. The [assurance map](docs/assurance.md) gives each claim with the test or limit behind it.
 
@@ -117,7 +118,7 @@ go build ./... && go vet ./... && go test ./... -count=1
 core/scorer/.venv/Scripts/python -m pytest verifier/pyverifier declarant/pydeclarant
 ```
 
-Some tests are skipped: LangChain's without `langchain-core`, the comparison with CDM's own types, and the scorer's tests that need a separate package. No test runs the Python client or the Python scorer against the gate as a program of its own. The repository has no CI.
+Some tests are skipped: LangChain's without `langchain-core`, neuro-san's without `neuro-san`, the comparison with CDM's own types, and the scorer's tests that need a separate package. No test runs the Python client or the Python scorer against the gate as a program of its own. The repository has no CI.
 
 ## Repository guide
 

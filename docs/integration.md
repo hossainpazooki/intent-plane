@@ -113,7 +113,7 @@ redirects. Until 2026-12-27 the Go client also followed them on an
 
 For LangChain runtimes the embedding discipline ships pre-wired
 (`declarant/pydeclarant/langchain_adapter.py`, optional — it imports
-`langchain_core`, the one sanctioned exception to pydeclarant's stdlib-only
+`langchain_core`, with neuro-san's below the exception to pydeclarant's stdlib-only
 rule; `declare.py`, `client.py`, and `gating.py` are stdlib-only):
 
 ```python
@@ -313,6 +313,106 @@ Both SDK clients are bounded by default (30s; the Python client's bound is on
 each wait and not on the whole call); an unbounded
 client is an explicit opt-in (Go: supply your own `http.Client`; Python:
 `timeout=None`), never something you inherit by forgetting a parameter.
+
+## neuro-san: gate a coded tool
+
+`gate_tool` refuses the tools that neuro-san makes for its agents. A coded tool is your
+own code, and can ask the gate itself. Write the action as a LangChain tool, and
+`gate_coded_tool` (`declarant/pydeclarant/neuro_san_adapter.py`, optional) makes the class
+for the network:
+
+```python
+from langchain_core.tools import StructuredTool
+from pydantic import BaseModel
+
+from client import Client
+from neuro_san_adapter import gate_coded_tool
+
+
+class ExportArgs(BaseModel):
+    table: str
+    rows: int
+    note: str | None = None  # neuro-san gives None for what the model leaves out
+
+
+async def export(table, rows, note):
+    return "exported %d rows of %s" % (rows, table)
+
+
+Export = gate_coded_tool(
+    StructuredTool.from_function(coroutine=export, name="export", description="Exports rows.",
+                                 args_schema=ExportArgs),
+    Client("http://127.0.0.1:8080"),
+    intent_spec_hash=SPEC_HASH,
+    scope="per-actor",
+)
+```
+
+The network names the class, here from a module `shop`. What it fixes in `args` replaces
+what the model says, in a nested object entry by entry:
+
+```hocon
+{
+    "name": "export",
+    "function": {
+        "description": "Exports rows of the clients' table.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "rows": {"type": "int", "description": "How many rows."},
+                "note": {"type": "string", "description": "What they are for."}
+            },
+            "required": ["rows"]
+        }
+    },
+    "class": "shop.Export",
+    "args": {"table": "clients"}
+}
+```
+
+Whoever sends the request gives it an id:
+
+```python
+request = {
+    "user_message": {"type": "HUMAN", "text": "Export the rows for the third quarter."},
+    "sly_data": {"operation_id": "export-for-q3"},
+}
+```
+
+- **The id names the operation.** When a model fails, neuro-san starts its agent again, and
+  the call comes a second time. Under the same id it is refused (`ALREADY_RESERVED`), and
+  the action does not run twice. Send the same id when you send a request again, and a new
+  one for a new operation. No other caller should use the same. Without an id every call is
+  refused. It must not have a colon, and should hold nothing private: it is a part of the
+  key, which the gate's open feed shows.
+- **Another network has to be let have it.** The agent that calls the other network needs
+  `"allow": {"to_downstream": {"sly_data": ["operation_id"]}}`.
+- **A misspelt name in `args` is not noticed.** `"row": 500` fixes nothing: the model's
+  `rows` runs, and is keyed as it is. For a value that has to hold, leave the argument
+  out of `parameters` and give it no default in the schema, as `table` here. If its name
+  is misspelt then, every call is refused.
+- **A `maximum` or an `enum` in `parameters` holds nothing.** neuro-san looks there only
+  for what is required and for its type. Put a limit into `ExportArgs`, or into a rule.
+- **The options are those of `gate_tool`** without `run_id`. With `hand_over` your
+  [rules](#rules-on-a-calls-arguments) see the arguments after the network has fixed its
+  own. An action that has begun goes on when neuro-san's time limit for the agent is over,
+  as [above](#when-the-caller-of-a-gated-tool-leaves).
+- **Names that you cannot use.** An argument named `origin` or `origin_str` is refused when
+  the class is made, since neuro-san fills these in itself.
+- **The model is told of a refusal**, with the consequences
+  [above](#handing-a-refusal-to-the-model). If it words its call otherwise after a
+  restart, that is another action, and can run. So offer it few arguments with free
+  text: `note` is one.
+- **What is not gated.** Any tool of the network that does not use the module. And the
+  action is not given `sly_data`: what it takes from elsewhere is in no key, and no rule
+  sees it. `CONTRACT.md` §2.7 lists what else this does not hold off.
+
+**One class for one tool.** Two tools of a network that name the same class are one to the
+gate: an equal call through the second is refused. Make a class for each, from LangChain
+tools with different names.
+
+A client that asks neuro-san for all messages sees a call that runs announced three times.
+It runs once.
 
 ## Regulatory reporting (stdlib-only)
 

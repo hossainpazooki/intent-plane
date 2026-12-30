@@ -957,8 +957,8 @@ is caller guidance layered on top of it.
 `declarant/` (Go, the reference) and `declarant/pydeclarant/` (Python twin,
 mirroring the `verifier/pyverifier/` precedent; its core modules
 `declare.py` and `client.py` are stdlib-only — the
-ONE exception in the tree is the optional LangChain adapter below, which
-imports `langchain_core`). Both are held
+exceptions in the tree are two optional adapters below: LangChain's, which
+imports `langchain_core`, and neuro-san's on top of it). Both are held
 to the same frozen golden request bytes
 (`request-golden.json` and `request-golden-action-digest.json` in
 `declarant/testdata/`), the same total classification
@@ -1256,6 +1256,86 @@ cancelled, and the answer to the declaration can be lost. The key stays
 reserved then, so a retry is refused. It covers the arguments that the body is
 given, for one call. What the body makes of them, or repeats inside, the plane does
 not see.
+
+**Coded tools of neuro-san (`neuro_san_adapter.py`, 2026-12-30).** `gate_tool`
+refuses the tools that neuro-san makes itself (above). A coded tool, whose code is its
+author's, can ask the gate from inside. `gate_coded_tool(tool, client, **options)` makes
+a class that a network names as a tool's `class`. `tool` is a LangChain tool as
+`gate_tool` takes it, and the options are those of `gate_tool` without `run_id`. The
+module imports `neuro_san.interfaces.coded_tool` and nothing else of neuro-san's. It is
+a second exception to the stdlib-only rule, optional as the first: its tests skip
+visibly without neuro-san. They were run with 0.7.32.
+
+neuro-san makes an object of the class for each call. The object takes the run from the
+caller, `sly_data["operation_id"]`, gates the tool with `gate_tool` under that run, and
+calls it. What is said above of a gated LangChain tool that is called from an event loop
+holds for it, a caller that leaves included: neuro-san's own time limit for an agent is
+one. Beside that:
+
+- **The arguments are the ones after the network's.** A network can fix arguments, and
+  they replace the model's, in a nested object entry by entry. That is done before the
+  object is called. So the key, the text for the scorer and the action hold the fixed
+  ones. For an argument that the network offers and neither requires nor fixes, and that
+  the model leaves out, neuro-san gives `None`, also where the network's `parameters`
+  name a `default`. A schema that does not take `None` there refuses the call.
+- **The caller's id is the run.** When a model fails, neuro-san starts its agent again,
+  and the same call comes a second time. Under the same id it is the same action and is
+  refused, also where an agent above was started again. A new id is a new action. The id
+  is a text of printable characters, is not blank and has no `:`, which parts the key. It
+  is taken as it stands: two callers that send the same id with the same arguments ask for
+  one action, and the second is refused. neuro-san keeps `sly_data` out of its chat, but
+  this id is a part of the key, and the feed shows keys to whoever reads it (§2.1).
+  Without such an id nothing is declared, nothing runs, and the model is told why.
+- **The schema tells the tool's arguments from the others.** neuro-san adds arguments of
+  its own. The object hands on what stands under the name or an alias of one of the
+  schema's fields, and drops the rest. So what the tool does not have reaches no key, no
+  scorer and no action, whether the schema forbids, ignores or allows more. It is
+  dropped without a word, since a name that the network misspells cannot be told from
+  one of neuro-san's: the model's value then runs, and is keyed and handed over as what
+  it is. That goes for the arguments; what stands inside one is up to the schema. A name
+  that only a validator of the schema reads is dropped too. Where the model and the
+  network give one argument under two of its names, the schema decides which holds.
+- **An argument named `origin` or `origin_str`, by an alias too, is refused when the
+  class is made.** neuro-san fills these in where a call leaves them out, and with
+  another number after a restart: one action would have two keys. What else it adds are
+  objects, which no key can hold. Where one of those stands in for an argument of its
+  name and JSON would have to hold it, the call is refused before any declaration.
+- **The arguments are copied.** The calls of one request share what the network fixes. An
+  action that changed it would change the next call, and its key.
+- **There is no second way in.** neuro-san calls `invoke` where `async_invoke` raises
+  `NotImplementedError`. The object's `invoke` runs nothing and raises, and that error,
+  the action's own included, leaves the object as a `RuntimeError`.
+- **What the model is told.** neuro-san gives it the text of the error. A refusal's text
+  has the class, the reason and what may be tried again, and no argument. Where the
+  arguments do not fit the schema, it names the arguments and the kinds of the errors
+  and not the values, since the model may not know what the network fixed. The same
+  words come where the action itself raises an error of pydantic's, unless the tool
+  handles it (LangChain's `handle_validation_error`): then the model gets what the tool
+  makes of it. Where the model leaves out an argument that the network's `parameters`
+  require, or gives one of another type, neuro-san refuses before it calls the object,
+  and quotes what the model sent. It does not look at a `maximum` or an `enum` there:
+  such a limit belongs in the tool's schema or in a rule. A validator of the schema that
+  raises an error which is not pydantic's, such as a `KeyError`, goes through with its
+  text.
+- **Refused when the class is made:** all that `gate_tool` refuses at wrapping, what is
+  no LangChain tool, a coded tool included, and `run_id` as an option. A subclass that
+  has an `async_invoke` or an `invoke` of its own is refused when it is made, since it
+  would go round the gate. That is for a slip: a class that is meant to go round it, by
+  an `__init__` for one, can.
+
+**What this does not hold off.** The first two are **FAIL-OPEN**: one action can run twice.
+
+- A model that words its call otherwise after a restart makes a second action.
+- A tool in the same network can write another id into `sly_data`. The call after that is
+  a new action.
+- A tool that does not use the module is not gated, and a network can name such a tool.
+- Two equal calls in one request are one action: the second is refused. So it is where
+  they go through two tools of the network that name one class: the key has the name of
+  the LangChain tool, and not the network's.
+- The id stops at the border of another network, unless the calling network lets it
+  through (`allow.to_downstream.sly_data`). Without it the call there is refused.
+- The action is given its arguments and not `sly_data`. What it takes from elsewhere is in
+  no key, and no rule sees it.
 
 **Regulatory-reporting adapter (2026-08-21).** `declarant/pydeclarant/reporting_adapter.py`
 gates an agent's regulatory-report SUBMISSIONS. It is stdlib-only (no
@@ -1943,7 +2023,7 @@ first made, not a re-run.
 | 13 | Refusal-hash commitment: the terminal-position record of EVERY completed authorization carries `trajectory_hash`, it recomputes from the per-intent records, and no non-terminal record carries one. | `go test ./core/internal/gate -run TerminalHash` — drive one intent per terminal class (ACHIEVED, SHADOW_RECORDED, criteria-FAILED, volatile-recheck, idempotency-collision, and a step-1 refusal) and assert the hash placement + recompute. Mutant: stamp the hash one event early. |
 | 14 | Verifier twins agree and are non-vacuous: Go and Python produce byte-identical reports on the frozen feed fixtures, `VERIFIED` on the good fixture, `REFUTED` on the tampered one. | §9 feed-fixture tests green in BOTH lanes against the SAME bytes. Mutant: the tampered fixture IS the standing mutant — one flipped detail byte must refute. |
 | 15 | Declarant discipline (§2.7): the SDK marshals exactly the declarant-owned §2.2 fields (golden request bytes), `force_scores` exists in no declarant type, terminal classification is total with a fail-closed `Unknown`, and the 500 edge consults the per-intent feed before deciding. | `go test ./declarant/... -count=1` — golden-bytes marshal test; classification table test covering every §3.2/§3.3 cause class AND an out-of-vocabulary reason; an `httptest` 500-edge test proving the feed consult precedes the decision; the exits of the built `intent-declare` against a stand-in gate, 0 only on a grant answered to that call (`TestExitIsZeroOnlyOnAGrantAnsweredToThisCall`). Mutant: drop the `Unknown` fallback (default to retry) → classification test red. Redirect rule (2026-08-20): a 301/302/303 answer to a declaration is NOT followed in either client — a test in each lane answers the declaration POST with a 3xx pointing at a second origin that serves an `ACHIEVED`-shaped 200, and asserts the outcome is NOT a Proceed and that the second origin received no declaration body. Mutant: allow redirects again ⇒ that test goes red. What was green over the redirect-following clients was the PRE-EXISTING suite, which asserted nothing about a 3xx at all — which is how the hole shipped. Python twin (2026-08-18): `python -m pytest declarant/pydeclarant` — the SAME golden bytes byte-compared, the same classification totality incl. out-of-vocabulary, and an in-process-HTTP 500-edge call-order proof. |
-| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other terminal — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal; the tool is handed, once, the arguments that were checked and keyed; a tool that cannot be gated so is refused at wrapping, and a call that the adapter sees leave out a default which may be new each time is refused before any declaration; called from an event loop, no action begins once the adapter has heard that its caller has left, one that has begun goes on to its end or its limit, and one that is not known to have ended is recorded as unknown (2026-12-29); where a hand-over is given, nothing is declared unless it took the arguments (2026-12-30). §2.7 lists what is refused, what this does not hold off, what the adapter does not see, and where one action still makes two keys. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a converting validator and an alias run with the value the ungated tool gets; each refusal at wrapping, and a left-out fresh default, nested ones included, with no POST observed; some limits of §2.7 pinned as they are; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`; for both kinds of body, a caller that leaves before, during and after the gate's answer, one, two and three cancels, the limit, and a gated tool inside another (`test_langchain_async.py`), and a scorer that is down, full, too old or silent leaves nothing declared (`test_hand_over.py`). Mutants: make the adapter execute on `Indeterminate` → the call-count test goes red; apply the schema a second time, or drop a refusal → its test goes red. |
+| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other terminal — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal; the tool is handed, once, the arguments that were checked and keyed; a tool that cannot be gated so is refused at wrapping, and a call that the adapter sees leave out a default which may be new each time is refused before any declaration; called from an event loop, no action begins once the adapter has heard that its caller has left, one that has begun goes on to its end or its limit, and one that is not known to have ended is recorded as unknown (2026-12-29); where a hand-over is given, nothing is declared unless it took the arguments (2026-12-30); a coded tool of neuro-san's that `gate_coded_tool` made asks the gate with the arguments that the network has fixed and under the caller's id, so that a call repeated after a restart is refused, and without an id nothing is declared (2026-12-30). §2.7 lists what is refused, what this does not hold off, what the adapter does not see, and where one action still makes two keys. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a converting validator and an alias run with the value the ungated tool gets; each refusal at wrapping, and a left-out fresh default, nested ones included, with no POST observed; some limits of §2.7 pinned as they are; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`; for both kinds of body, a caller that leaves before, during and after the gate's answer, one, two and three cancels, the limit, and a gated tool inside another (`test_langchain_async.py`), and a scorer that is down, full, too old or silent leaves nothing declared (`test_hand_over.py`). For neuro-san its own session, networks written for the test and a scripted model (`test_neuro_san_adapter.py`, skipped VISIBLY where `neuro_san` is absent): fixed arguments, restarts of the agent and of the one above, a call from code, the time limit, each kind of wrong id. Mutants: make the adapter execute on `Indeterminate` → the call-count test goes red; apply the schema a second time, or drop a refusal → its test goes red. |
 | 18 | Reporting adapter fail-closed and content-blind (§2.7): `gate_submission` invokes the caller's `submit()` ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises `IntentRefused` with `submit` never called; the key is a function of the report's regulatory IDENTITY alone — two submissions with the same identity and DIFFERENT content derive ONE key and the second is refused `ALREADY_RESERVED` against a key-aware gate, while two identities differing only in `rule_set`, `as_of`, `event_ref`, or `prior_ref` derive different keys; a non-keyed discriminator that is non-empty, an unknown action type, or an empty base field is refused BEFORE any declaration POST; an erasure declares under the action type's own spec hash; `reconcile` recomputes keys from a submission log and reports exactly the bijection defects. | `python -m pytest declarant/pydeclarant` — the refusal matrix incl. an out-of-vocabulary terminal; a same-identity/different-content pair against the KEY-AWARE double (`_Script(key_aware=True)`) asserting one key, `ALREADY_RESERVED`, and a submit count of exactly 1; mirrored negative controls for each keyed discriminator; a strictness battery in which each unkeyable identity is refused with its reason named, and zero POSTs asserted for each of them and for an action type that has no spec; a spec-mapping pin asserting the POSTed `intent_spec_hash` for `EROR`; a batch test with an unkeyable middle record (two POSTs, three outcomes, order preserved); reconcile fixtures for each defect class. Mutants: execute `submit()` on `Indeterminate` ⇒ the refusal matrix goes red; include the non-keyed discriminator in the canonical payload instead of refusing ⇒ the strictness battery goes red; drop `rule_set` or `prior_ref` from the payload ⇒ its negative control goes red; declare before the identity is checked ⇒ the strictness battery goes red. |
 | 19 | Maker-checker chassis, end to end: authoring pins every provision to the sha256 of its EXACT source passage and defaults a new draft to SHADOW; the attested bytes are the executed bytes — the envelope payload is byte-identical to the draft file, its hash IS the content address, and store resolution returns that same payload; promotion is a NEW artifact, never an edit in place, and leaves the shadow artifact untouched; revocation is scoped to exactly one content address, so a promoted sibling still resolves. | `go test -count=1 ./planetable` — `flow_test.go` builds the REAL seat binaries and execs them as an operator would (author → keygen → root → attest → publish → promote → revoke; no production code is imported from the two `package main` seats), asserting each refusal edge at the point in the chain where it naturally occurs: keygen refuses overwrite right after keygen, wrong-root publish right after publish, double promotion right after promote. Non-vacuity: three plant-red runs recorded when the claim was first written (2026-08-12) — a defect injected into a temp copy, this test watched to fail; they have NOT been re-run since, and green-on-first-run alone proves nothing. |
 | 20 | Name rules are enforced at parse (§2.6, 2026-09-22): a criterion or human-judgment name that is empty, contains `:`, or repeats within its list is refused by `ParseSpecPayload`, and therefore by every seal point that calls it — `control attest`, `Store.Publish`, `Store.Resolve` — and by the authoring chassis before a draft is written. Zero criteria still parse (thinness stays the gate's refusal, step 1b). | `go test ./plane -run TestParseSpecPayloadNameRules` (six refusals, two parses); `go test ./planetable/authoring` (`TestDraftRefusesDuplicateCriterionName` execs the real seat binary and asserts no file is written). Mutant: delete the `validateNames` call ⇒ both go red. Consequence for pre-rule payloads: resolve returns `ErrUnattested` ⇒ `unevaluable:unattested-spec` (fail-closed). |
