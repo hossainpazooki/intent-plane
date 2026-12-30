@@ -327,59 +327,27 @@ func (s *Store) StoredUnit(hash string) (unit UnitRef, named bool, err error) {
 	return *p.Unit, true, nil
 }
 
-// TombstoneOf returns the reference of the verified tombstone for hash and the
-// key id of one signer, the first whose signature verifies. It finds one exactly
-// when RevokedRef finds a verified one, and adds only that key id. A tombstone
-// it cannot read it does not find, where RevokedRef answers revoked.
+// TombstoneOf returns the reference of a verified tombstone for hash and the
+// key id of one signer: in the shared file the first whose signature verifies,
+// in a key's own file that key. It finds one exactly when RevokedRef finds a
+// verified one, the same, and adds only that key id. A tombstone it cannot read
+// it does not find, where RevokedRef answers revoked.
 func (s *Store) TombstoneOf(hash string) (ref, keyid string, ok bool) {
-	if !hashRe.MatchString(hash) {
-		return "", "", false
-	}
-	raw, err := os.ReadFile(s.path(hash, ".revoked.json"))
-	if err != nil {
-		return "", "", false
-	}
-	var tomb Envelope
-	if err := json.Unmarshal(raw, &tomb); err != nil {
-		return "", "", false
-	}
-	payload, keyid, err := tomb.Verify(s.root, RevocationPayloadType)
-	if err != nil {
-		return "", "", false
-	}
-	rp, err := ParseRevocationPayload(payload)
-	if err != nil || rp.Revoke != hash {
-		return "", "", false
-	}
-	return rp.Ref, keyid, true
+	ref, keyid, state := s.firstTombstone(hash)
+	return ref, keyid, state == TombstoneCounts
 }
 
-// TombstoneBy returns the reference of the tombstone for hash if that tombstone
-// carries a signature under keyid that verifies with the key the trust root
-// holds for that id. A tombstone may carry several signatures, and TombstoneOf
+// TombstoneBy returns the reference of a tombstone for hash that the key which
+// the trust root holds as keyid signed, in the shared file under that id, or in
+// the key's own file. A tombstone may carry several signatures, and TombstoneOf
 // names only the first signer it can check, so whether one key signed is asked
 // here. A tombstone it cannot read it does not find.
 func (s *Store) TombstoneBy(hash, keyid string) (ref string, ok bool) {
-	if !hashRe.MatchString(hash) {
-		return "", false
+	if ref, state := s.SharedTombstoneBy(hash, keyid); state == TombstoneCounts {
+		return ref, true
 	}
-	raw, err := os.ReadFile(s.path(hash, ".revoked.json"))
-	if err != nil {
-		return "", false
-	}
-	var tomb Envelope
-	if err := json.Unmarshal(raw, &tomb); err != nil || tomb.PayloadType != RevocationPayloadType {
-		return "", false
-	}
-	payload, err := tomb.PayloadBytes()
-	if err != nil || !tomb.signedBy(s.root, keyid, payload) {
-		return "", false
-	}
-	rp, err := ParseRevocationPayload(payload)
-	if err != nil || rp.Revoke != hash {
-		return "", false
-	}
-	return rp.Ref, true
+	ref, state := s.OwnTombstone(hash, keyid)
+	return ref, state == TombstoneCounts
 }
 
 // PayloadUnit says what the store's own envelope at hash shows by its bytes.

@@ -96,7 +96,7 @@ The Python client and adapters are not published as a package. Copy the `declara
 
 ## Status
 
-**Built, test-grade:** the gate, policy signing, the Go and Python verifiers and clients, the four adapters, and unit records. All keys are test keys. Every signature made with a key generated here includes `key_authority: "test"`. The gate reads its trusted keys once, when it starts, and any of them can sign or revoke any policy. Whoever can write to the policy store's folder can remove a revocation.
+**Built, test-grade:** the gate, policy signing, the Go and Python verifiers and clients, the four adapters, and unit records. All keys are test keys. Every signature made with a key generated here includes `key_authority: "test"`. The gate reads its trusted keys once, when it starts, and any of them can sign or revoke any policy. Whoever can write to the policy store's folder can remove a revocation. Once every gate and command is [newer than v0.1.1](#updating-from-v011-or-earlier), revoking with one key does not take away another key's revocation.
 
 **Not built:** signing the feed, separating roles by workload identity, and exporting traces. The [assurance map](docs/assurance.md) gives each claim with the test or limit behind it.
 
@@ -104,9 +104,19 @@ The Python client and adapters are not published as a package. Copy the `declara
 
 A unit is a set of policies under one name and version. Its record is signed, lists the policies, and names the key that answers for them. It does not show who holds that key.
 
-With that key, one `stop` command revokes the listed policies one after another. It succeeds only when every one of them carries that key's revocation. Another command starts from a CDM step that the bridge returned on approval. It names the unit record that the approval was made under and says whether the store still holds that record.
+With that key, one `stop` command revokes the listed policies one after another. It succeeds only when that key's own files hold its revocation of every one of them. Another command starts from a CDM step that the bridge returned on approval. It names the unit record that the approval was made under and says whether the store still holds that record.
 
-The claims and their limits are in `CONTRACT.md` §2.6 and §5.4, claims 22 and 24, and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md). The idea of a unit, and of naming who answers for it, is from "The Unit of Governance: Mapping Accountability for Agentic AI" (World Economic Forum, December 2026, p. 5). No conformance with it is claimed.
+The claims and their limits are in `CONTRACT.md` §2.6 and §5.4, claims 22, 24 and 25, and in [`docs/unit-record-probes.md`](docs/unit-record-probes.md). The idea of a unit, and of naming who answers for it, is from "The Unit of Governance: Mapping Accountability for Agentic AI" (World Economic Forum, December 2026, p. 5). No conformance with it is claimed.
+
+### Updating from v0.1.1 or earlier
+
+For each policy, each key's revocation now has a file of its own in the policy store, beside the one file that all keys share. Older gates and commands know only the shared file, so the order matters:
+
+1. Update every gate.
+2. Update the commands.
+3. Repeat each `stop` at once, and each `revoke` with the key that made it. Do not wait until the old commands are gone: until you repeat a stop, an old command with another key can still replace it, and a gate that does not trust that key then approves again.
+
+If you go back to an older gate, it can approve requests under a policy that was stopped, because it does not read the new files.
 
 ## Run the tests
 

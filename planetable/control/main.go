@@ -15,8 +15,8 @@
 //	root    -key <path> -out <path>              write the trust-root file for a key
 //	attest  -key <path> -draft <path> -out <p>   sign a draft spec payload into an envelope
 //	publish -root <path> -store <dir> -env <p>   verify + publish an envelope into the spec store
-//	revoke  -key <path> -root <path> -store <d>  sign + install a revocation tombstone
-//	        -hash <spec-hash> -ref <reason>
+//	revoke  -key <path> -root <path> -store <d>  sign + file a revocation tombstone; one that the
+//	        -hash <spec-hash> -ref <reason>      key's own file holds already is kept
 //	promote -key <path> -draft <path> -out <p>   re-attest a draft with enforcement_posture
 //	                                             flipped shadow->enforce (a NEW artifact with a
 //	                                             NEW hash: promotion is an authority act)
@@ -28,9 +28,11 @@
 //	        -env <p>
 //	stop    -key <path> -root <path>             revoke the specifications of that unit and version
 //	        -store <dir> -unit <name>            that its record lists, one tombstone each, with the
-//	        -version <n>                         record owner's key; write on no other listed hash;
-//	                                             exit 0 only if every listed hash then carries a
-//	                                             tombstone that key signed
+//	        -version <n>                         record owner's key; keep one that key signed for a
+//	                                             hash the store cannot show; write on no other
+//	                                             listed hash; exit 0 only if for every listed hash
+//	                                             a tombstone that key signed is in its own file
+//	                                             then, and a file at the name all keys share
 //
 // Each subcommand takes the flags above, each once and with a value. An argument
 // it cannot pair, a flag it does not know, a flag given twice, a blank value and
@@ -123,108 +125,134 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 	p.Unit.Version = next
 }
 
+// sayShared prints a line where the shared file can be read and holds no
+// tombstone for hash by the command's key. No command replaces what stands
+// there, so a gate that reads that file alone may not see the key's tombstone.
+func sayShared(hash string, shared plane.TombstoneState) {
+	if shared == plane.TombstoneOther {
+		fmt.Printf("the shared file for %s holds no tombstone by this key, and was left as it is; a gate of v0.1.1 or earlier reads that file alone\n", hash)
+	}
+}
+
 // stop revokes the specifications of unit and version that their honored record
 // lists, each by a tombstone whose reference is the record's address. It is as
 // many tombstones as that takes, one after another, not one act: a declaration
 // under a hash not yet reached, or one the gate last asked about before its
 // tombstone landed, can still be granted.
 //
-// It asks of each hash whether the record's owner signed its tombstone, not
-// whether the store answers revoked: that answer may rest on a key a gate does
-// not hold. What it asks rests on the trust root this command was given too,
-// on the key that root holds under the owner's id. A tombstone the owner
-// signed earlier stays as it is, with its own reference.
+// It signs only where the stored payload names unit and version. Such a
+// specification resolves only under an honored record for that unit and version
+// that lists it, and a gate that honors this record holds a key under the
+// owner's id: where that is this command's key, the owner's tombstone has force
+// there. A tombstone that the owner signed earlier is kept as it is, with its
+// own reference, also where the store cannot show the payload; for such a hash
+// it signs nothing. For a listed hash whose payload names no unit, or another
+// unit or version, it writes nothing at all.
 //
-// Otherwise it writes only where the stored payload names unit and version. Such
-// a specification resolves only under an honored record for that unit and
-// version that lists it, and a gate that honors this record holds a key under
-// the owner's id: where that is this command's key, the owner's tombstone has
-// force there. Any other file at that tombstone's name is replaced, and what a
-// verified tombstone for that hash said is printed first, because the store
-// keeps no copy.
-//
-// A listed hash whose payload names no unit, or another unit or version, does
-// not rest on this record, and one whose payload the store cannot show may not:
-// replacing another key's tombstone there could lift a revocation. Each is
-// named and left alone, and keeps the exit from zero unless the owner's
-// tombstone already stands on it. Stop never writes on the first kind, since
-// the hash fixes the payload: while such a hash lacks the owner's tombstone, no
-// repeat of stop exits zero. The second may be a specification of this unit:
-// once the store shows it, it can resolve until stop is run again.
+// It exits zero only if a last look finds, for every listed hash, a tombstone by
+// the owner in the owner's own file, which no other key's command touches, and a
+// file at the shared name, which is all that an older gate reads. Whether the
+// store answers revoked is not asked: that may rest on a key a gate does not
+// hold.
 func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) error {
 	rec, err := store.Record(unit, version)
 	if err != nil {
 		return err
 	}
-	if kf.KeyID != rec.Payload.OwnerKeyID {
-		return fmt.Errorf("stop: key %s is not the record's owner_keyid %q", kf.KeyID, rec.Payload.OwnerKeyID)
+	owner := rec.Payload.OwnerKeyID
+	if kf.KeyID != owner {
+		return fmt.Errorf("stop: key %s is not the record's owner_keyid %q", kf.KeyID, owner)
 	}
 	own := plane.UnitRef{Name: unit, Version: version}
-	var ownSpecs []string
+	var ownSpecs, others, notShown []string
 	for _, hash := range rec.Payload.Specs {
 		names, named, shown := store.PayloadUnit(hash)
-		if shown && named && names == own {
-			ownSpecs = append(ownSpecs, hash)
-		}
-		if ref, ok := store.TombstoneBy(hash, rec.Payload.OwnerKeyID); ok {
-			fmt.Printf("already revoked by the owner %s (ref %q)\n", hash, ref)
-			continue
-		}
+		ref, before := store.OwnTombstone(hash, owner)
 		switch {
 		case !shown:
-			fmt.Printf("nothing written for %s: the store cannot show that it is a specification of unit %s version %d\n", hash, unit, version)
-			continue
-		case !named:
-			fmt.Printf("nothing written for %s: its payload names no unit, and this stop is for unit %s version %d\n", hash, unit, version)
-			continue
-		case names != own:
-			fmt.Printf("nothing written for %s: its payload names unit %s version %d, and this stop is for unit %s version %d\n",
-				hash, names.Name, names.Version, unit, version)
-			continue
-		}
-		tomb, err := kf.RevocationTombstone(hash, rec.Address)
-		if err == nil {
-			if ref, keyid, ok := store.TombstoneOf(hash); ok {
-				fmt.Printf("replacing the tombstone on %s signed by %s (ref %q)\n", hash, keyid, ref)
+			notShown = append(notShown, hash)
+		case named && names == own:
+			ownSpecs = append(ownSpecs, hash)
+		default:
+			others = append(others, hash)
+			switch {
+			case before == plane.TombstoneCounts:
+				fmt.Printf("already revoked by the owner %s (ref %q)\n", hash, ref)
+			case !named:
+				fmt.Printf("nothing written for %s: its payload names no unit, and this stop is for unit %s version %d\n", hash, unit, version)
+			default:
+				fmt.Printf("nothing written for %s: its payload names unit %s version %d, and this stop is for unit %s version %d\n",
+					hash, names.Name, names.Version, unit, version)
 			}
-			_, err = store.Revoke(tomb)
-		}
-		if err != nil {
-			// Go on with the rest; the read-back below decides the exit.
-			fmt.Fprintf(os.Stderr, "control: stop: %s: %v\n", hash, err)
 			continue
 		}
-		fmt.Printf("revoked %s (ref %q)\n", hash, rec.Address)
+		ref, found, err := store.KeepTombstone(hash, owner)
+		signed := err == nil && !found && shown
+		if signed {
+			var tomb plane.Envelope
+			if tomb, err = kf.RevocationTombstone(hash, rec.Address); err == nil {
+				var stands plane.RevocationPayload
+				stands, err = store.Revoke(tomb)
+				ref = stands.Ref
+			}
+		}
+		switch {
+		case err != nil:
+			// Go on with the rest; the last look below decides the exit.
+			fmt.Fprintf(os.Stderr, "control: stop: %s: %v\n", hash, err)
+		case signed && ref == rec.Address:
+			fmt.Printf("revoked %s (ref %q)\n", hash, ref)
+		case signed || before == plane.TombstoneCounts: // signed: another command with this key was first
+			fmt.Printf("already revoked by the owner %s (ref %q)\n", hash, ref)
+		case found:
+			fmt.Printf("kept the owner's earlier revocation of %s in its own file (ref %q)\n", hash, ref)
+		default:
+			fmt.Printf("nothing written for %s: the store cannot show that it is a specification of unit %s version %d\n", hash, unit, version)
+		}
 	}
 	var lacking, ownLacking []string
 	for _, hash := range rec.Payload.Specs {
-		if _, ok := store.TombstoneBy(hash, rec.Payload.OwnerKeyID); !ok {
-			lacking = append(lacking, hash)
-			if slices.Contains(ownSpecs, hash) {
-				ownLacking = append(ownLacking, hash)
-			}
+		_, inOwn := store.OwnTombstone(hash, owner)
+		_, inShared := store.SharedTombstoneBy(hash, owner)
+		if inOwn != plane.TombstoneCounts && slices.Contains(ownSpecs, hash) {
+			ownLacking = append(ownLacking, hash)
 		}
+		if inOwn == plane.TombstoneCounts && inShared != plane.TombstoneAbsent {
+			sayShared(hash, inShared)
+			continue
+		}
+		lacking = append(lacking, hash)
+		what, next := "no tombstone by the record's owner is found", "repeat the stop"
+		switch {
+		case slices.Contains(others, hash):
+			next = "it is not of this unit and version: revoke it by its hash with the owner's key"
+		case slices.Contains(notShown, hash) && inOwn != plane.TombstoneCounts && inShared != plane.TombstoneCounts:
+			next = "revoke this hash with the owner's key (control revoke) and repeat the stop; do not put the specification back first"
+		}
+		switch {
+		case inOwn == plane.TombstoneCounts:
+			what = "no file is at the shared name, which is all that a gate of v0.1.1 or earlier reads"
+		case inOwn == plane.TombstoneUnreadable:
+			what = "what stands in the owner's own file cannot be read"
+		case inShared == plane.TombstoneCounts:
+			what = "the owner's tombstone stands in the shared file alone, where an older command can replace it"
+		}
+		fmt.Printf("not secured: %s: %s; %s\n", hash, what, next)
 	}
-	// Said apart from the exit. A listed hash that lacks the owner's tombstone
-	// keeps that from zero. Stop mends that for a hash of this unit and version,
-	// whose write failed or whose tombstone was lost, when a run writes it;
-	// never for one whose payload names no unit, or another unit or version,
-	// since it never writes there; and for one the store cannot show, only once
-	// the store shows a payload that names this unit and version and stop is
-	// run again.
+	// Said apart from the exit, of the owner's own files alone.
 	switch {
 	case len(ownSpecs) == 0:
 		fmt.Printf("no listed hash is shown to be a specification of unit %s version %d\n", unit, version)
 	case len(ownLacking) > 0:
-		fmt.Printf("listed specifications shown to be of unit %s version %d that carry no tombstone by the record's owner: %s\n",
+		fmt.Printf("listed specifications shown to be of unit %s version %d that are not revoked in the owner's own file: %s\n",
 			unit, version, strings.Join(ownLacking, ", "))
 	default:
-		fmt.Printf("every listed specification shown to be of unit %s version %d carries a tombstone by the record's owner\n", unit, version)
+		fmt.Printf("every listed specification shown to be of unit %s version %d is revoked in the owner's own file\n", unit, version)
 	}
 	if len(lacking) > 0 {
-		return fmt.Errorf("stop: no tombstone by the record's owner on %s", strings.Join(lacking, ", "))
+		return fmt.Errorf("stop: not secured: %s", strings.Join(lacking, ", "))
 	}
-	fmt.Printf("every specification record %s lists carries a tombstone by its owner %s\n", rec.Address, rec.Payload.OwnerKeyID)
+	fmt.Printf("every specification record %s lists is revoked in the own file of its owner %s\n", rec.Address, owner)
 	return nil
 }
 
@@ -338,7 +366,13 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		fmt.Printf("revoked %s (ref %s)\n", rp.Revoke, rp.Ref)
+		if rp.Ref != a["-ref"] {
+			fmt.Printf("already revoked %s by this key: its own file keeps the earlier revocation (ref %q), and the new one was not filed\n", rp.Revoke, rp.Ref)
+		} else {
+			fmt.Printf("revoked %s (ref %s)\n", rp.Revoke, rp.Ref)
+		}
+		_, shared := store.SharedTombstoneBy(rp.Revoke, kf.KeyID)
+		sayShared(rp.Revoke, shared)
 
 	case "attest-record":
 		kf, err := authority.LoadKey(a["-key"])

@@ -90,9 +90,9 @@ func TestArgumentsThatDoNotPairOrAreNotKnownAreRefused(t *testing.T) {
 		t.Errorf("control revoked: ok = %v, %s", ok, got)
 	}
 
-	// The good lines do run, stop and revoke last. publish-record ran
-	// in file, and files a record once.
-	for _, command := range []string{"keygen", "root", "attest", "promote", "publish", "attest-record", "stop", "revoke"} {
+	// The good lines do run, revoke and stop last: the first reason stands, so
+	// revoke comes before stop. publish-record ran in file, and files a record once.
+	for _, command := range []string{"keygen", "root", "attest", "promote", "publish", "attest-record", "revoke", "stop"} {
 		if got, ok := d.run(append([]string{command}, slices.Concat(lines[command]...)...)...); !ok {
 			t.Errorf("control %s: %s", command, got)
 		}

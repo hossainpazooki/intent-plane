@@ -23,7 +23,8 @@ enforceable until a designated attester signs it — maker-checker discipline
 applied to what automated agents act on. Attested artifacts are sealed and
 revocable: a signed tombstone withdraws authority, the withdrawal is itself
 part of the record, and a tombstone signed by a key outside the trust root does
-not revoke. A tombstone that cannot be read does (`CONTRACT.md` §2.6).
+not revoke. A tombstone that cannot be read does. Each key's tombstone has a
+file of its own, which no other key's command replaces (`CONTRACT.md` §2.6).
 This claim's structural half is an import-graph fact, in two parts. **The
 core holds no signing seat**: `core/` and `plane/` are verification-only and
 import no application package (`TestImportBoundary`), so the SDK verifies

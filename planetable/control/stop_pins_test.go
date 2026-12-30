@@ -1,9 +1,12 @@
 package main_test
 
 import (
+	"bufio"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -66,24 +69,57 @@ func TestStopLeavesOtherHashesUnderARootWithoutTheirSigner(t *testing.T) {
 }
 
 // The line on the unit's own specifications is read back from the store, not
-// kept from the writes. The first hash carries the owner's tombstone and is
-// left; the second name is a link to the same file, so writing the second
-// tombstone takes the first one away, and no write failed.
+// kept from the writes: the first hash is revoked by this very stop, and its
+// tombstone in the owner's own file is lost while the stop goes on.
 func TestStopNamesAnOwnSpecificationThatLostItsTombstone(t *testing.T) {
 	d := newDesk(t)
-	h1, h2 := d.publish(d.spec("one", 1)), d.publish(d.spec("two", 1))
-	d.file(h1, h2)
-	d.revokedEarlier(d.owner, h1, "earlier")
-	if err := os.Link(d.path(tombstoneFile(h1)), d.path(tombstoneFile(h2))); err != nil {
-		t.Fatal(err)
-	}
-	out, ok := d.stop("owner.json")
-	if !strings.Contains(out, "already revoked by the owner "+h1) || !strings.Contains(out, "\nrevoked "+h2) {
-		t.Fatalf("the first hash must be left and the second written, or this tests nothing:\n%s", out)
-	}
+	h1, listed := d.many()
+	d.file(listed...)
+	out, ok := d.stopAndLose("revoked "+h1+" ", d.ownFile(h1, d.owner))
 	if ok || !strings.Contains(out, someOwn+h1+"\n") || strings.Contains(out, allOwn) {
 		t.Errorf("ok = %v, want the line to name %s alone:\n%s", ok, h1, out)
 	}
+}
+
+// many publishes specifications of the unit, enough that a stop is still at
+// work on the later ones when a test acts on the line about the first.
+func (d desk) many() (first string, listed []string) {
+	d.t.Helper()
+	for i := range 40 {
+		listed = append(listed, d.publish(d.spec("one of many "+strconv.Itoa(i), 1)))
+	}
+	return listed[0], listed
+}
+
+// stopAndLose runs a stop with the owner's key and removes file as soon as the
+// stop prints a line that starts with line.
+func (d desk) stopAndLose(line, file string) (string, bool) {
+	d.t.Helper()
+	cmd := exec.Command(controlBin, "stop", "-key", d.path("owner.json"), "-root", d.path("root.json"), "-store", d.path("store"), "-unit", "desk-1", "-version", "1")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	cmd.Stderr = cmd.Stdout
+	if err := cmd.Start(); err != nil {
+		d.t.Fatal(err)
+	}
+	var out strings.Builder
+	lost := false
+	for lines := bufio.NewScanner(stdout); lines.Scan(); {
+		out.WriteString(lines.Text() + "\n")
+		if !lost && strings.HasPrefix(lines.Text(), line) {
+			lost = true
+			if err := os.Remove(d.path(file)); err != nil {
+				d.t.Error(err)
+			}
+		}
+	}
+	err = cmd.Wait()
+	if !lost {
+		d.t.Errorf("no line starts with %q, so this tests nothing", line)
+	}
+	return out.String(), err == nil
 }
 
 // The line names no hash that is not shown to be of the unit, also when such a
@@ -102,7 +138,7 @@ func TestStopNamesOnlyItsOwnSpecificationsAsLacking(t *testing.T) {
 	d.write("mixed.json", raw)
 
 	out, ok := d.stop("mixed.json")
-	if ok || !strings.Contains(out, "no tombstone by the record's owner on "+strings.Join(listed, ", ")+"\n") {
+	if ok || !strings.Contains(out, lacks+strings.Join(listed, ", ")+"\n") {
 		t.Fatalf("ok = %v, want every listed hash without the owner's tombstone, or this tests nothing:\n%s", ok, out)
 	}
 	if !strings.Contains(out, someOwn+own+"\n") {

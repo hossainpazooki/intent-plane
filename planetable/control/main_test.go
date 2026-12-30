@@ -199,7 +199,7 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 	address := d.file(specs...)
 
 	// B revoked the second specification earlier, for a reason of its own. The
-	// stop puts the owner's tombstone in the place of B's.
+	// stop puts the owner's tombstone beside B's.
 	earlier, err := d.b.RevocationTombstone(specs[1], "earlier")
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +207,6 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 	if _, err := d.store.Revoke(earlier); err != nil {
 		t.Fatal(err)
 	}
-	tombstone := func(hash string) string { return filepath.Join("store", hash+".revoked.json") }
 
 	out, ok := d.stop("owner.json")
 	if !ok {
@@ -220,8 +219,8 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 			t.Errorf("specification %d is not reported in listed order:\n%s", i, out)
 		}
 		last = at
-		if ref, key, found := d.store.TombstoneOf(hash); !found || ref != address || key != d.owner.KeyID {
-			t.Errorf("specification %d: tombstone ref %q by %q (%v), want %q by the owner %q", i, ref, key, found, address, d.owner.KeyID)
+		if ref, state := d.store.OwnTombstone(hash, d.owner.KeyID); state != plane.TombstoneCounts || ref != address {
+			t.Errorf("specification %d: the owner's own file: ref %q (%v), want %q", i, ref, state, address)
 		}
 	}
 	if _, err := d.store.Resolve(plain, nil); err != nil {
@@ -229,12 +228,18 @@ func TestStopRevokesEveryListedSpecification(t *testing.T) {
 	}
 
 	// Again: nothing is left to revoke, nothing is rewritten, and it is still a success.
-	first := d.read(tombstone(specs[0]))
+	files := []string{tombstoneFile(specs[0]), d.ownFile(specs[0], d.owner), tombstoneFile(specs[1]), d.ownFile(specs[1], d.b), d.ownFile(specs[1], d.owner)}
+	var first []string
+	for _, name := range files {
+		first = append(first, d.read(name))
+	}
 	if out, ok := d.stop("owner.json"); !ok {
 		t.Fatalf("second stop: %s", out)
 	}
-	if d.read(tombstone(specs[0])) != first {
-		t.Error("a second stop rewrote a tombstone")
+	for i, name := range files {
+		if d.read(name) != first[i] {
+			t.Errorf("a second stop rewrote %s", name)
+		}
 	}
 }
 
@@ -257,23 +262,24 @@ func TestStopRefusesWithoutTheRecordOwnersKey(t *testing.T) {
 	}
 }
 
-// One tombstone cannot be written: the command says which hash carries no
-// tombstone by the owner and exits non-zero, having revoked the others.
+// One tombstone cannot be written, since a folder stands at the name of the
+// owner's own file: the command says which hash is not secured and exits
+// non-zero, having revoked the others.
 func TestStopFailsWhenAHashDoesNotAnswerRevoked(t *testing.T) {
 	d := newDesk(t)
 	h1, h2 := d.publish(d.spec("one", 1)), d.publish(d.spec("two", 1))
 	d.file(h1, h2)
-	if err := os.Mkdir(d.path(filepath.Join("store", h1+".revoked.json")), 0o755); err != nil {
+	if err := os.Mkdir(d.path(d.ownFile(h1, d.owner)), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	out, ok := d.stop("owner.json")
 	if ok {
 		t.Fatalf("stop exited zero with %s not revoked:\n%s", h1, out)
 	}
-	if !strings.Contains(out, "no tombstone by the record's owner on "+h1) || strings.Contains(out, "no tombstone by the record's owner on "+h2) {
+	if !strings.Contains(out, lacks+h1+"\n") || strings.Contains(out, "not secured: "+h2) {
 		t.Errorf("the message does not name the one hash that is not revoked:\n%s", out)
 	}
-	if _, revoked := d.store.RevokedRef(h2); !revoked {
+	if _, state := d.store.OwnTombstone(h2, d.owner.KeyID); state != plane.TombstoneCounts {
 		t.Error("the other specification was not revoked")
 	}
 }

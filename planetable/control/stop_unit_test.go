@@ -3,7 +3,6 @@ package main_test
 import (
 	"encoding/json"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
@@ -12,8 +11,8 @@ import (
 
 // The lines that end a stop's output on the unit's own specifications.
 const (
-	allOwn  = "every listed specification shown to be of unit desk-1 version 1 carries a tombstone by the record's owner\n"
-	someOwn = "listed specifications shown to be of unit desk-1 version 1 that carry no tombstone by the record's owner: "
+	allOwn  = "every listed specification shown to be of unit desk-1 version 1 is revoked in the owner's own file\n"
+	someOwn = "listed specifications shown to be of unit desk-1 version 1 that are not revoked in the owner's own file: "
 	noOwn   = "no listed hash is shown to be a specification of unit desk-1 version 1\n"
 )
 
@@ -110,28 +109,33 @@ func TestStopWritesOnlyOnItsOwnUnitsSpecifications(t *testing.T) {
 		if ref, ok := d.store.TombstoneBy(own, d.owner.KeyID); !ok || ref != address {
 			t.Errorf("the unit's own specification: tombstone by the owner %v, ref %q, want %q", ok, ref, address)
 		}
-		for hash, line := range says {
+		for _, line := range says {
 			if strings.Count(out, line) != 1 {
 				t.Errorf("the output does not say once %q", line)
 			}
-			if strings.Contains(out, "replacing the tombstone on "+hash) {
-				t.Errorf("the output says that the tombstone on %s is replaced", hash)
-			}
 		}
-		if !strings.Contains(out, "replacing the tombstone on "+own) || !strings.Contains(out, allOwn) {
+		if !strings.Contains(out, allOwn) {
 			t.Errorf("the output does not say that the unit's own specifications are stopped")
 		}
-		if !strings.Contains(out, "no tombstone by the record's owner on "+strings.Join(append(append([]string{}, four...), fifth), ", ")+"\n") {
+		if !strings.Contains(out, lacks+strings.Join(append(append([]string{}, four...), fifth), ", ")+"\n") {
 			t.Errorf("the output does not name the five that keep the exit from zero")
 		}
-		if word := regexp.MustCompile(`\brevoke\b`).FindString(out); word != "" {
-			t.Errorf("the output sends the reader to %q", word)
+		// What to do: the one that the store cannot show may be of this unit.
+		for _, hash := range append(append([]string{}, four[:3]...), fifth) {
+			if !strings.Contains(out, "not secured: "+hash+": no tombstone by the record's owner is found; it is not of this unit and version: ") {
+				t.Errorf("the output does not say what to do with %s", hash)
+			}
+		}
+		if !strings.Contains(out, "not secured: "+four[3]+": no tombstone by the record's owner is found; "+revokeFirst+"\n") {
+			t.Errorf("the output does not say what to do with the hash that the store cannot show")
 		}
 		if t.Failed() {
 			t.Logf("the output:\n%s", out)
 		}
 	})
 
+	// The owner's revocations stand in the shared file alone. The stop secures
+	// those that may be of its unit, and leaves the other three as they are.
 	t.Run("each revoked by the owner before", func(t *testing.T) {
 		d := newDesk(t)
 		listed, _ := d.unwritten()
@@ -142,8 +146,18 @@ func TestStopWritesOnlyOnItsOwnUnitsSpecifications(t *testing.T) {
 		}
 		d.putByHand(listed...)
 		out, ok := d.stop("owner.json")
-		if !ok || !strings.Contains(out, allOwn) || strings.Contains(out, "nothing written") {
-			t.Errorf("ok = %v, want a stop with nothing left to do:\n%s", ok, out)
+		if ok || !strings.Contains(out, allOwn) || !strings.Contains(out, lacks+strings.Join(listed[:3], ", ")+"\n") ||
+			strings.Count(out, "kept the owner's earlier revocation of ") != 2 {
+			t.Errorf("ok = %v, want the two kept and the three named:\n%s", ok, out)
+		}
+		for i, hash := range listed {
+			want := before[hash]
+			if i < 3 {
+				want = ""
+			}
+			if d.there(d.ownFile(hash, d.owner)) != want {
+				t.Errorf("the owner's own file for %s holds %q, want %q", hash, d.there(d.ownFile(hash, d.owner)), want)
+			}
 		}
 		for hash, text := range before {
 			if d.read(tombstoneFile(hash)) != text {
@@ -191,29 +205,29 @@ func TestStopLeavesATombstoneTheOwnerAlsoSigned(t *testing.T) {
 	}
 }
 
-// The line on a tombstone that is replaced does not wait for the write. Here
-// the key file states the owner's id and holds B's key, so each write is
-// refused after the line is due.
-func TestStopPrintsTheTombstoneAlsoWhenTheWriteFails(t *testing.T) {
+// A key file that states the owner's id and holds B's key signs nothing that
+// verifies. No write is said to have been made, what stood before stays, and
+// each of the unit's own specifications is named.
+func TestStopWithAnotherKeyUnderTheOwnersIdFilesNothing(t *testing.T) {
 	d := newDesk(t)
 	h1, h2 := d.publish(d.spec("one", 1)), d.publish(d.spec("two", 1))
 	d.file(h1, h2)
-	d.revokedEarlier(d.b, h1, "earlier")
-	d.revokedEarlier(d.b, h2, "earlier")
+	before := map[string]string{h1: d.revokedEarlier(d.b, h1, "earlier"), h2: d.revokedEarlier(d.b, h2, "earlier")}
 	mixed := d.b
 	mixed.KeyID = d.owner.KeyID
 	raw, _ := json.Marshal(mixed)
 	d.write("mixed.json", raw)
 
 	out, ok := d.stop("mixed.json")
-	if ok || strings.Contains(out, "\nrevoked ") {
-		t.Fatalf("ok = %v, want every write refused, or this tests nothing:\n%s", ok, out)
+	if ok || strings.Contains(out, "\nrevoked ") || strings.HasPrefix(out, "revoked ") {
+		t.Fatalf("ok = %v, want every write refused:\n%s", ok, out)
 	}
-	for _, hash := range []string{h1, h2} {
-		printed := strings.Index(out, "replacing the tombstone on "+hash+" signed by "+d.b.KeyID+` (ref "earlier")`)
-		refused := strings.Index(out, "control: stop: "+hash)
-		if printed < 0 || refused < printed {
-			t.Errorf("the line on %s does not come before its refused write:\n%s", hash, out)
+	for hash, raw := range before {
+		if !strings.Contains(out, "control: stop: "+hash+": ") {
+			t.Errorf("the refused write on %s is not named:\n%s", hash, out)
+		}
+		if names, err := filepath.Glob(d.path(filepath.Join("store", hash+".revoked*"))); err != nil || len(names) != 1 || d.read(tombstoneFile(hash)) != raw {
+			t.Errorf("the files for %s are %v (%v), want b's tombstone alone, as it was", hash, names, err)
 		}
 	}
 	if !strings.Contains(out, someOwn+h1+", "+h2+"\n") || strings.Contains(out, allOwn) {

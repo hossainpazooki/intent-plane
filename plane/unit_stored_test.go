@@ -88,7 +88,7 @@ func TestStoredUnitReadsWhatResolveReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			check("revoked", "revoked:r")
-			for _, gone := range []string{filepath.Join(dir, tc.hash+".revoked.json"), recordFile(dir, "desk-1", 1)} {
+			for _, gone := range []string{sharedFile(dir, tc.hash), ownFile(dir, tc.hash, key), recordFile(dir, "desk-1", 1)} {
 				if err := os.Remove(gone); err != nil {
 					t.Fatal(err)
 				}

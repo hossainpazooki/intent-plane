@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,7 +19,8 @@ func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
 //
 //	<hash>.env.json      published spec envelope (content-addressed)
 //	<hash>.pin           pin marker: {"pin": "<hash>", "keyid": "<attester>"}
-//	<hash>.revoked.json  SIGNED revocation tombstone envelope
+//	<hash>.revoked.<sha256 of the public key>.json  a key's own SIGNED revocation tombstone
+//	<hash>.revoked.json  the SIGNED tombstone in the file that all keys share (tombstone.go)
 //	unit.<name>.<version>.record.json  SIGNED unit record envelope (unit.go)
 //
 // The store carries no wallclock anywhere, matching the plane's no-wallclock
@@ -80,8 +80,12 @@ func (s *Store) Pinned(hash string) bool {
 	return err == nil
 }
 
-// Revoke verifies a revocation tombstone envelope and writes it beside the
-// spec it revokes. The tombstone itself is a signed artifact of the plane.
+// Revoke verifies a revocation tombstone envelope and files it beside the spec
+// it revokes: in the own file of every trust-root key that signed it, and at the
+// shared name if no file is there (§2.6). The tombstone itself is a signed
+// artifact of the plane. A key's own file keeps the tombstone that it has. The
+// payload returned has the reference in that file, which is not tomb's where the
+// key had revoked the hash before.
 func (s *Store) Revoke(tomb Envelope) (RevocationPayload, error) {
 	payload, _, err := tomb.Verify(s.root, RevocationPayloadType)
 	if err != nil {
@@ -98,49 +102,49 @@ func (s *Store) Revoke(tomb Envelope) (RevocationPayload, error) {
 	if err != nil {
 		return RevocationPayload{}, err
 	}
-	if err := os.WriteFile(s.path(rp.Revoke, ".revoked.json"), raw, 0o644); err != nil {
-		return RevocationPayload{}, err
-	}
-	return rp, nil
+	return s.file(tomb, payload, rp, raw)
 }
 
 // unreadableTombstone is the reference RevokedRef gives where a file stands at
-// a tombstone's name and what it says cannot be read.
+// a tombstone's name, what it says cannot be read, and no other file revokes.
 const unreadableTombstone = "unreadable-tombstone"
 
 // RevokedRef returns (ref, true) if a verified revocation tombstone exists for
-// hash, and (unreadableTombstone, true) if a file is there that cannot be read
-// or does not parse as an envelope: locked, not permitted, or torn while Revoke
-// writes it. What such a file says is unknown, and unknown never authorizes. An
-// envelope that parses and does not verify is ignored (it is not a revocation;
-// it is litter) — but the spec it fails to revoke still only authorizes if its
-// own envelope verifies.
+// hash, in the shared file or in the own file of a key of the trust root, and
+// (unreadableTombstone, true) if none does and a file is at one of those names
+// that cannot be read or does not parse as an envelope: locked, not permitted,
+// or torn while it is written. What such a file says is unknown, and unknown
+// never authorizes. An envelope that parses and does not verify is ignored (it
+// is not a revocation; it is litter) — but the spec it fails to revoke still
+// only authorizes if its own envelope verifies. The shared file's reference
+// comes first, and then the keys' own in the order of their sha256.
 func (s *Store) RevokedRef(hash string) (string, bool) {
+	ref, _, state := s.firstTombstone(hash)
+	if state == TombstoneUnreadable {
+		return unreadableTombstone, true
+	}
+	return ref, state == TombstoneCounts
+}
+
+// firstTombstone answers for RevokedRef and TombstoneOf: the first verified
+// tombstone and one signer of it, or whether a file could not be read.
+func (s *Store) firstTombstone(hash string) (ref, keyid string, state TombstoneState) {
 	if !hashRe.MatchString(hash) {
-		return "", false
+		return "", "", TombstoneAbsent
 	}
-	file := s.path(hash, ".revoked.json")
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		// Asked of the name itself, so that a link whose target is gone is a file.
-		if _, err := os.Lstat(file); errors.Is(err, fs.ErrNotExist) {
-			return "", false
+	ref, keyid, state = s.readShared(hash)
+	if state == TombstoneCounts {
+		return ref, keyid, state
+	}
+	for _, name := range s.keysInOrder() {
+		switch _, ref, own := s.readOwn(hash, s.root.Keys[name]); own {
+		case TombstoneCounts:
+			return ref, name, own
+		case TombstoneUnreadable:
+			state = own
 		}
-		return unreadableTombstone, true
 	}
-	var tomb Envelope
-	if err := json.Unmarshal(raw, &tomb); err != nil {
-		return unreadableTombstone, true
-	}
-	payload, _, err := tomb.Verify(s.root, RevocationPayloadType)
-	if err != nil {
-		return "", false
-	}
-	rp, err := ParseRevocationPayload(payload)
-	if err != nil || rp.Revoke != hash {
-		return "", false
-	}
-	return rp.Ref, true
+	return "", "", state
 }
 
 // Resolution is what the gate receives for a declared intent: the verified

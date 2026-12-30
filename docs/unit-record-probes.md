@@ -12,6 +12,10 @@ that case. It is not a rule and not a promise.
   observation rests on that number.
 - The entries were made before this page was added, on the code as it stood
   then. Nothing in this tree runs a probe again.
+- Since 2026-12-30 each key's tombstone has a file of its own, and no command
+  replaces what stands in the file that all keys share. Where an entry speaks
+  of the tombstone's file, or of one tombstone in place of another, it is about
+  the code before. The last section is about the code since.
 
 ## Who can file the record of a unit and version
 
@@ -21,7 +25,7 @@ that case. It is not a rule and not a promise.
 
 ## A later revoke by another key
 
-- after a `stop` that exited zero and a later `revoke` of the hash by a third key, a gate that honors the record and lacks that key resolved it.
+- after a `stop` that exited zero and a later `revoke` of the hash by a third key, a gate that honors the record and lacks that key resolved it. Since 2026-12-30 it refuses (`TestAStopOutlivesAnotherKeysRevocation`).
 - a third key of the trust root, which neither attested a specification nor owns its record, revoked it.
 
 ## Two keys under one key id
@@ -71,3 +75,14 @@ that case. It is not a rule and not a promise.
 
 - a specification whose unit version was changed under its signature did not verify.
 - that a gate built from the commit before the unit-record amendment refuses a unit specification (also read in that commit's parser).
+
+## A file for each key's tombstone (2026-12-30)
+
+These were run with the commands and the gate as programs of their own, beside those of v0.1.0 and of v0.1.1 on one store, on Windows, Linux and macOS. The gate asked did not hold the third key.
+
+- after the owner's `stop` and a third key's `revoke`, by this version or an older one, the gate refused with the owner's reference.
+- after a `stop` by an older command, and that command's `revoke` by the third key, with the specification gone from the store, a `stop` did not exit zero; after a `revoke` of the hash by the owner's key and a second `stop`, which exited zero, the specification was put back and the gate refused.
+- a gate of v0.1.0 and one of v0.1.1 approved while the shared file was missing or held the third key's tombstone alone, and refused once a repeated `stop` had filled the missing one.
+- five commands at once on one hash (the owner's `stop`, a `revoke` by each of three keys, and the third key's by an older command), in 40 rounds on Windows and 60 on Linux and on macOS beside each older version: every command exited zero, and each key's own file stood.
+- the owner's `stop` and an older command's `revoke` by the third key at once, with the specification gone and the owner's stop in the shared file alone, in as many rounds: the `stop` exited zero exactly where the owner's own file stood afterwards. In the other rounds the older command had taken the owner's tombstone away first.
+- on a disk image formatted as exFAT, which makes no hard links (macOS): `revoke` and `stop` gave the same answers as elsewhere. `publish-record` failed there, as it does in v0.1.1, so the record was copied into the store by hand.

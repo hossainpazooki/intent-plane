@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -20,7 +21,9 @@ func fileRecord(s *plane.Store, payload []byte, keys ...testKeyFile) (string, er
 	return s.PublishRecord(signedBy(plane.UnitRecordPayloadType, payload, keys...))
 }
 
-// noStray fails if the folder holds a file outside the store's four patterns.
+var ownTombstoneRe = regexp.MustCompile(`^[0-9a-f]{64}\.revoked\.[0-9a-f]{64}\.json$`)
+
+// noStray fails if the folder holds a file outside the store's five patterns.
 func noStray(t *testing.T, dir string) {
 	t.Helper()
 	entries, err := os.ReadDir(dir)
@@ -30,7 +33,7 @@ func noStray(t *testing.T, dir string) {
 	for _, e := range entries {
 		n := e.Name()
 		if !strings.HasSuffix(n, ".env.json") && !strings.HasSuffix(n, ".pin") &&
-			!strings.HasSuffix(n, ".revoked.json") && !strings.HasSuffix(n, ".record.json") {
+			!strings.HasSuffix(n, ".revoked.json") && !ownTombstoneRe.MatchString(n) && !strings.HasSuffix(n, ".record.json") {
 			t.Errorf("left in the store: %s", n)
 		}
 	}

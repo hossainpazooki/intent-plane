@@ -3,7 +3,7 @@
 // but asks package plane, holds no keys and concludes nothing: a tombstone's reference is free text that any trust-root key can
 // write, so this command prints each answer of the store and, for each hash an
 // honored record lists, of a tombstone that verifies under the trust root it is given, one signer
-// (the first whose signature verifies); otherwise it prints no tombstone
+// (the first whose signature verifies, or the key whose own file holds it); otherwise it prints no tombstone
 // line. It leaves what they mean to the reader.
 //
 // Usage:
