@@ -1509,6 +1509,18 @@ identity the reporting adapter would only refuse later; its message names
 the missing CDM field (`previousWorkflowStep`, `eventDate`), never the
 reporting adapter's field name (`prior_ref`, `as_of`).
 
+**What a refusal says of a field that is written wrongly (2026-12-30).** Its
+name and what is wrong with it, and not what stands there: an identifier, a
+list of them, the previous step, the action, and an `eventDate` that is no
+date where the type is keyed on it. Before, the message repeated it, the whole
+previous step too, and took it into every log that the error reached. Still in
+a message are two different identifiers, a declared intent beside what the
+instruction qualifies as, and what the caller gives beside the step
+(`action_type`, `timestamp_utc`, and the types in an `intent_spec_hash` that has
+none for this one). Who calls `identity_from_workflow_step` and `gate_submission`
+themselves still gets the reporting adapter's words for an `eventDate` that is no
+date, and they repeat it.
+
 **How the bridge reads an identifier (2026-12-28).** CDM's JSON writes a field
 that can carry a scheme as an object, `{"@scheme": ..., "@data": ...}`. The
 bridge reads the text in `@data`, or a plain string, and refuses anything else

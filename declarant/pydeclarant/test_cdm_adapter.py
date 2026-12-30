@@ -11,6 +11,7 @@ import copy
 import json
 import pathlib
 import re
+import traceback
 
 import pytest
 
@@ -21,7 +22,7 @@ from cdm_adapter import (
     identity_from_workflow_step,
     workflow_step_for,
 )
-from reporting_adapter import ACTION_TYPES, ReportIdentity, ReportUnkeyable, report_key
+from reporting_adapter import ACTION_TYPES, ReportIdentity, ReportUnkeyable, gate_batch, report_key
 
 LEI = "5493001KJTIIGC8Y1R12"
 UTI = "1030E2F8BB0C4D6A8B9F1E2D3C4B5A69"
@@ -603,8 +604,59 @@ def test_an_event_date_that_cannot_be_read_stops_only_a_type_that_is_keyed_on_it
     step = _step()
     step["businessEvent"]["eventDate"] = 20260821
     assert _key(step, "NEWT") == _key(_step(), "NEWT")
-    with pytest.raises(ReportUnkeyable, match="eventDate holds 20260821"):
+    with pytest.raises(ReportUnkeyable, match="eventDate holds int; want text"):
         _key(step, "VALU")
+
+
+_THERE = "what-stands-there"
+_MISREAD = {
+    "a-uti": (lambda s: _trade_id(s).__setitem__("assignedIdentifier", [{"identifier": [_THERE]}]), "NEWT", "tradeIdentifier holds list; want text"),
+    "a-utis-list": (lambda s: _trade_id(s).update(assignedIdentifier=_THERE, issuer=_THERE), "NEWT", "tradeIdentifier holds no assignedIdentifier that is a list"),
+    "an-event": (lambda s: s.__setitem__("eventIdentifier", [_THERE]), "NEWT", "eventIdentifier holds no assignedIdentifier that is a list"),
+    "the-events": (lambda s: s.__setitem__("eventIdentifier", {_THERE: _THERE}), "NEWT", "eventIdentifier holds dict; want a list"),
+    "the-previous-events": (lambda s: s["previousWorkflowStep"].__setitem__("eventIdentifier", _THERE), "CORR", "previousWorkflowStep eventIdentifier holds str; want a list"),
+    "the-previous-step": (lambda s: s.__setitem__("previousWorkflowStep", [{"proposedEvent": _THERE}]), "CORR", "previousWorkflowStep holds list; want an object"),
+    "a-date-that-is-no-text": (lambda s: s["businessEvent"].__setitem__("eventDate", {"value": _THERE}), "VALU", "eventDate holds dict; want text"),
+    "a-date-that-is-no-date": (lambda s: s["businessEvent"].__setitem__("eventDate", _THERE), "VALU", "eventDate is not a date"),
+    "an-action": (lambda s: s.__setitem__("action", _THERE), None, "unknown CDM action"),
+    "an-action-that-is-no-text": (lambda s: s.__setitem__("action", {"@data": _THERE}), None, "unknown CDM action"),
+}
+
+
+def _trade_id(step):
+    return step["businessEvent"]["after"][0]["trade"]["tradeIdentifier"][0]
+
+
+@pytest.mark.parametrize("spoil,kind,says", _MISREAD.values(), ids=_MISREAD)
+def test_a_refusal_names_the_field_and_does_not_repeat_what_stands_there(spoil, kind, says):
+    # It repeated it, a whole previous step too, into whatever log or answer took the error.
+    c, script, step = _Counter(), _Script([]), _step(prior_ref="evt-0")
+    spoil(step)
+    server, url = _serve(script)
+    try:
+        with pytest.raises(ReportUnkeyable) as exc:
+            gate_cdm_event(step, c.submit, Client(url), reporting_entity=LEI, rule_set=RULES, action_type=kind,
+                           intent_spec_hash=SPEC_HASH, scope=SCOPE, run_id=RUN_ID, timestamp_utc=TS)
+    finally:
+        server.shutdown()
+    assert says in str(exc.value) and _THERE not in "".join(traceback.format_exception(exc.value))
+    assert script.calls == [] and c.n == 0
+
+
+def test_a_bad_date_is_one_refused_outcome_in_a_batch_made_from_steps():
+    # So the bridge reads such a date as it stands: refused there, it would stop the reports beside it.
+    sent, items = [], []
+    for uti, date in (("T-1", "2026-08-21"), ("T-2", "21/08/2026"), ("T-3", "2026-08-21")):
+        step = _step(uti=uti)
+        step["businessEvent"]["eventDate"] = date
+        items.append((identity_from_workflow_step(step, reporting_entity=LEI, rule_set=RULES, action_type="VALU"), lambda uti=uti: sent.append(uti)))
+    server, url = _serve(_Script([(200, ACHIEVED_BODY)] * 2))
+    try:
+        out = gate_batch(items, Client(url), intent_spec_hash=SPEC_HASH, scope=SCOPE, run_id=RUN_ID)
+    finally:
+        server.shutdown()
+    assert sent == ["T-1", "T-3"] and [one.ok for one in out] == [True, False, True]
+    assert isinstance(out[1].refused, ReportUnkeyable)
 
 
 def test_a_third_member_of_an_identifiers_object_is_not_in_the_key():

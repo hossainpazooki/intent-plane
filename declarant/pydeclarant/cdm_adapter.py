@@ -23,7 +23,7 @@ from datetime import datetime
 
 from client import Client
 from gating import IntentRefused
-from reporting_adapter import (ACTION_TYPES, ReportIdentity, ReportUnkeyable, gate_submission,
+from reporting_adapter import (ACTION_TYPES, ReportIdentity, ReportUnkeyable, _is_iso_date, gate_submission,
                                refuse_a_submit_that_takes_no_content, report_key)
 
 CDM_VERSION = "7.1.0"  # the version whose JSON this module reads; a re-map is one edit per direction
@@ -51,7 +51,7 @@ def _text(value, field: str) -> str:
     if isinstance(value, dict) and "@data" in value:
         value = value["@data"]
     if not isinstance(value, str):
-        raise ReportUnkeyable("CDM step's %s holds %r; want text, plain or as an object's '@data'" % (field, value))
+        raise ReportUnkeyable("CDM step's %s holds %s; want text, plain or as an object's '@data'" % (field, type(value).__name__))
     return value
 
 
@@ -60,7 +60,7 @@ def _assigned(identifier, field: str) -> list[str]:
     over: one that cannot be read may be another's, beside the one that can."""
     given = identifier.get("assignedIdentifier") if isinstance(identifier, dict) else None
     if not isinstance(given, list) or not all(isinstance(one, dict) for one in given):
-        raise ReportUnkeyable("CDM step's %s holds %r; want an assignedIdentifier that is a list of objects" % (field, identifier))
+        raise ReportUnkeyable("CDM step's %s holds no assignedIdentifier that is a list of objects" % field)
     texts = [_text(one.get("identifier"), field) for one in given]
     if not texts or not all(texts):
         raise ReportUnkeyable("CDM step's %s holds an identifier with no text" % field)
@@ -75,7 +75,7 @@ def _event_reference(identifiers, field: str, keyed: bool) -> str:
     if not identifiers:
         return ""
     if not isinstance(identifiers, list):
-        raise ReportUnkeyable("CDM step's %s holds %r; want a list" % (field, identifiers))
+        raise ReportUnkeyable("CDM step's %s holds %s; want a list" % (field, type(identifiers).__name__))
     if not keyed:
         return _assigned(identifiers[0], field)[0]
     texts = [text for one in identifiers for text in _assigned(one, field)]
@@ -132,7 +132,7 @@ def identity_from_workflow_step(step: dict, *, reporting_entity: str, rule_set: 
     if action_type is None:
         cdm_action = step.get("action")
         if not isinstance(cdm_action, str) or cdm_action not in ACTION_FOR_CDM:
-            raise ReportUnkeyable("unknown CDM action %r and no explicit action_type given" % (cdm_action,))
+            raise ReportUnkeyable("unknown CDM action, none of %s, and no explicit action_type given" % ", ".join(ACTION_FOR_CDM))
         action_type = ACTION_FOR_CDM[cdm_action]
     elif action_type not in ACTION_TYPES:
         raise ReportUnkeyable(
@@ -145,7 +145,7 @@ def identity_from_workflow_step(step: dict, *, reporting_entity: str, rule_set: 
     if "prior_ref" in keyed:
         prior = step.get("previousWorkflowStep") or {}
         if not isinstance(prior, dict):
-            raise ReportUnkeyable("CDM step's previousWorkflowStep holds %r; want an object" % (prior,))
+            raise ReportUnkeyable("CDM step's previousWorkflowStep holds %s; want an object" % type(prior).__name__)
         prior_ref = _event_reference(prior.get("eventIdentifier"), "previousWorkflowStep eventIdentifier", True)
     if "as_of" in keyed:
         event_date = (step.get("businessEvent") or step.get("proposedEvent") or {}).get("eventDate")
@@ -298,6 +298,8 @@ def gate_cdm_event(step: dict, submit, client: Client, *, reporting_entity: str,
         if str(declared) != str(qualified):
             raise ReportUnkeyable("declared intent %r but the instruction qualifies as %r; nothing declared"
                                   % (declared, qualified))
+    if identity.as_of and not _is_iso_date(identity.as_of):  # `report_key` would repeat it
+        raise ReportUnkeyable("CDM step's eventDate is not a date as 2026-08-21")
     key = report_key(identity, scope=scope, run_id=run_id)
     granted, refused = (workflow_step_for(identity, step=came, key=key, outcome=outcome, timestamp_utc=timestamp_utc)
                         for outcome in ("ACHIEVED", "INDETERMINATE"))
