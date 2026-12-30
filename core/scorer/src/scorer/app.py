@@ -9,11 +9,13 @@ paths fail closed (spec invariant 2 across the network).
 
 import asyncio
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
+from starlette.requests import ClientDisconnect
 
-from .evaluator import evaluate
-from .facts import FactSource, StaticFactSource
+from .actions import KEEP_SECONDS, ONE_AT_MOST, Actions
+from .evaluator import decide, evaluate
+from .facts import ActionFactSource, FactSource, StaticFactSource, asked_without_action, reads_the_action
 from .models import EvalRequest, EvalResponse
 from .resolver import ArtifactResolver, NullResolver
 
@@ -23,17 +25,18 @@ VERIFY_MODES = ("all", "rule")
 
 
 def create_app(
-    facts: FactSource | None = None,
+    facts: FactSource | ActionFactSource | None = None,
     resolver: ArtifactResolver | None = None,
     verify_hashes: str = "all",
+    keep_seconds: float = KEEP_SECONDS,
 ) -> FastAPI:
     if verify_hashes not in VERIFY_MODES:
         raise ValueError(
             f"verify_hashes must be one of {VERIFY_MODES}, got {verify_hashes!r}"
         )
-    fact_source: FactSource = (
-        facts if facts is not None else StaticFactSource({})
-    )
+    fact_source = facts if facts is not None else StaticFactSource({})
+    actions = Actions(keep_seconds) if reads_the_action(fact_source) else None
+    needs_no_action = asked_without_action(fact_source) if actions is not None else frozenset()
     artifact_resolver: ArtifactResolver = (
         resolver if resolver is not None else NullResolver()
     )
@@ -43,6 +46,21 @@ def create_app(
     @app.get("/healthz")
     def healthz() -> PlainTextResponse:
         return PlainTextResponse("ok")
+
+    if actions is not None:
+
+        @app.put("/actions/{digest}")
+        async def put_action(digest: str, request: Request) -> Response:
+            # Read here and not by FastAPI, whose own refusals repeat what was sent.
+            body = bytearray()
+            try:
+                async for part in request.stream():
+                    body += part
+                    if len(body) > ONE_AT_MOST:
+                        return Response(status_code=413)
+            except ClientDisconnect:  # an agent's caller left; nobody reads this answer
+                return Response(status_code=400)
+            return Response(status_code=actions.put(digest, bytes(body)))
 
     @app.post("/ml/evaluate", response_model=EvalResponse, response_model_exclude_none=True)
     async def ml_evaluate(req: EvalRequest) -> EvalResponse:
@@ -71,11 +89,19 @@ def create_app(
                         return EvalResponse(
                             result="UNEVALUABLE", basis="artifact verification failed"
                         )
-            resp = evaluate(req, fact_source.get(req.criterion, req.intent_id))
+            if actions is None:
+                resp = evaluate(req, fact_source.get(req.criterion, req.intent_id))
+            else:
+                action = actions.get(req.action_digest)
+                if action is None and (req.action_digest is not None or req.criterion not in needs_no_action):
+                    return EvalResponse(result="UNEVALUABLE", basis=note + "the action's bytes are not held")
+                fact = fact_source.get_for(req.criterion, req.intent_id, action)
+                # The value would be a part of the action, so the basis does not name it.
+                resp = EvalResponse(result=decide(req, fact), basis=req.criterion)
             if note:
                 resp = EvalResponse(result=resp.result, basis=note + (resp.basis or ""))
             return resp
-        except Exception as exc:  # noqa: BLE001 — the catch-all IS the contract:
+        except (Exception, SystemExit) as exc:  # noqa: BLE001 — the catch-all IS the contract:
             # every internal failure is an evaluation that answers UNEVALUABLE.
             return EvalResponse(
                 result="UNEVALUABLE", basis=f"internal error: {type(exc).__name__}"

@@ -19,15 +19,20 @@ fact_source_from_env(fallback) receives that static map, or None where
 SCORER_FACTS_JSON is unset, and returns the
 FactSource the service scores from -- the only way a LIVE fact source enters
 this process. A module that does not import, or has no factory, refuses the
-boot.
+boot. So does a source with both get and get_for, or with neither (section 8).
+
+SCORER_ACTIONS_KEEP_SECONDS: how long the bytes of an action are held for a
+source with get_for after they were last sent; 120 where it is unset.
 """
 
 import importlib
 import json
+import math
 import os
 
 import uvicorn
 
+from .actions import KEEP_SECONDS
 from .app import create_app
 from .facts import FactSource, StaticFactSource
 from .resolver import ArtifactResolver
@@ -88,6 +93,19 @@ def facts_from_env() -> FactSource | None:
     return factory(static)
 
 
+def keep_seconds_from_env() -> float:
+    raw = os.environ.get("SCORER_ACTIONS_KEEP_SECONDS")
+    if raw is None:
+        return KEEP_SECONDS
+    try:
+        seconds = float(raw)
+    except ValueError:
+        seconds = math.nan
+    if not (math.isfinite(seconds) and seconds > 0):
+        raise SystemExit("SCORER_ACTIONS_KEEP_SECONDS is a number above 0, not %r" % raw)
+    return seconds
+
+
 def main() -> None:
     resolver = resolver_from_env()
     uvicorn.run(
@@ -95,6 +113,7 @@ def main() -> None:
             facts=facts_from_env(),
             resolver=resolver,
             verify_hashes=verify_hashes_from_env(resolver is not None),
+            keep_seconds=keep_seconds_from_env(),
         ),
         host=os.environ.get("SCORER_HOST", "127.0.0.1"),
         port=int(os.environ.get("SCORER_PORT", "8000")),

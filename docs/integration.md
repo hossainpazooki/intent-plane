@@ -34,15 +34,13 @@ which is the digest that ends a derived key. The gate then answers `400` if the
 key does not end in `:` and the digest, or if the digest is empty or `null`. It
 gives it to the scorer with every question and writes it into the grant, so that
 a reader of the feed can say for which bytes the grant was made (`CONTRACT.md`
-§2.2, §2.3). Whether the scorer looked at those bytes is up to the scorer: the one
-in this repository does not.
+§2.2, §2.3). Whether the scorer looked at those bytes is up to the scorer.
 
-**No criterion can check what a call contains through the adapters.** The
-LangChain, reporting and CDM adapters do not send `action_digest`, and pass
-neither the arguments, the report nor the step to the scorer. With each question,
-the scorer in this repository gives a fact source only the criterion's name and
-the intent's id. You can do it with the Go or Python client and a scorer of your
-own, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check)
+**Rule code can read what a call contains, if you hand it over.** For LangChain tools
+see [Rules on a call's arguments](#rules-on-a-calls-arguments). The reporting and CDM
+adapters do not send `action_digest`, and pass neither the report nor the step on, so
+no criterion can check what those contain. With the Go or Python client you can do it
+yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check)
 does: it sends the digest and keeps the message under it, and its scorer finds the
 message there and hashes it again before it reads it.
 
@@ -213,6 +211,91 @@ log.addHandler(my_handler)   # record.outcome, record.intent_id
 The adapter waits for the handler, and on an event loop everything else can wait
 with it. Put one that can take long, such as one that writes over a network, behind
 Python's `logging.handlers.QueueHandler`.
+
+### Rules on a call's arguments
+
+Without more, the scorer is not told what a call contains: ten rows and a million are
+the same question. To let your rule code read the arguments, give `gate_tool` the
+scorer's address and the scorer a module:
+
+```python
+from client import to_scorer
+
+safe = gate_tool(my_tool, Client(GATE), intent_spec_hash=SPEC_HASH, scope="per-actor",
+                 run_id=agent_run_id, hand_over=to_scorer("http://127.0.0.1:8000"))
+```
+
+Before each declaration the adapter now sends the arguments to the scorer, as the
+JSON text that the key is made from. The scorer keeps them in memory for two minutes
+and in no file. This module, named in `SCORER_FACTS_MODULE`, reads them for a tool
+`export(table, rows, to)`:
+
+```python
+import json
+
+LISTED = {"audit@example.org"}
+
+
+class Facts:
+    def get_for(self, criterion, intent_id, action):
+        call = json.loads(action)
+        if criterion == "minus_rows":  # signed threshold: -500
+            rows = call["rows"]
+            # -1 can mean "all rows", and True is an int in Python
+            return -rows if type(rows) is int and rows >= 0 else None
+        if criterion == "to_is_listed":  # signed threshold: 1
+            return 1.0 if call["to"] in LISTED else 0.0
+        return None
+
+
+def fact_source_from_env(fallback):
+    return Facts()
+```
+
+- **"At most" is written with a minus.** The scorer knows only "at least", so "at most
+  500 rows" is the fact `-rows` against a signed threshold of `-500`. The number is
+  then in the signed specification; the list of recipients is only in your code.
+- **Try each limit with a call that has to be refused.** Without the minus in the
+  specification every call is refused, and you notice. Without it in the code every call
+  passes, and nothing shows it. A limit from above needs one from below too, like the
+  `rows >= 0` here.
+- **`None` and an error refuse the call.** So do arguments that the scorer does not
+  have: nothing was handed over, it is down or full, it restarted, or the two minutes
+  are over. Your code is not asked then. One exception: where the call handed nothing
+  over, a criterion that needs no arguments is asked, with `None`, if you name it in the
+  class: `without_action = {"desk_open"}`. Answer it before you read `action`. The key
+  is free. Where they could not be sent, `IntentRefused` has the class
+  `NOT_HANDED_OVER`, and nothing was declared.
+- **A source has `get` or `get_for`, not both.** The scorer does not start otherwise. If
+  you change from one to the other, name the criteria that you have today in
+  `without_action`, or every call that hands nothing over is refused.
+- **Give a rule that reads arguments a new name.** If the gate asks another scorer that
+  still has a fact of the old kind under the same name, the call passes unread. A name
+  that no scorer has answered before is refused there.
+- **One specification for one tool.** Your code is not told which tool was called.
+- **It holds 64 MiB.** With two minutes that is about 450 small calls a second, or 11 of
+  50 KB. What comes above that is refused, and one call has at most 1 MiB.
+- **Update the gate and the scorer first.** An older one refuses every such call.
+
+**Who can read them.** The scorer gets all arguments, also what LangChain injects, which
+can be a whole conversation: do not switch this on for a tool that takes a password. It
+gives them to nobody, writes them to no log, and names no value in its answers. What
+your code prints or keeps of them is up to it. But whoever reaches the scorer can ask
+about a held call with thresholds of their own and find a number that way, and can fill
+it, which stops every tool that hands over. Put something in front that lets only the
+gate reach `/ml/evaluate` and only your agents `/actions/`, with TLS between two
+machines. If a client waits longer than the two minutes for the gate, set
+`SCORER_ACTIONS_KEEP_SECONDS` higher than that.
+
+**What it does not do.** A rule sees one call: two exports of 400 rows both pass. It
+sees the text and not the values: a secret inside a nested model is stars there, and
+what a subclass adds can be missing. So let a rule read plain arguments, and keep what
+it judges out of nested models where you can. And the grant names the arguments' digest
+whether or not a rule looked at them. With several scorers behind one address, give
+`hand_over` a function of your own that calls a `to_scorer` for each of them, with its
+own address, one after another. A scorer that stands still costs each call the time
+limit, 30 seconds, and from an event loop 32 calls wait at once, so that other gated
+tools wait too: `to_scorer(url, timeout=3)`.
 
 ### Handing a refusal to the model
 

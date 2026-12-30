@@ -22,6 +22,7 @@ import contextvars
 import copy
 import dis
 import functools
+import hashlib
 import json
 import logging
 import math
@@ -44,11 +45,15 @@ from client import LINE, Client, Line
 from declare import Request, derive_key, intent_id
 from gating import (
     ALREADY_ACHIEVED,
+    ARGUMENTS_CHANGED,
     CALLER_LEFT,
     IntentRefused,
+    NOT_HANDED_OVER,
     PLAIN_FACTORIES,
     RETRY_GUIDANCE,
     fresh_default_left_out,
+    hand_on,
+    refuse_a_hand_over_that_is_none,
     require_fresh_proceed,
 )
 
@@ -63,7 +68,9 @@ def _jsonable(value):
     would lose digits. A dict's keys stay as they are: written as text, as JSON
     has them, 5.0 is "5.0", and the same call read back from JSON holds that."""
     if hasattr(value, "model_dump"):
-        value = value.model_dump(mode="json")
+        model, value = value, value.model_dump(mode="json")
+        if hasattr(model, "model_dump_json"):
+            _refuse_a_name_twice(model.model_dump_json())  # the dump above keeps the last value alone
     if isinstance(value, dict):
         return {k: _jsonable(v) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
@@ -73,13 +80,29 @@ def _jsonable(value):
     return value
 
 
+def _refuse_a_name_twice(text: str) -> None:
+    """Where two values are written under one name, the key and the rule code would hold one of them, and
+    the tool can use the other: an extra field that has a field's name, or the keys 1 and "1" of a dict."""
+    def once(pairs):
+        read = dict(pairs)
+        if len(read) != len(pairs) and any(plain(value) != plain(read[name]) for name, value in pairs):
+            raise ValueError("the arguments' JSON would hold two values under one name; nothing was declared")
+        return read
+
+    def plain(value):
+        return json.dumps(_jsonable(value), sort_keys=True)
+
+    json.loads(text, object_pairs_hook=once)
+
+
 def canonical_args(kwargs: dict) -> bytes:
     """The adapter's fixed canonicalization recipe (section 2.7): plain-JSON
     conversion of the schema-validated keyword args, then sorted-key compact
     JSON. Schema validation has already injected defaults, so omit-default
     and explicit-default calls canonicalize identically."""
-    return json.dumps(_jsonable(dict(kwargs)), sort_keys=True,
-                      separators=(",", ":")).encode("utf-8")
+    text = json.dumps(_jsonable(dict(kwargs)), sort_keys=True, separators=(",", ":"))
+    _refuse_a_name_twice(text)
+    return text.encode("utf-8")
 
 
 def _copied(tool_input: dict) -> dict:
@@ -226,8 +249,8 @@ class _Call:
     """One call that the gate has approved. Its lock decides which came first, the body's
     beginning or the caller's leaving."""
 
-    def __init__(self, request, finish_within=0.0, task=None):
-        self.request, self.finish_within, self._task = request, finish_within, task
+    def __init__(self, request, as_keyed, finish_within=0.0, task=None):
+        self.request, self._as_keyed, self.finish_within, self._task = request, as_keyed, finish_within, task
         self._lock, self.left_at, self.begun = threading.Lock(), None, False
         self.can_be_stopped, self.asked_to_stop = False, False
         self._saying, self.outcome, self._warned = threading.Lock(), None, False
@@ -243,6 +266,9 @@ class _Call:
         return self.left_at is not None or (self._task is not None and self._task.cancelling() > 0)
 
     def _begin(self):
+        as_keyed, self._as_keyed = self._as_keyed, None  # what the body starts can outlive it, and would keep the arguments
+        if not as_keyed():
+            raise IntentRefused(ARGUMENTS_CHANGED, "ACHIEVED", "", False, RETRY_GUIDANCE[ARGUMENTS_CHANGED])
         around = (*_AROUND.get(), self)
         with contextlib.ExitStack() as locks:  # the outermost first; none of them can leave in between
             for call in around:
@@ -354,11 +380,24 @@ def _pool() -> ThreadPoolExecutor:
     return _POOL[1]
 
 
-async def _ask(client, request):
+def _declare(client, request, hand_over, text):
+    """Asks the gate; before that, hands the arguments on where there is somebody to hand them to."""
+    if hand_over is not None:
+        hand_on(hand_over, request.action_digest, text)
+        line = LINE.get()
+        if line is not None and line.has_left():  # a client that is not on the line would go on
+            raise ConnectionAbortedError("the caller has left")
+        if _left_around():
+            raise _refuse_for_who_left("", True)
+    return client.declare(request)
+
+
+async def _ask(client, request, hand_over, text):
     line, context = Line(), contextvars.copy_context()
     context.run(LINE.set, line)
     try:
-        return await asyncio.get_running_loop().run_in_executor(_pool(), context.run, client.declare, request)
+        return await asyncio.get_running_loop().run_in_executor(
+            _pool(), context.run, _declare, client, request, hand_over, text)
     except asyncio.CancelledError:
         _say(request, "never-begun", True, "the gate was being asked and may have approved it, and the action never began")
         raise
@@ -612,8 +651,8 @@ def _refuse_unnamed_injection(tool) -> None:
         )
 
 
-def gate_tool(tool, client: Client, *, intent_spec_hash: str,
-              scope: str, run_id: str, finish_within: float = FINISH_WITHIN) -> StructuredTool:
+def gate_tool(tool, client: Client, *, intent_spec_hash: str, scope: str, run_id: str,
+              finish_within: float = FINISH_WITHIN, hand_over=None) -> StructuredTool:
     """Wrap a LangChain tool so every invocation is gated.
 
     Each invocation declares under its OWN, FRESH intent: the episode seed
@@ -634,6 +673,11 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
     one is asked to stop, and a sync one goes on alone. Unless it is known to have
     ended, its outcome is recorded as unknown, in the log "pydeclarant": a person
     looks before the action is asked for again.
+
+    `hand_over(digest, text)`, where it is given, is called for each call before the
+    declaration, with the arguments as the text that the key is made from; the scorer's
+    rule code can then read them. `client.to_scorer(url)` makes one. It has to raise
+    where the text was not taken: the call is refused then, and nothing is declared.
 
     Raises TypeError at once for a tool that is gated already, one of neuro-san's,
     one whose args_schema is not a pydantic model class (those from an MCP server
@@ -657,8 +701,10 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
     _refuse_async_body(tool)
     if not (isinstance(finish_within, (int, float)) and math.isfinite(finish_within) and finish_within >= 0):
         raise ValueError("finish_within is a number of seconds, 0 or more, and not %r" % (finish_within,))
+    if hand_over is not None:
+        refuse_a_hand_over_that_is_none(hand_over)
 
-    def request_for(args, kwargs) -> Request:
+    def request_for(args, kwargs):
         if _left_around():
             raise _refuse_for_who_left("", True)
         if args:
@@ -690,12 +736,19 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
             idempotency_key=key,
             intent_spec_hash=intent_spec_hash,
             idempotency_scope=scope,
-        )
+            action_digest="" if hand_over is None else hashlib.sha256(payload).hexdigest(),
+        ), payload
+
+    def as_keyed(kwargs, text):
+        try:
+            return canonical_args(kwargs) == text
+        except Exception:  # changed into something that cannot be written
+            return False
 
     def gated(*args, **kwargs):
-        request = request_for(args, kwargs)
-        require_fresh_proceed(client.declare(request))
-        call = _Call(request)
+        request, text = request_for(args, kwargs)
+        require_fresh_proceed(_declare(client, request, hand_over, text))
+        call = _Call(request, lambda: as_keyed(kwargs, text))
         try:
             return _run_checked(tool, kwargs, call)
         finally:
@@ -703,9 +756,9 @@ def gate_tool(tool, client: Client, *, intent_spec_hash: str,
                 call.say("never-begun")
 
     async def agated(*args, **kwargs):
-        request = request_for(args, kwargs)
-        require_fresh_proceed(await _ask(client, request))
-        call = _Call(request, finish_within, asyncio.current_task())
+        request, text = request_for(args, kwargs)
+        require_fresh_proceed(await _ask(client, request, hand_over, text))
+        call = _Call(request, lambda: as_keyed(kwargs, text), finish_within, asyncio.current_task())
         return await _finish(_arun_checked(tool, kwargs, call), call)
 
     return _GatedTool.from_function(

@@ -651,16 +651,16 @@ def test_a_gated_tool_inside_has_no_limit_of_its_own_once_the_outer_one_is_over(
 def test_the_outer_limit_holds_for_an_inner_call_that_was_given_up_before(how):
     async def outer(name, copies):
         if how == "by a time limit":
-            await asyncio.wait_for(inner.ainvoke(CALL), 0.1)
+            await asyncio.wait_for(inner.ainvoke(CALL), 1)
         dropped.append(asyncio.ensure_future(inner.ainvoke(CALL)))
-        await asyncio.sleep(0.1)
+        await g.until("async begins")
         dropped[0].cancel()  # nobody waits for it, so nobody will cancel it a second time
         await asyncio.sleep(30)
 
     async def go():
         job = asyncio.ensure_future(gated.ainvoke(CALL))
         await g.until("async begins")
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(1.2 if how == "by a time limit" else 0.2)  # given up by then
         assert await leave(job) < 2
         await asyncio.sleep(0.5)
         assert g.did == ["async begins", "async is stopped"]  # before the end of the loop, which would stop it too

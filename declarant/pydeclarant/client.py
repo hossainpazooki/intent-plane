@@ -94,6 +94,9 @@ class Line:
         sock.close()
         raise ConnectionAbortedError("the caller has left")
 
+    def has_left(self) -> bool:
+        return self._left
+
     def hang_up(self):
         with self._lock:
             self._left = True
@@ -125,13 +128,44 @@ class _OnTheLine:
         return super().do_open(connection, req, **kwargs)
 
 
-# Module-level opener used for BOTH the declaration POST and the feed GET,
+# Module-level openers, one for the declaration POST and the feed GET, one for the arguments' PUT,
 # in place of urllib.request.urlopen (whose global opener follows redirects).
 # Stdlib only - build_opener drops the default HTTPRedirectHandler because
 # _NoRedirectHandler subclasses it, and the two that connect in the same way.
-_OPENER = urllib.request.build_opener(_NoRedirectHandler, *(
+_HANDLERS = (_NoRedirectHandler, *(
     type("_" + name, (_OnTheLine, getattr(urllib.request, name)), {})
     for name in ("HTTPHandler", "HTTPSHandler") if hasattr(urllib.request, name)))
+_OPENER = urllib.request.build_opener(*_HANDLERS)
+_PAST_PROXIES = urllib.request.build_opener(urllib.request.ProxyHandler({}), *_HANDLERS)
+
+
+class NotTaken(Exception):
+    """The scorer answered, and did not take the arguments."""
+
+    def __init__(self, status: int):
+        super().__init__("the scorer did not take the arguments: HTTP %d" % status)
+        self.status = status
+
+
+def to_scorer(base_url: str, timeout: float | None = DEFAULT_TIMEOUT):
+    """The function that hands a call's arguments to the scorer at `base_url`, such as
+    "http://127.0.0.1:8000", for `gate_tool(..., hand_over=...)` (sections 2.4, 2.7). It
+    raises unless the scorer says that it holds them, uses no proxy from the environment, and
+    is hung up on with a declaration."""
+    def hand_over(name: str, text: bytes) -> None:
+        request = urllib.request.Request(
+            base_url.rstrip("/") + "/actions/" + name, data=text, method="PUT",
+            headers={"Content-Type": "application/octet-stream"})
+        try:
+            with _PAST_PROXIES.open(request, timeout=timeout) as answer:
+                status = answer.status
+        except urllib.error.HTTPError as err:
+            err.close()
+            status = err.code
+        if status != 204:  # what answers anything else to everything is no scorer of this kind
+            raise NotTaken(status)
+
+    return hand_over
 
 
 class Client:

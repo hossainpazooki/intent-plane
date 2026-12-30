@@ -1744,7 +1744,7 @@ def test_adapter_import_graph_is_tree_local():
     import pathlib
 
     src = (pathlib.Path(__file__).parent / "langchain_adapter.py").read_text(encoding="utf-8")
-    allowed = {"__future__", "asyncio", "concurrent", "contextlib", "contextvars", "copy", "dis", "functools",
+    allowed = {"__future__", "asyncio", "concurrent", "contextlib", "contextvars", "copy", "dis", "functools", "hashlib",
                "inspect", "json", "logging", "math", "os", "sys", "threading", "time", "typing", "uuid",
                "langchain_core", "client", "declare", "gating"}
     for line in src.splitlines():

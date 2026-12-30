@@ -77,4 +77,6 @@ def test_request_fixtures_parse_as_eval_request():
         want = {"intent_id", "criterion", "threshold", "phase", "volatility"}
         if "hashes" in name or "digest" in name:
             want |= {"rule_artifact_hash", "intent_spec_hash"}
+        if "digest" in name:
+            want.add("action_digest")
         assert set(req.model_dump(exclude_none=True)) == want, name

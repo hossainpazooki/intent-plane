@@ -109,6 +109,6 @@ def _serve(script):
             pass  # a caller that has hung up
 
     server = Server(("127.0.0.1", 0), Handler)
-    t = threading.Thread(target=server.serve_forever, daemon=True)
+    t = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)  # else each shutdown waits half a second
     t.start()
     return server, "http://127.0.0.1:%d" % server.server_address[1]

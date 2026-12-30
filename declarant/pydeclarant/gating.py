@@ -8,8 +8,11 @@ BOTH claims. Stdlib-only: no adapter's framework dependency
 from __future__ import annotations
 
 import dataclasses
+import functools
+import inspect
 import typing
 
+from client import NotTaken
 from declare import PROCEED
 
 
@@ -22,6 +25,14 @@ ALREADY_ACHIEVED = "ALREADY_ACHIEVED"
 # Adapter-level refusal: the caller of this call, or of a gated call around it, has
 # left, so nothing begins any more. The terminal says whether the gate had approved.
 CALLER_LEFT = "CALLER_LEFT"
+
+# Adapter-level refusal: what the rule code is to read could not be handed on to the scorer, so nothing
+# was declared. The reason names the kind of the error, whose text could hold them.
+NOT_HANDED_OVER = "NOT_HANDED_OVER"
+
+# Adapter-level refusal: after the gate's approval the arguments were no longer the ones that
+# were keyed, since the calling program changed an object of its own. The action did not begin.
+ARGUMENTS_CHANGED = "ARGUMENTS_CHANGED"
 
 
 class IntentRefused(Exception):
@@ -58,9 +69,41 @@ RETRY_GUIDANCE = {
     "ALREADY_RESERVED": "NEVER retry with intent to execute; reconcile from the feed by key",
     ALREADY_ACHIEVED: "the gate authorized this action, but its answer did not come back with this call, so this call did not execute it -- establish from your own records whether the action ran, never re-execute on this refusal",
     CALLER_LEFT: "the caller has left, so the action did not begin; with the terminal ACHIEVED its key is spent all the same",
+    ARGUMENTS_CHANGED: "the arguments were changed while the gate was asked, so the action did not begin; its key is spent",
+    NOT_HANDED_OVER: "the text for the rule code was not taken by the scorer, so nothing was declared and the key is free; retry permitted",
     "INDETERMINATE": "no terminal observed and the feed decided nothing; investigate before retry",
     "UNKNOWN": "outside the closed vocabulary; surface, no auto-retry",
 }
+
+
+def only_begins(function) -> bool:
+    """Whether calling it runs nothing yet: an async function or a generator, also behind a `partial` or
+    as an object's `__call__`."""
+    while isinstance(function, functools.partial):
+        function = function.func
+    return any(test(f) for f in (function, getattr(type(function), "__call__", None))
+               for test in (inspect.iscoroutinefunction, inspect.isasyncgenfunction, inspect.isgeneratorfunction))
+
+
+def refuse_a_hand_over_that_is_none(hand_over) -> None:
+    if not callable(hand_over) or only_begins(hand_over):
+        raise TypeError("hand_over is a function of the name and the text, and neither an async one nor a generator: nobody would await it")
+
+
+def refuse_what_has_not_run(function: str, answer) -> None:
+    """For a plain function around an async one or a generator: it has done nothing yet, or not all."""
+    if inspect.isawaitable(answer) or inspect.isgenerator(answer) or inspect.isasyncgen(answer):
+        getattr(answer, "close", lambda: None)()
+        raise TypeError("%s gave back something that may not have run yet, and nobody waits for it" % function)
+
+
+def hand_on(hand_over, name: str, text: bytes) -> None:
+    """Hands a text on before its declaration, or refuses the call (section 2.7)."""
+    try:
+        refuse_what_has_not_run("hand_over", hand_over(name, text))
+    except Exception as why:
+        reason = type(why).__name__ + (" %d" % why.status if isinstance(why, NotTaken) else "")
+        raise IntentRefused(NOT_HANDED_OVER, "", reason, True, RETRY_GUIDANCE[NOT_HANDED_OVER]) from None  # a traceback would print its text
 
 
 def require_fresh_proceed(res) -> None:

@@ -6,7 +6,7 @@ UNEVALUABLE. basis is observability only — free text that must never reach the
 gate's audit log, durable feed, or any hash.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -23,6 +23,9 @@ class EvalRequest(BaseModel):
     # failure with a configured resolver => UNEVALUABLE.
     rule_artifact_hash: str | None = None
     intent_spec_hash: str | None = None
+    # Under it the caller handed the action's bytes over, for rule code that reads them. Of
+    # any type, since a source that does not read them ignores it, whatever it is.
+    action_digest: Any = None
 
 
 class EvalResponse(BaseModel):
