@@ -60,7 +60,7 @@ The gate refuses a request if data is missing, the scorer does not respond, or t
 
 Just before approval, the gate checks again: the criteria that the policy marks as volatile, and whether the policy has been revoked. If either check fails, it refuses. A policy can also be set to shadow: its requests are scored and recorded, and never approved.
 
-The gate approves nothing until you give the scorer facts. A fact is a number that the scorer compares with the threshold of one of the policy's criteria. The scorer ships with none, and it does not look at the action either: tying facts to the action is left to a fact source of your own. If you start the server with `INTENT_UNSAFE_FORCE_SCORES=1`, a request can bring its own scores, and a criterion it leaves out passes. That setting is for tests.
+The gate approves nothing until you give the scorer facts. A fact is a number that the scorer compares with the threshold of one of the policy's criteria. The scorer ships with none. For what a criterion cannot check, see [Limits of the adapters](#limits-of-the-adapters). If you start the server with `INTENT_UNSAFE_FORCE_SCORES=1`, a request can bring its own scores, and a criterion it leaves out passes. That setting is for tests.
 
 ### Repeat requests
 
@@ -80,12 +80,18 @@ No route requires authentication. The team running the gate restricts access.
 
 | To gate | Use |
 |---|---|
-| A LangChain tool | `gate_tool` in `declarant/pydeclarant/langchain_adapter.py` |
+| A LangChain tool with a sync body and a pydantic argument schema | `gate_tool` in `declarant/pydeclarant/langchain_adapter.py` |
 | A regulatory report | `gate_submission` in `reporting_adapter.py` |
 | A CDM `WorkflowStep` as a Python dictionary | `gate_cdm_event` in `cdm_adapter.py` |
 | Anything else | The Go or Python client, or `POST /v2/intents` |
 
 The Python client and adapters are not published as a package. Copy the `declarant/pydeclarant/` tree with `LICENSE` and `NOTICE`. See the [integration guide](docs/integration.md).
+
+### Limits of the adapters
+
+- **Which LangChain tools work.** Only tools with a sync body and a pydantic argument schema, and not all of those; `CONTRACT.md` §2.7 lists the exceptions. Async-only tools, tools from an MCP server through LangChain's MCP adapter, and neuro-san's own tools do not work: `gate_tool` refuses them. An async-only tool that it does not recognize can be approved and does not run.
+- **No criterion can check what a call contains.** None of the three adapters passes the arguments, the report, or the CDM step to the scorer, and the scorer here gives a fact source of yours only the criterion's name and the intent's id. You can do it with the Go or Python client and a scorer of your own, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check) does.
+- **Whoever can read the feed can test guesses.** The feed holds the keys of approved and shadow calls. The adapters end a key in a plain hash of the call's arguments or of the report's identifiers, so simple values can be found by trying. Reading the feed needs no authentication.
 
 ## Status
 

@@ -35,8 +35,16 @@ key does not end in `:` and the digest, or if the digest is empty or `null`. It
 gives it to the scorer with every question and writes it into the grant, so that
 a reader of the feed can say for which bytes the grant was made (`CONTRACT.md`
 §2.2, §2.3). Whether the scorer looked at those bytes is up to the scorer: the one
-in this repository does not. The LangChain, reporting and CDM adapters do not
-send it.
+in this repository does not.
+
+**No criterion can check what a call contains through the adapters.** The
+LangChain, reporting and CDM adapters do not send `action_digest`, and pass
+neither the arguments, the report nor the step to the scorer. With each question,
+the scorer in this repository gives a fact source only the criterion's name and
+the intent's id. You can do it with the Go or Python client and a scorer of your
+own, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check)
+does: it sends the digest and keeps the message under it, and its scorer finds the
+message there and hashes it again before it reads it.
 
 ## The two disciplines the framework owns
 
@@ -76,6 +84,11 @@ posture only and is refused unless the server booted with
 doc. Zero-config is fail-closed: a gate booted with no trust root and no
 scorer URL authorizes nothing.
 
+**Whoever can read the feed can test guesses.** The feed holds the keys of
+approved and shadow calls. The adapters end a key in a plain SHA-256 of the call's
+arguments or, for a report or a CDM step, of the report's identifiers. Simple
+values can be found by trying.
+
 ## The clients never follow a redirect (2026-08-20)
 
 Both SDK clients decline HTTP redirects. If you front the gate with a proxy
@@ -110,7 +123,7 @@ from client import Client
 from langchain_adapter import gate_tool, IntentRefused
 
 gated = gate_tool(
-    my_tool,                       # a LangChain tool with a pydantic args_schema
+    my_tool,                       # a LangChain tool with a sync body and a pydantic args_schema
     Client("http://127.0.0.1:8080"),   # bounded by default (30s)
     intent_spec_hash=SPEC_HASH,    # content address of the attested spec
     scope="per-actor",
@@ -139,10 +152,19 @@ adapter takes off your hands:
   as `500`. The key of every call that holds a whole float as a value changed, so
   a call declared before the upgrade and tried again after it can run twice. Establish
   what became of the open calls first.
-- **Refusals before anything is declared.** `gate_tool` raises `TypeError` for
-  a tool it cannot gate, such as one whose `args_schema` is not a pydantic
-  model class or whose sync body only raises `NotImplementedError`; §2.7 has the
-  list. A call that leaves out a field whose
+- **Refusals before anything is declared.** Only tools with a sync body and
+  a pydantic `args_schema` work, and not all of those. `gate_tool` raises `TypeError`
+  for a tool that it can tell it cannot gate; §2.7 has the list. Among them are:
+  - async-only tools: no sync body, or one that only raises `NotImplementedError`.
+    A sync body that does anything first, such as naming the error's text, or that
+    fails in another way is not always recognized: the call can be approved and
+    does not run;
+  - tools from an MCP server through `langchain-mcp-adapters`: their `args_schema`
+    is a JSON schema, under which one action could make two keys, and they have no
+    sync body;
+  - neuro-san's own tools: their sync body only raises `NotImplementedError`.
+
+  A call that leaves out a field whose
   `default_factory` may give a new value each time is refused, with the
   exceptions that §2.7 names: give the value.
 - **Per-call intent scoping**: each invocation declares under its own
