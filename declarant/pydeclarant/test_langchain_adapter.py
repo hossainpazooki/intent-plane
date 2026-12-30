@@ -771,27 +771,6 @@ def test_a_schema_that_is_no_pydantic_model_is_refused_at_wrapping(make):
     assert calls == [] and script.calls == []
 
 
-def test_an_async_only_tool_is_refused_at_wrapping():
-    # The wrapper runs a tool's sync body, from ainvoke too. A tool without one
-    # was declared and granted, and then never ran.
-    calls = []
-
-    @lc_tool
-    async def move(amount: float) -> str:
-        """Move."""
-        calls.append(amount)
-        return "ok"
-
-    script = _Script([])
-    server, url = _serve(script)
-    try:
-        with pytest.raises(TypeError, match="has no sync body"):
-            _gated(url, move)
-    finally:
-        server.shutdown()
-    assert calls == [] and script.calls == []
-
-
 def test_a_tool_that_is_gated_already_is_refused_at_wrapping():
     # The outer gate was granted, the inner one refused, and nothing ran.
     calls = []
@@ -1469,11 +1448,29 @@ class NamesItself(MoveTool):
         raise NotImplementedError(f"{self.name} is async only")
 
 
+class NamesItsTextFirst(MoveTool):
+    def _run(self, amount, to):
+        msg = "use the asynchronous version"
+        raise NotImplementedError(msg)
+
+
+class MakesItsTextFirst(MoveTool):
+    def _run(self, amount, to):
+        msg = f"{self.name} is async only"
+        raise NotImplementedError(msg)
+
+
+class IsAsyncItself(MoveTool):
+    async def _run(self, amount, to):
+        return "nobody awaits this"
+
+
 class Inherits(SaysWhy):
     pass
 
 
 ASYNC_ONLY = "use the asynchronous version"
+BOOK = {}
 
 
 class NamesAConstant(MoveTool):
@@ -1485,14 +1482,56 @@ def _only_raises(amount: float, to: str) -> str:
     raise NotImplementedError
 
 
-@pytest.mark.parametrize(
-    "make", [SaysWhy, NamesItself, NamesAConstant, Inherits, lambda: StructuredTool.from_function(_only_raises, name="move", description="Move.")],
-    ids=["a-message", "a-message-made-there", "a-constant", "inherited", "a-function"],
-)
-def test_a_tool_whose_sync_body_only_raises_is_refused_at_wrapping(make):
-    # It has a sync body, so it was declared and granted, and then never ran.
-    with pytest.raises(TypeError, match="sync body only raises NotImplementedError"):
+async def _is_async(amount: float, to: str) -> str:
+    return "nobody awaits this"
+
+
+class CalledAndAsync:
+    async def __call__(self, amount: float, to: str) -> str:
+        return "nobody awaits this"
+
+
+class CalledAndRaises:
+    def __call__(self, amount: float, to: str) -> str:
+        raise NotImplementedError("async only")
+
+
+async def _only_raises_too(amount: float, to: str) -> str:
+    raise NotImplementedError("sync only")
+
+
+class NeitherWorks(SaysWhy):
+    async def _arun(self, amount, to):
+        raise NotImplementedError(ASYNC_ONLY)
+
+
+@pytest.mark.parametrize("make", [
+    lambda: StructuredTool.from_function(_only_raises, name="move", description="Move."),
+    lambda: StructuredTool.from_function(_only_raises, _only_raises_too, name="move", description="Move."),
+    lambda: StructuredTool.from_function(_is_async, name="move", description="Move."),
+    lambda: StructuredTool(func=CalledAndAsync(), name="move", description="Move.", args_schema=Amount),
+    lambda: StructuredTool(func=CalledAndRaises(), name="move", description="Move.", args_schema=Amount),
+    NeitherWorks], ids=["a-function", "both-functions", "an-async-function-as-the-sync-one", "an-async-object-as-the-sync-one",
+                        "an-object-that-raises", "a-class"])
+def test_a_tool_without_a_body_that_works_is_refused_at_wrapping(make):
+    # It was declared and granted, and then never ran.
+    with pytest.raises(TypeError, match="has no body that works"):
         _gated("http://127.0.0.1:1", make())
+
+
+@pytest.mark.parametrize("make", [SaysWhy, NamesItself, NamesAConstant, NamesItsTextFirst, MakesItsTextFirst, IsAsyncItself, Inherits],
+                         ids=["a-message", "a-message-made-there", "a-constant", "its-text-first", "its-text-made-first", "async-itself", "inherited"])
+def test_a_sync_body_that_only_raises_declares_nothing_by_invoke(make):
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    try:
+        gated = _gated(url, make())
+        with pytest.raises(NotImplementedError):
+            gated.invoke({"amount": 5, "to": "x"})
+        assert script.calls == []
+        assert asyncio.run(gated.ainvoke({"amount": 5, "to": "x"})) == "ok"
+    finally:
+        server.shutdown()
 
 
 class RaisesForSome(MoveTool):
@@ -1500,6 +1539,13 @@ class RaisesForSome(MoveTool):
         if to == "abroad":
             raise NotImplementedError
         return "moved"
+
+
+class WritesFirst(MoveTool):
+    def _run(self, amount, to):
+        BOOK[to] = amount
+        msg = "no answer to give"
+        raise NotImplementedError(msg)
 
 
 class CatchesItsOwn(MoveTool):
@@ -1608,6 +1654,18 @@ def test_a_tool_that_can_answer_is_gated_though_it_raises(kind):
         server.shutdown()
 
 
+def test_a_tool_that_writes_before_it_names_the_error_is_gated_and_does_it():
+    script = _Script([(200, ACHIEVED_BODY)])
+    server, url = _serve(script)
+    BOOK.clear()
+    try:
+        with pytest.raises(NotImplementedError, match="no answer to give"):
+            _gated(url, WritesFirst()).invoke({"amount": 5, "to": "x"})
+    finally:
+        server.shutdown()
+    assert BOOK == {"x": 5.0}
+
+
 def test_a_tool_that_does_its_work_and_then_raises_is_gated_and_does_it():
     done = []
 
@@ -1673,7 +1731,7 @@ def test_stated_limit_a_body_that_never_works_and_is_not_seen_is_granted_and_nev
     server, url = _serve(script)
     try:
         with pytest.raises(Exception, match="async only"):
-            asyncio.run(_gated(url, kind()).ainvoke({"amount": 5, "to": "x"}))
+            _gated(url, kind()).invoke({"amount": 5, "to": "x"})
     finally:
         server.shutdown()
     assert [c[0] for c in script.calls] == ["POST"]
@@ -1686,8 +1744,9 @@ def test_adapter_import_graph_is_tree_local():
     import pathlib
 
     src = (pathlib.Path(__file__).parent / "langchain_adapter.py").read_text(encoding="utf-8")
-    allowed = {"__future__", "inspect", "typing", "copy", "dis", "json", "uuid", "langchain_core",
-               "client", "declare", "gating"}
+    allowed = {"__future__", "asyncio", "concurrent", "contextlib", "contextvars", "copy", "dis", "functools",
+               "inspect", "json", "logging", "math", "os", "sys", "threading", "time", "typing", "uuid",
+               "langchain_core", "client", "declare", "gating"}
     for line in src.splitlines():
         s = line.strip()
         if s.startswith("import ") or s.startswith("from "):

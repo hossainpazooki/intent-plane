@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from declare import intent_id
 
@@ -32,13 +32,19 @@ class _Script:
     is still the right default for tests scripting a specific sequence of
     terminals; a test asserting AT-MOST-ONCE must set key_aware=True, or it is
     asserting key equality and calling it non-duplication.
+
+    before_answer, when set, is called with the connection between a declaration's
+    arrival and its answer: a test holds the gate there, or waits for a caller to
+    hang up.
     """
 
-    def __init__(self, declare_responses, feeds=None, own_feed=None, key_aware=False):
+    def __init__(self, declare_responses, feeds=None, own_feed=None, key_aware=False,
+                 before_answer=None):
         self.declare_responses = list(declare_responses)
         self.feeds = dict(feeds or {})
         self.own_feed = own_feed
         self.key_aware = key_aware
+        self.before_answer = before_answer
         self.reserved = []  # idempotency keys seen, in order (key_aware only)
         self.calls = []  # (method, path, body-bytes-or-None)
 
@@ -48,6 +54,8 @@ def _serve(script):
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             script.calls.append(("POST", self.path, body))
+            if script.before_answer is not None:
+                script.before_answer(self.connection)
             if script.key_aware:
                 key = json.loads(body).get("idempotency_key")
                 if key in script.reserved:
@@ -94,7 +102,13 @@ def _serve(script):
         def log_message(self, *a):  # keep pytest output clean
             pass
 
-    server = HTTPServer(("127.0.0.1", 0), Handler)
+    class Server(ThreadingHTTPServer):
+        request_queue_size = 128  # 5 by default: of several calls at once one was turned away
+
+        def handle_error(self, request, client_address):
+            pass  # a caller that has hung up
+
+    server = Server(("127.0.0.1", 0), Handler)
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     return server, "http://127.0.0.1:%d" % server.server_address[1]

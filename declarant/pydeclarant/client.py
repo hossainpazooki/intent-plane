@@ -8,7 +8,10 @@ Stdlib urllib only.
 
 from __future__ import annotations
 
+import contextvars
 import json
+import socket
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -67,11 +70,68 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Line:
+    """The connection that a declaration waits on, so that a caller who leaves can
+    hang up from another thread (section 2.7). It holds a second handle on the socket,
+    taken when the connection is made, before a proxy or TLS is spoken to. Shutting
+    that down ends the connection for the gate, which then scores no further. The
+    waiting thread wakes with it, but not on Windows where it waits on a plain
+    connection or in the TLS handshake: there it stays until the gate closes its side
+    or the client's timeout is over. Connecting itself cannot be cut short."""
+
+    def __init__(self):
+        self._lock, self._handle, self._left = threading.Lock(), None, False
+
+    def connect(self, *args, **kwargs):
+        if self._left:
+            raise ConnectionAbortedError("the caller has left")
+        sock = socket.create_connection(*args, **kwargs)
+        with self._lock:
+            if not self._left:
+                self._drop()
+                self._handle = socket.socket(fileno=socket.dup(sock.fileno()))
+                return sock
+        sock.close()
+        raise ConnectionAbortedError("the caller has left")
+
+    def hang_up(self):
+        with self._lock:
+            self._left = True
+            self._drop()
+
+    def _drop(self):
+        if self._handle is not None:
+            try:
+                self._handle.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # it has ended already
+            self._handle.close()
+            self._handle = None
+
+
+# Set around a declaration that may be left. A context variable, so that declare()
+# keeps its one argument and a client class of the caller's own goes on working.
+LINE = contextvars.ContextVar("pydeclarant_line", default=None)
+
+
+class _OnTheLine:
+    def do_open(self, http_class, req, **kwargs):
+        def connection(*args, **more):
+            made, line = http_class(*args, **more), LINE.get()
+            if line is not None:
+                made._create_connection = line.connect
+            return made
+
+        return super().do_open(connection, req, **kwargs)
+
+
 # Module-level opener used for BOTH the declaration POST and the feed GET,
 # in place of urllib.request.urlopen (whose global opener follows redirects).
 # Stdlib only - build_opener drops the default HTTPRedirectHandler because
-# _NoRedirectHandler subclasses it.
-_OPENER = urllib.request.build_opener(_NoRedirectHandler)
+# _NoRedirectHandler subclasses it, and the two that connect in the same way.
+_OPENER = urllib.request.build_opener(_NoRedirectHandler, *(
+    type("_" + name, (_OnTheLine, getattr(urllib.request, name)), {})
+    for name in ("HTTPHandler", "HTTPSHandler") if hasattr(urllib.request, name)))
 
 
 class Client:

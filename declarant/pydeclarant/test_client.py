@@ -11,12 +11,17 @@ assertion failures would not fail the test).
 
 from __future__ import annotations
 
+import contextvars
 import json
+import socket
 import threading
+import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from client import DEFAULT_TIMEOUT, Client
+import pytest
+
+from client import DEFAULT_TIMEOUT, LINE, Client, Line
 from client import terminal_position  # noqa: F401  (imported per contract; exercised directly below)
 from declare import INDETERMINATE, PROCEED, SDK_BUG, golden_request, intent_id
 
@@ -316,3 +321,91 @@ def test_default_client_is_bounded():
     # the default client is bounded; unbounded is an explicit opt-in.
     assert Client("http://127.0.0.1:1").timeout == DEFAULT_TIMEOUT == 30.0
     assert Client("http://127.0.0.1:1", timeout=None).timeout is None
+
+
+# --- a caller who hangs up -------------------------------------------------------
+
+
+def _declare_on(line, client):
+    """A declaration in a thread of its own, on that line; `ended` is set when it has given up or got its answer."""
+    ended, raised, context = threading.Event(), [], contextvars.copy_context()
+    context.run(LINE.set, line)
+
+    def go():
+        try:
+            context.run(client.declare, golden_request())
+        except Exception as error:
+            raised.append(error)
+        ended.set()
+
+    threading.Thread(target=go, daemon=True).start()
+    return ended, raised
+
+
+class MyClient(Client):
+    def declare(self, r):  # a class of the user's own: one argument, as ever
+        return super().declare(r)
+
+
+@pytest.mark.parametrize("kind", [Client, MyClient])
+def test_hanging_up_ends_the_connection_for_the_gate(kind):
+    with socket.create_server(("127.0.0.1", 0)) as gate:
+        line = Line()
+        ended, raised = _declare_on(line, kind("http://127.0.0.1:%d" % gate.getsockname()[1]))
+        asked, _ = gate.accept()
+        with asked:
+            asked.settimeout(10)
+            while not asked.recv(65536).endswith(b"}"):
+                pass
+            line.hang_up()
+            assert asked.recv(1) == b""  # the gate sees that the caller has gone
+        assert ended.wait(10) and isinstance(raised[0], OSError)
+
+
+def test_hanging_up_before_the_connection_is_made_asks_nothing():
+    with socket.create_server(("127.0.0.1", 0)) as gate:
+        line = Line()
+        line.hang_up()
+        ended, raised = _declare_on(line, Client("http://127.0.0.1:%d" % gate.getsockname()[1]))
+        assert ended.wait(10) and "the caller has left" in str(raised[0])
+        gate.settimeout(0.2)
+        with pytest.raises(TimeoutError):
+            gate.accept()
+
+
+def test_hanging_up_while_the_connection_is_made_ends_it(monkeypatch):
+    here, go_on, connect = threading.Event(), threading.Event(), socket.create_connection
+
+    def slow(*args, **kwargs):
+        here.set()
+        go_on.wait(10)
+        return connect(*args, **kwargs)
+
+    with socket.create_server(("127.0.0.1", 0)) as gate:
+        monkeypatch.setattr(socket, "create_connection", slow)
+        line = Line()
+        ended, raised = _declare_on(line, Client("http://127.0.0.1:%d" % gate.getsockname()[1]))
+        assert here.wait(10)
+        line.hang_up()
+        go_on.set()
+        asked, _ = gate.accept()
+        with asked:
+            asked.settimeout(10)
+            assert asked.recv(1) == b""  # not a byte of the declaration
+        assert ended.wait(10) and "the caller has left" in str(raised[0])
+
+
+def test_hanging_up_after_the_answer_touches_no_other_connection():
+    line = Line()
+    with _running_server({"post_intents": (200, b'{"terminal": "ACHIEVED", "reason": ""}')}) as (client, _):
+        context = contextvars.copy_context()
+        context.run(LINE.set, line)
+        assert context.run(client.declare, golden_request()).class_ == PROCEED
+    with socket.create_server(("127.0.0.1", 0)) as other:
+        mine = socket.create_connection(other.getsockname())
+        theirs, _ = other.accept()
+        with mine, theirs:
+            line.hang_up()
+            theirs.sendall(b"x")
+            mine.settimeout(10)
+            assert mine.recv(1) == b"x"

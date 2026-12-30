@@ -80,7 +80,7 @@ No route requires authentication. The team running the gate restricts access.
 
 | To gate | Use |
 |---|---|
-| A LangChain tool with a sync body and a pydantic argument schema | `gate_tool` in `declarant/pydeclarant/langchain_adapter.py` |
+| A LangChain tool with a pydantic argument schema | `gate_tool` in `declarant/pydeclarant/langchain_adapter.py` |
 | A regulatory report | `gate_submission` in `reporting_adapter.py` |
 | A CDM `WorkflowStep` as a Python dictionary | `gate_cdm_event` in `cdm_adapter.py` |
 | Anything else | The Go or Python client, or `POST /v2/intents` |
@@ -89,7 +89,7 @@ The Python client and adapters are not published as a package. Copy the `declara
 
 ### Limits of the adapters
 
-- **Which LangChain tools work.** Only tools with a sync body and a pydantic argument schema, and not all of those; `CONTRACT.md` §2.7 lists the exceptions. Async-only tools, tools from an MCP server through LangChain's MCP adapter, and neuro-san's own tools do not work: `gate_tool` refuses them. An async-only tool that it does not recognize can be approved and does not run.
+- **Which LangChain tools work.** Only tools with a pydantic argument schema and a body that works, sync or async, and not all of those; `CONTRACT.md` §2.7 lists the exceptions. Tools from an MCP server through LangChain's MCP adapter and neuro-san's own tools do not work: `gate_tool` refuses them. A tool whose body always fails can be approved, and then fails.
 - **No criterion can check what a call contains.** None of the three adapters passes the arguments, the report, or the CDM step to the scorer, and the scorer here gives a fact source of yours only the criterion's name and the intent's id. You can do it with the Go or Python client and a scorer of your own, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check) does.
 - **Whoever can read the feed can test guesses.** The feed holds the keys of approved and shadow calls. The adapters end a key in a plain hash of the call's arguments or of the report's identifiers, so simple values can be found by trying. Reading the feed needs no authentication.
 

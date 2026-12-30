@@ -12,7 +12,7 @@ from reporting_adapter import ReportIdentity, gate_submission  # stdlib only
 
 client = Client("http://127.0.0.1:8080")     # bounded by default (30s)
 
-# (a) a LangChain tool with a sync body and a pydantic args_schema — one call
+# (a) a LangChain tool with a pydantic args_schema — one call
 gated = gate_tool(my_tool, client,
                   intent_spec_hash=SPEC_HASH, scope="per-actor", run_id=run_id)
 

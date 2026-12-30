@@ -123,7 +123,7 @@ from client import Client
 from langchain_adapter import gate_tool, IntentRefused
 
 gated = gate_tool(
-    my_tool,                       # a LangChain tool with a sync body and a pydantic args_schema
+    my_tool,                       # a LangChain tool with a pydantic args_schema
     Client("http://127.0.0.1:8080"),   # bounded by default (30s)
     intent_spec_hash=SPEC_HASH,    # content address of the attested spec
     scope="per-actor",
@@ -152,17 +152,21 @@ adapter takes off your hands:
   as `500`. The key of every call that holds a whole float as a value changed, so
   a call declared before the upgrade and tried again after it can run twice. Establish
   what became of the open calls first.
-- **Refusals before anything is declared.** Only tools with a sync body and
-  a pydantic `args_schema` work, and not all of those. `gate_tool` raises `TypeError`
-  for a tool that it can tell it cannot gate; §2.7 has the list. Among them are:
-  - async-only tools: no sync body, or one that only raises `NotImplementedError`.
-    A sync body that does anything first, such as naming the error's text, or that
-    fails in another way is not always recognized: the call can be approved and
-    does not run;
+- **Refusals before anything is declared.** Only tools with a pydantic
+  `args_schema` and a body that works, sync or async, are gated, and not all of
+  those. `gate_tool` raises `TypeError` for a tool that it can tell it cannot gate;
+  §2.7 has the list. Among them are:
   - tools from an MCP server through `langchain-mcp-adapters`: their `args_schema`
-    is a JSON schema, under which one action could make two keys, and they have no
-    sync body;
-  - neuro-san's own tools: their sync body only raises `NotImplementedError`.
+    is a JSON schema. It does not say what the server fills in for an argument that
+    is left out, so one action could get two keys and run twice;
+  - neuro-san's own tools, known by their package: other arguments than the
+    approved ones can run, and a retry can be a new action. A function of yours that
+    calls such a tool is not recognized;
+  - tools without a body that works. One that always fails with another error than
+    `NotImplementedError` is not recognized: the call can be approved, and then fails;
+  - tools whose async body does not take the arguments of the schema, or whose class
+    has, beside an async body, its own `ainvoke` or `arun`. This holds if you only call `invoke` too, where
+    v0.1.0 gated the tool. Take the async body away, or make it fit.
 
   A call that leaves out a field whose
   `default_factory` may give a new value each time is refused, with the
@@ -175,8 +179,52 @@ adapter takes off your hands:
   authorized and the answer was lost: this call did not execute it, and the
   adapter refuses (`ALREADY_ACHIEVED`). Establish from your own records
   whether the action ran; execution requires a fresh synchronous `Proceed`.
-- **Async**: `ainvoke` delegates to the gated sync path — the async route
-  is gated by construction, not separately wired.
+- **Async**: `ainvoke` runs the tool's async body where it has one, and else the
+  sync one in a thread, as LangChain does. The key is the same by both ways.
+
+### When the caller of a gated tool leaves
+
+A caller of `ainvoke` leaves when its time limit passes or its agent stops. From
+then on no action begins, and one that has begun goes on. The caller has control
+again when it has ended, or after 20 seconds, whatever its own limit says; an
+async action then has 5 seconds more to stop. Give `gate_tool` another number of
+seconds as `finish_within` for a tool that takes longer, or for a program that has
+to stop sooner; with 0 that time is over at once.
+
+After that time an async action is asked to stop, and a sync one goes on alone.
+**Unless it is known to have ended, its outcome is unknown.** It may have done its
+work before it stopped. Nothing is tried again by itself, and the same call is
+refused, since its key is spent. Look at what became of the action before you ask
+for it again.
+
+The adapter writes what became of each approved action to Python's logger
+`pydeclarant`, as the fields `outcome` (`ended`, `error`, `unknown`, `never-begun`)
+and `intent_id`, by which you find the call in the feed. Keep these records where
+your own are, infos included:
+
+```python
+import logging
+
+log = logging.getLogger("pydeclarant")
+log.setLevel(logging.INFO)
+log.addHandler(my_handler)   # record.outcome, record.intent_id
+```
+
+The adapter waits for the handler, and on an event loop everything else can wait
+with it. Put one that can take long, such as one that writes over a network, behind
+Python's `logging.handlers.QueueHandler`.
+
+### Handing a refusal to the model
+
+LangChain's and LangGraph's ready-made agents stop on a refusal by default, and
+cancel the other calls of that step: an approved one of them can then have spent its
+key without having begun. If you hand refusals to the model as the tool's answer
+instead, the agent goes on, and the approved call ends.
+
+**That lets the model ask again.** Where the key is spent, the same arguments are
+refused again. Slightly different ones are another action, and a scorer that is not told the
+arguments approves it. Do not hand a refusal for a spent key (`ALREADY_RESERVED`) to
+the model where a second, similar action would do harm.
 
 Both SDK clients are bounded by default (30s; the Python client's bound is on
 each wait and not on the whole call); an unbounded

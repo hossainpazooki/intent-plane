@@ -19,6 +19,10 @@ from declare import PROCEED
 # run it. Layered on top of declare.py's closed class table, not part of it.
 ALREADY_ACHIEVED = "ALREADY_ACHIEVED"
 
+# Adapter-level refusal: the caller of this call, or of a gated call around it, has
+# left, so nothing begins any more. The terminal says whether the gate had approved.
+CALLER_LEFT = "CALLER_LEFT"
+
 
 class IntentRefused(Exception):
     """The gate did not authorize this invocation. Carries the classified
@@ -53,6 +57,7 @@ RETRY_GUIDANCE = {
     "FACT_DRIFT": "retry permitted; the key was not reserved",
     "ALREADY_RESERVED": "NEVER retry with intent to execute; reconcile from the feed by key",
     ALREADY_ACHIEVED: "the gate authorized this action, but its answer did not come back with this call, so this call did not execute it -- establish from your own records whether the action ran, never re-execute on this refusal",
+    CALLER_LEFT: "the caller has left, so the action did not begin; with the terminal ACHIEVED its key is spent all the same",
     "INDETERMINATE": "no terminal observed and the feed decided nothing; investigate before retry",
     "UNKNOWN": "outside the closed vocabulary; surface, no auto-retry",
 }

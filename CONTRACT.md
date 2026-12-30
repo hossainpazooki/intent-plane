@@ -894,6 +894,15 @@ is caller guidance layered on top of it.
   can take longer. An unbounded client is an explicit caller opt-in (Go:
   supply your own `http.Client`; Python: pass `timeout=None`), never the
   default.
+- **A caller can hang up (2026-12-29).** One that leaves while the gate is asked
+  ends the connection, and a gate that has not had the scorer's last answer then
+  scores no further, refuses, and leaves the key free. After that answer nothing
+  changes. Go: end the `ctx`. Python: set `LINE` to a `Line` around `declare`, and
+  call its `hang_up` from another thread; call it too when `declare` has returned,
+  since it closes a handle of the line's own. The thread that waits wakes with it,
+  but not on Windows where it waits on a plain connection or in the TLS handshake:
+  there it stays until the gate closes its side or the timeout is over. Connecting
+  cannot be cut short.
 - **Redirects are NEVER followed (2026-08-20).** A 301/302/303 answer to a
   declaration makes an ordinary HTTP client downgrade the POST to GET and
   DROP the declaration body, so the redirect target receives no declaration
@@ -984,20 +993,33 @@ declared, for:
 - a tool that is gated already;
 - a tool whose `args_schema` is not a pydantic model class (v1 or v2), such as
   a JSON-schema dict: LangChain would check nothing, and `500` and `500.0`
-  would be two keys;
-- a tool made from a function that has only a coroutine, since the gated tool
-  runs the sync body, from `ainvoke` too;
-- a tool whose sync body only raises `NotImplementedError` (2026-12-28), as the
+  would be two keys. The tools that LangChain makes from an MCP server have such
+  a schema. It does not say what the server fills in for an argument that is left
+  out, so leaving it out and giving it could be two keys for one action as well;
+- a tool of neuro-san's, known by the package that its class, a class above that
+  or a body comes from (2026-12-29). This adapter cannot gate them safely yet:
+  other arguments than the approved ones can run, and a retry can be a new action.
+  It does not see a function of one's own that calls such a tool;
+- a tool without a body that works. A body that only raises `NotImplementedError`
+  does not count (2026-12-28), as the
   sync half of an async tool often does: it was granted, used its key and never
-  ran. The adapter reads this from the compiled body: the first thing it loads is
-  that error, it raises in one place, it never returns, and what a call in it gives
-  is raised at once. That reading was run on Python 3.11, 3.12 and 3.14. A contrived
+  ran. Nor does an async function given as the sync body, or an object that is called
+  as one, since nobody awaits what it gives back (2026-12-29). The adapter reads the
+  first from the compiled body: it does nothing but make a text before it loads that
+  error, it raises in one place, it never returns, and what a call in it gives is
+  raised at once. That reading was run on Python 3.11, 3.12 and 3.14. A contrived
   body that works can read the same and is refused at wrapping: one that names
   that error first and then raises a `ToolException`, or writes to something
   without a call;
 - a tool whose class has an `invoke`, `run`, `_parse_input` or
   `_to_args_and_kwargs` of its own, since it could run other values than the
   ones keyed;
+- where its async body would run (2026-12-29), a tool whose async body does not
+  take the arguments of its schema, or takes from the runtime an argument or
+  LangChain's id of the call that the schema does not name, and one whose class has
+  an `ainvoke` or `arun` of its own. It is refused for a caller of `invoke` alone
+  too, though v0.1.0 gated it where its sync body worked. Take the async body away,
+  or make it fit;
 - a tool with an argument named `config` or `run_manager`, which LangChain
   takes for itself and drops;
 - a tool with an argument named `args` or `kwargs` that has a default, unless
@@ -1059,23 +1081,98 @@ field that the model excludes, or an infinite number or NaN in a value typed
 `Any` or in an untyped `dict`, which is written as `None` is; and inside a model
 and outside it, a dict's key given as a number, a truth value or `None` and as the
 text that is written for it (`5` and `"5"`). An excluded argument of the tool itself is not
-handed to the tool, whose own default runs; where it has none, the call is
-granted and fails. State that the runtime injects as an argument is part of the
+handed to the tool, whose own default runs; where a sync body has none, the call is
+granted and fails. The same goes for an async body without a default of its own where
+a field is excluded for some values only (`exclude_if`): that is not seen at wrapping.
+State that the runtime injects as an argument is part of the
 key, so the same action one message later is another action. LangChain's own
 run config is not: two calls that differ only in it are one action, and the
 second is refused. In a tool made from a function that names an argument
 `callbacks`, LangChain puts its own in that argument's place, and in any tool
 in place of the first argument annotated as `RunnableConfig`, so the value
 given is in the key and does not reach the tool. The gated tool does not return
-an artifact. A sync body that never works is not always seen. It is granted and
+an artifact. A body that never works is not always seen. It is granted and
 does not run where it raises another error, raises in more than one place or on a
 condition, does or calls something first, calls something to make its message,
-raises one with a message `from` something, stands behind a decorator that wraps it or a `partial`, or is a coroutine itself.
+raises one with a message `from` something, or stands behind a decorator that wraps
+it.
+
+**Called from an event loop (2026-12-29).** `ainvoke` runs the tool's async body
+where it has one that works, and else its sync body in a thread, as LangChain does.
+`invoke` runs the sync body, and fails before any declaration where there is none.
+Both make the same key. Before, `ainvoke` ran the sync body too, and a tool with an
+async body alone was refused. No key changed with this. The gate is asked in a
+thread of the adapter's own, one of 32.
+
+A caller of `ainvoke` can leave: its time limit passes, or the agent around it
+stops. **Once the adapter has heard of it, no action begins, and one that has begun
+goes on:**
+
+| The caller leaves | The key | The action | The caller has control |
+|---|---|---|---|
+| before the gate has the scorer's last answer | free, if the gate hears of it in time: the adapter closes the connection | does not begin | at once |
+| after that, before the body begins | spent | does not begin | at once |
+| while the body runs | spent | goes on. `finish_within` seconds after the caller has left its limit is over. That is 20, unless `gate_tool` is given another number | when it has ended, or when its limit is over; an async one then has 5 seconds more to stop |
+
+In the second row, a callback that holds a cancel off is waited for, 5 seconds at
+most. A caller's own time limit does not hold while an action runs. At
+`finish_within` an async body is asked to stop, by a cancel, and has 5 seconds for
+it; a sync body cannot be asked, and goes on alone. **Unless the body is known to
+have returned, the outcome is unknown then:** it may have acted before it stopped.
+The adapter never tries an action again, and the gate refuses the same call, since
+its key is spent. A person has to look what became of the action before it is
+asked for under another key.
+
+**The record of it.** For each approved action, by `invoke` too, the adapter writes
+to Python's logger `pydeclarant` a record with two fields of its own. `intent_id`
+is the id that the feed has beside the key. `outcome` is one of four:
+
+- `ended`: the body returned. That is no success where a tool returns its errors as
+  text, or where a sync body gives back a coroutine, which nobody has awaited yet;
+- `error`: the body raised an error of its own. That does not say that nothing was
+  done;
+- `unknown`: it was stopped, or still runs. In the second case another record follows
+  when it has ended, failed or stopped;
+- `never-begun`: the caller had left before, or a callback before the body raised an
+  error. Where the caller left while the gate was asked, the adapter does not know
+  whether the key was spent, and the message says so.
+
+The record is a warning where the caller has left or the outcome is unknown, and
+else an info, which Python drops unless it is told to keep infos. Where the caller
+leaves in the moment in which the action ends, there is an info, and mostly a
+warning after it with the same outcome. A record holds no arguments and no key. An
+approved action without a record is one whose body still runs, whose program was
+killed, whose approval was lost on its way from the gate, or whose info was not
+kept. Where a handler of the log raises, the caller gets what it would have got,
+and the outcome goes to standard error as one line, where a program has one. The
+adapter waits for the handlers: one that takes long can hold the caller up for as
+long, past any limit, and the event loop with it. One that waits for the event
+loop itself can hold both up for good.
+
+**A gated tool that a body calls** does not begin either once the caller of the
+outer one has left; it is refused with `CALLER_LEFT`. Its limit is over with the
+outer one's, to within a fifth of a second, where its own caller has left too. One
+that a body starts as a task, and that nobody cancels, goes on to its end. The
+adapter knows the outer call by a context variable. In a thread that a body starts
+without handing the context on, an inner tool begins all the same. The other way
+round, a task that a body starts and that outlives it is refused every gated call
+once that body's caller has left, unless it was started in a context of its own
+(`asyncio.create_task(..., context=contextvars.Context())`).
+
+**What this does not hold off.** Whatever cancels all tasks of the loop, as a second
+Ctrl-C and the end of `asyncio.run` do, stops an async body before its limit, and
+its outcome is unknown. A library that cancels on every turn of the loop, as anyio
+does, keeps the processor busy while an action goes on. Where hanging up does not
+wake the thread that asks the gate, the caller has control at once all the same, and
+the thread ends with the client's timeout; 32 such threads make a later call wait. A
+client class that is not built on `Client` is not hung up on.
 
 **What a grant does not say (2026-12-27).** An `ACHIEVED` says that the action
 was authorized. It does not say that it ran: the tool can raise or be
 cancelled, and the answer to the declaration can be lost. The key stays
-reserved then, so a retry is refused.
+reserved then, so a retry is refused. It covers the arguments that the body is
+given, for one call. What the body makes of them, or repeats inside, the plane does
+not see.
 
 **Regulatory-reporting adapter (2026-08-21).** `declarant/pydeclarant/reporting_adapter.py`
 gates an agent's regulatory-report SUBMISSIONS. It is stdlib-only (no
@@ -1763,7 +1860,7 @@ first made, not a re-run.
 | 13 | Refusal-hash commitment: the terminal-position record of EVERY completed authorization carries `trajectory_hash`, it recomputes from the per-intent records, and no non-terminal record carries one. | `go test ./core/internal/gate -run TerminalHash` — drive one intent per terminal class (ACHIEVED, SHADOW_RECORDED, criteria-FAILED, volatile-recheck, idempotency-collision, and a step-1 refusal) and assert the hash placement + recompute. Mutant: stamp the hash one event early. |
 | 14 | Verifier twins agree and are non-vacuous: Go and Python produce byte-identical reports on the frozen feed fixtures, `VERIFIED` on the good fixture, `REFUTED` on the tampered one. | §9 feed-fixture tests green in BOTH lanes against the SAME bytes. Mutant: the tampered fixture IS the standing mutant — one flipped detail byte must refute. |
 | 15 | Declarant discipline (§2.7): the SDK marshals exactly the declarant-owned §2.2 fields (golden request bytes), `force_scores` exists in no declarant type, terminal classification is total with a fail-closed `Unknown`, and the 500 edge consults the per-intent feed before deciding. | `go test ./declarant/... -count=1` — golden-bytes marshal test; classification table test covering every §3.2/§3.3 cause class AND an out-of-vocabulary reason; an `httptest` 500-edge test proving the feed consult precedes the decision; the exits of the built `intent-declare` against a stand-in gate, 0 only on a grant answered to that call (`TestExitIsZeroOnlyOnAGrantAnsweredToThisCall`). Mutant: drop the `Unknown` fallback (default to retry) → classification test red. Redirect rule (2026-08-20): a 301/302/303 answer to a declaration is NOT followed in either client — a test in each lane answers the declaration POST with a 3xx pointing at a second origin that serves an `ACHIEVED`-shaped 200, and asserts the outcome is NOT a Proceed and that the second origin received no declaration body. Mutant: allow redirects again ⇒ that test goes red. What was green over the redirect-following clients was the PRE-EXISTING suite, which asserted nothing about a 3xx at all — which is how the hole shipped. Python twin (2026-08-18): `python -m pytest declarant/pydeclarant` — the SAME golden bytes byte-compared, the same classification totality incl. out-of-vocabulary, and an in-process-HTTP 500-edge call-order proof. |
-| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other terminal — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal; the tool is handed, once, the arguments that were checked and keyed; a tool that cannot be gated so is refused at wrapping, and a call that the adapter sees leave out a default which may be new each time is refused before any declaration. §2.7 lists both, what the adapter does not see, and where one action still makes two keys. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a converting validator and an alias run with the value the ungated tool gets; each refusal at wrapping, and a left-out fresh default, nested ones included, with no POST observed; some limits of §2.7 pinned as they are; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`. Mutants: make the adapter execute on `Indeterminate` → the call-count test goes red; apply the schema a second time, or drop a refusal → its test goes red. |
+| 16 | Framework adapter fail-closed (§2.7): a wrapped LangChain tool executes ONLY on `Proceed`; every other terminal — out-of-vocabulary `Unknown` included — raises a structured refusal with the wrapped tool's call count unchanged, and every invocation declares under its own FRESH intent (episode seed = idempotency key + per-invocation nonce; same-args invocations share the key, never a seed), so no intent id is ever redeclared and the 500-edge consult never authorizes one call with another call's terminal; the tool is handed, once, the arguments that were checked and keyed; a tool that cannot be gated so is refused at wrapping, and a call that the adapter sees leave out a default which may be new each time is refused before any declaration; called from an event loop, no action begins once the adapter has heard that its caller has left, one that has begun goes on to its end or its limit, and one that is not known to have ended is recorded as unknown (2026-12-29). §2.7 lists what is refused, what this does not hold off, what the adapter does not see, and where one action still makes two keys. | `python -m pytest declarant/pydeclarant` (the adapter tests skip VISIBLY where `langchain_core` is absent) — call-counting refusal matrix incl. an out-of-vocabulary terminal; a consult-URL pin asserting the 500-edge GET carries the calling invocation's OWN intent id; string input refused with no declaration POST observed; a converting validator and an alias run with the value the ungated tool gets; each refusal at wrapping, and a left-out fresh default, nested ones included, with no POST observed; some limits of §2.7 pinned as they are; a same-key retry whose declare 500s while its OWN feed shows committed `ACHIEVED` is refused (`ALREADY_ACHIEVED`), never re-executed — execution requires a synchronous `Proceed`; for both kinds of body, a caller that leaves before, during and after the gate's answer, one, two and three cancels, the limit, and a gated tool inside another (`test_langchain_async.py`). Mutants: make the adapter execute on `Indeterminate` → the call-count test goes red; apply the schema a second time, or drop a refusal → its test goes red. |
 | 18 | Reporting adapter fail-closed and content-blind (§2.7): `gate_submission` invokes the caller's `submit()` ONLY on a fresh synchronous `Proceed`; every other outcome, the out-of-vocabulary `Unknown` included, raises `IntentRefused` with `submit` never called; the key is a function of the report's regulatory IDENTITY alone — two submissions with the same identity and DIFFERENT content derive ONE key and the second is refused `ALREADY_RESERVED` against a key-aware gate, while two identities differing only in `rule_set`, `as_of`, `event_ref`, or `prior_ref` derive different keys; a non-keyed discriminator that is non-empty, an unknown action type, or an empty base field is refused BEFORE any declaration POST; an erasure declares under the action type's own spec hash; `reconcile` recomputes keys from a submission log and reports exactly the bijection defects. | `python -m pytest declarant/pydeclarant` — the refusal matrix incl. an out-of-vocabulary terminal; a same-identity/different-content pair against the KEY-AWARE double (`_Script(key_aware=True)`) asserting one key, `ALREADY_RESERVED`, and a submit count of exactly 1; mirrored negative controls for each keyed discriminator; a strictness battery in which each unkeyable identity is refused with its reason named, and zero POSTs asserted for each of them and for an action type that has no spec; a spec-mapping pin asserting the POSTed `intent_spec_hash` for `EROR`; a batch test with an unkeyable middle record (two POSTs, three outcomes, order preserved); reconcile fixtures for each defect class. Mutants: execute `submit()` on `Indeterminate` ⇒ the refusal matrix goes red; include the non-keyed discriminator in the canonical payload instead of refusing ⇒ the strictness battery goes red; drop `rule_set` or `prior_ref` from the payload ⇒ its negative control goes red; declare before the identity is checked ⇒ the strictness battery goes red. |
 | 19 | Maker-checker chassis, end to end: authoring pins every provision to the sha256 of its EXACT source passage and defaults a new draft to SHADOW; the attested bytes are the executed bytes — the envelope payload is byte-identical to the draft file, its hash IS the content address, and store resolution returns that same payload; promotion is a NEW artifact, never an edit in place, and leaves the shadow artifact untouched; revocation is scoped to exactly one content address, so a promoted sibling still resolves. | `go test -count=1 ./planetable` — `flow_test.go` builds the REAL seat binaries and execs them as an operator would (author → keygen → root → attest → publish → promote → revoke; no production code is imported from the two `package main` seats), asserting each refusal edge at the point in the chain where it naturally occurs: keygen refuses overwrite right after keygen, wrong-root publish right after publish, double promotion right after promote. Non-vacuity: three plant-red runs recorded when the claim was first written (2026-08-12) — a defect injected into a temp copy, this test watched to fail; they have NOT been re-run since, and green-on-first-run alone proves nothing. |
 | 20 | Name rules are enforced at parse (§2.6, 2026-09-22): a criterion or human-judgment name that is empty, contains `:`, or repeats within its list is refused by `ParseSpecPayload`, and therefore by every seal point that calls it — `control attest`, `Store.Publish`, `Store.Resolve` — and by the authoring chassis before a draft is written. Zero criteria still parse (thinness stays the gate's refusal, step 1b). | `go test ./plane -run TestParseSpecPayloadNameRules` (six refusals, two parses); `go test ./planetable/authoring` (`TestDraftRefusesDuplicateCriterionName` execs the real seat binary and asserts no file is written). Mutant: delete the `validateNames` call ⇒ both go red. Consequence for pre-rule payloads: resolve returns `ErrUnattested` ⇒ `unevaluable:unattested-spec` (fail-closed). |
