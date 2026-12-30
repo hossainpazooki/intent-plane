@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import PlainTextResponse
 from starlette.requests import ClientDisconnect
 
-from .actions import KEEP_SECONDS, ONE_AT_MOST, Actions
+from .actions import DIGEST, INTENT_ID, KEEP_SECONDS, ONE_AT_MOST, Actions
 from .evaluator import decide, evaluate
 from .facts import ActionFactSource, FactSource, StaticFactSource, asked_without_action, reads_the_action
 from .models import EvalRequest, EvalResponse
@@ -49,8 +49,8 @@ def create_app(
 
     if actions is not None:
 
-        @app.put("/actions/{digest}")
-        async def put_action(digest: str, request: Request) -> Response:
+        @app.put("/actions/{name}")
+        async def put_action(name: str, request: Request) -> Response:
             # Read here and not by FastAPI, whose own refusals repeat what was sent.
             body = bytearray()
             try:
@@ -60,7 +60,7 @@ def create_app(
                         return Response(status_code=413)
             except ClientDisconnect:  # an agent's caller left; nobody reads this answer
                 return Response(status_code=400)
-            return Response(status_code=actions.put(digest, bytes(body)))
+            return Response(status_code=actions.put(name, bytes(body)))
 
     @app.post("/ml/evaluate", response_model=EvalResponse, response_model_exclude_none=True)
     async def ml_evaluate(req: EvalRequest) -> EvalResponse:
@@ -92,7 +92,7 @@ def create_app(
             if actions is None:
                 resp = evaluate(req, fact_source.get(req.criterion, req.intent_id))
             else:
-                action = actions.get(req.action_digest)
+                action = actions.get(req.intent_id, INTENT_ID) if req.action_digest is None else actions.get(req.action_digest, DIGEST)
                 if action is None and (req.action_digest is not None or req.criterion not in needs_no_action):
                     return EvalResponse(result="UNEVALUABLE", basis=note + "the action's bytes are not held")
                 fact = fact_source.get_for(req.criterion, req.intent_id, action)

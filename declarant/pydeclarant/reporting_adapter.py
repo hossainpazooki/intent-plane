@@ -5,7 +5,7 @@ in both).
 
 Gates an agent's regulatory-report SUBMISSIONS through the plane. Stdlib-
 only: this module adds NO dependency exception (the LangChain adapter is
-the one sanctioned). The plane is PAYLOAD-BLIND by design,
+the one sanctioned). The gate is PAYLOAD-BLIND by design,
 so the idempotency key is a function of the report's regulatory IDENTITY --
 never its content. The duplicate class this adapter exists to refuse is
 "the same logical report submitted again with different bytes": a second
@@ -23,7 +23,10 @@ two spellings of one report fork; keying it would let one report key twice.
 from __future__ import annotations
 
 import datetime
+import hashlib
+import inspect
 import json
+import secrets
 import unicodedata
 import uuid
 from dataclasses import dataclass
@@ -31,7 +34,8 @@ from typing import Callable, Mapping
 
 from client import Client
 from declare import Request, derive_key, intent_id
-from gating import IntentRefused, require_fresh_proceed
+from gating import (IntentRefused, hand_on, only_begins, refuse_a_hand_over_that_is_none,
+                    refuse_what_has_not_run, require_fresh_proceed)
 
 # The tool name is a constant with no ':' in it: identity fields only ever
 # enter the key through the sha256, so the key format's separator is never
@@ -190,12 +194,41 @@ def _spec_hash_for(intent_spec_hash, action_type: str) -> str:
         ) from None
 
 
-def gate_submission(identity: ReportIdentity, submit: Callable[[], object], client: Client, *,
+def refuse_a_submit_that_takes_no_content(submit) -> None:
+    """Before anything is declared: afterwards it would fail with the key used and nothing sent. A
+    parameter with a default does not count, since `lambda r=report: send(r)` is there for its `r`."""
+    try:
+        given = inspect.signature(submit).parameters.values()
+        try:  # what `functools.wraps` shows is another function's
+            inspect.signature(submit, follow_wrapped=False).bind(b"")
+        except ValueError:  # one of C's around it, such as `lru_cache`'s, that does not say
+            pass
+    except (TypeError, ValueError):  # not a function, or one of C's that does not say
+        given = ()
+    needed = [p.kind for p in given if p.default is p.empty and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
+    if needed not in ([inspect.Parameter.POSITIONAL_ONLY], [inspect.Parameter.POSITIONAL_OR_KEYWORD]) or only_begins(submit):
+        raise TypeError("with a hand-over, submit is a function with one parameter by position that has no default, "
+                        "for the content, and nothing else that has to be given; and neither an async one nor a generator")
+
+
+def _refuse_half_a_hand_over(submit, content, hand_over) -> None:
+    if not isinstance(content, bytes):
+        raise TypeError("content, as bytes, and hand_over go together: the one is what the other hands on")
+    refuse_a_hand_over_that_is_none(hand_over)
+    refuse_a_submit_that_takes_no_content(submit)
+
+
+def gate_submission(identity: ReportIdentity, submit: Callable[..., object], client: Client, *,
                     intent_spec_hash: str | Mapping[str, str], scope: str, run_id: str,
-                    rule_artifact_hash: str = "") -> Submitted:
+                    rule_artifact_hash: str = "", content: bytes | None = None, hand_over=None) -> Submitted:
     """Declare ONE report submission and run `submit()` exactly once, only on
-    a fresh synchronous Proceed. `submit` takes no arguments on purpose: the
-    caller closes over the report bytes, and this module never sees them.
+    a fresh synchronous Proceed. `submit` takes no arguments: the caller closes
+    over the report bytes, and this module never sees them.
+
+    With `content` and `hand_over`, both or neither, the scorer's rule code can
+    read the report (section 2.7, "Handing a report on"): `hand_over(name, text)`
+    is called before the declaration, and `submit(content)` on a grant.
+    `client.to_scorer(url)` makes such a function.
 
     Order of refusals, all BEFORE any declaration: unkeyable identity
     (ReportUnkeyable), unmapped spec (SpecMappingError). After declaring,
@@ -207,10 +240,19 @@ def gate_submission(identity: ReportIdentity, submit: Callable[[], object], clie
     section 2.4 passthrough and is omitted from the wire when empty; this
     module never reads it -- the scorer verifies it, the plane records it.
     """
+    handed = content is not None or hand_over is not None
+    if handed:
+        _refuse_half_a_hand_over(submit, content, hand_over)
     payload = canonical_identity(identity)
     spec = _spec_hash_for(intent_spec_hash, identity.action_type)
     key = derive_key(scope, run_id, TOOL_NAME, payload)
     seed = key + "-" + uuid.uuid4().hex
+    if handed:
+        # The gate names the id made of this seed to the scorer, which so finds the text. The
+        # salt makes the seed new, and keeps the content from being guessed.
+        text = b'{"identity":%b,"salt":"%b"}\n%b' % (payload, secrets.token_hex(32).encode(), content)
+        seed = hashlib.sha256(text).hexdigest()
+        hand_on(hand_over, intent_id(seed), text)
     res = client.declare(Request(
         episode_seed=seed,
         idempotency_key=key,
@@ -219,7 +261,10 @@ def gate_submission(identity: ReportIdentity, submit: Callable[[], object], clie
         idempotency_scope=scope,
     ))
     require_fresh_proceed(res)
-    return Submitted(key=key, intent_id=intent_id(seed), result=submit())
+    result = submit(content) if handed else submit()
+    if handed:  # a plain function around an async one: its look tells nothing, and the report would count as sent
+        refuse_what_has_not_run("submit", result)
+    return Submitted(key=key, intent_id=intent_id(seed), result=result)
 
 
 @dataclass
@@ -233,9 +278,11 @@ class BatchOutcome:
         return self.submitted is not None
 
 
-def gate_batch(items: list[tuple[ReportIdentity, Callable[[], object]]], client: Client, *,
-              intent_spec_hash, scope: str, run_id: str) -> list[BatchOutcome]:
+def gate_batch(items: list[tuple], client: Client, *,
+              intent_spec_hash, scope: str, run_id: str, hand_over=None) -> list[BatchOutcome]:
     """Gate a list of (identity, submit) pairs, each INDEPENDENTLY, in order.
+    With `hand_over` they are (identity, submit, content), as `gate_submission`
+    takes them, and all are looked at before the first is declared.
 
     This promises NO batch atomicity: a regulatory file with per-record
     ACK/NACK is neither ACHIEVED nor REFUSED as a whole, so each record is
@@ -247,11 +294,17 @@ def gate_batch(items: list[tuple[ReportIdentity, Callable[[], object]]], client:
     lost -- they are recoverable via `reconcile` against the FEED (the
     authority), never from this function's own return value.
     """
+    if hand_over is None:
+        items = ((identity, submit, None) for identity, submit in items)
+    else:
+        items = list(items)
+        for _, submit, content in items:
+            _refuse_half_a_hand_over(submit, content, hand_over)
     out: list[BatchOutcome] = []
-    for identity, submit in items:
+    for identity, submit, content in items:
         try:
             done = gate_submission(identity, submit, client, intent_spec_hash=intent_spec_hash,
-                                   scope=scope, run_id=run_id)
+                                   scope=scope, run_id=run_id, content=content, hand_over=hand_over)
         except (ReportUnkeyable, SpecMappingError, IntentRefused) as exc:
             out.append(BatchOutcome(identity, None, exc))
         else:

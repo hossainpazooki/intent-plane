@@ -140,18 +140,18 @@ _PAST_PROXIES = urllib.request.build_opener(urllib.request.ProxyHandler({}), *_H
 
 
 class NotTaken(Exception):
-    """The scorer answered, and did not take the arguments."""
+    """The scorer answered, and did not take the text."""
 
     def __init__(self, status: int):
-        super().__init__("the scorer did not take the arguments: HTTP %d" % status)
+        super().__init__("the scorer did not take the text: HTTP %d" % status)
         self.status = status
 
 
 def to_scorer(base_url: str, timeout: float | None = DEFAULT_TIMEOUT):
-    """The function that hands a call's arguments to the scorer at `base_url`, such as
-    "http://127.0.0.1:8000", for `gate_tool(..., hand_over=...)` (sections 2.4, 2.7). It
-    raises unless the scorer says that it holds them, uses no proxy from the environment, and
-    is hung up on with a declaration."""
+    """The function that hands a call's arguments, or a report, to the scorer at `base_url`,
+    such as "http://127.0.0.1:8000", for the adapters' `hand_over` (sections 2.4, 2.7). It
+    raises unless the scorer says that it holds the text, keeps nothing itself, uses no proxy
+    from the environment, and is hung up on with a declaration."""
     def hand_over(name: str, text: bytes) -> None:
         request = urllib.request.Request(
             base_url.rstrip("/") + "/actions/" + name, data=text, method="PUT",

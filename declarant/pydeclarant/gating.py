@@ -93,7 +93,10 @@ def refuse_a_hand_over_that_is_none(hand_over) -> None:
 def refuse_what_has_not_run(function: str, answer) -> None:
     """For a plain function around an async one or a generator: it has done nothing yet, or not all."""
     if inspect.isawaitable(answer) or inspect.isgenerator(answer) or inspect.isasyncgen(answer):
-        getattr(answer, "close", lambda: None)()
+        try:
+            getattr(answer, "close", lambda: None)()
+        except Exception:  # an error of its own cleaning up, which must not stand in place of this one
+            pass
         raise TypeError("%s gave back something that may not have run yet, and nobody waits for it" % function)
 
 

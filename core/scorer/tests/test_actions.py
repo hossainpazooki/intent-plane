@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from scorer import actions as actions_module
 from scorer import __main__ as main_module
 from scorer.__main__ import keep_seconds_from_env
+from scorer.actions import DIGEST
 from scorer.app import create_app
 from scorer.facts import StaticFactSource
 
@@ -27,6 +28,11 @@ def text(rows=10, **more) -> bytes:
 
 def digest(body: bytes) -> str:
     return hashlib.sha256(body).hexdigest()
+
+
+def intent(body: bytes) -> str:
+    """The id that the gate makes from a seed which is the body's digest."""
+    return hashlib.sha256(digest(body).encode()).hexdigest()[:16]
 
 
 class Rows:
@@ -101,6 +107,40 @@ def test_there_is_no_way_to_read_them_back(service):
             assert answer.status_code == 405 and SECRET not in answer.text
 
 
+# --- under an intent's id ----------------------------------------------------------
+
+
+def test_a_question_without_a_digest_is_answered_from_what_is_held_under_its_intents_id(service, rows):
+    few, many = text(10), text(1_000_000)
+    assert hand_over(service, few, intent(few)) == hand_over(service, many, intent(many)) == 204
+    assert ask(service, intent_id=intent(few))["result"] == "PASS" and ask(service, intent_id=intent(many))["result"] == "FAIL"
+    assert ask(service, intent_id=intent(few), phase="dispatch")["result"] == "PASS" and rows.given == [few, many, few]
+
+
+def test_a_name_of_the_one_kind_finds_nothing_of_the_other(service, rows):
+    body = text()
+    hand_over(service, body, intent(body))
+    assert ask(service, body)["result"] == "UNEVALUABLE"  # its digest, under which it is not held
+    assert ask(service, action_digest=intent(body))["result"] == "UNEVALUABLE"
+    assert ask(service, body, intent_id=intent(body))["result"] == "UNEVALUABLE"  # with a digest the id is not looked at
+    hand_over(service, body)
+    assert ask(service, intent_id=digest(body))["result"] == "UNEVALUABLE" and rows.given == []
+
+
+@pytest.mark.parametrize("name", [intent(text(11)), "0" * 16, intent(text()).upper(), intent(text())[:15], intent(text()) + "0"])
+def test_a_text_under_an_id_that_is_not_its_own_is_not_taken_and_nothing_is_held_there(service, rows, name):
+    assert hand_over(service, text(), name) == 400
+    assert ask(service, intent_id=name)["result"] == "UNEVALUABLE" and rows.given == []
+
+
+def test_another_text_under_a_held_id_is_not_taken_and_the_first_stays(service, rows, monkeypatch):
+    first, second = text(10), text(11)  # to find two that have one id takes about 2**32 tries, so they are given one
+    monkeypatch.setattr(actions_module, "names", lambda body: (digest(body), "ab" * 8))
+    assert [hand_over(service, body, "ab" * 8) for body in (first, second)] == [204, 409]
+    assert ask(service, intent_id="ab" * 8)["result"] == "PASS" and rows.given == [first]
+    assert hand_over(service, first, "ab" * 8) == 204
+
+
 # --- not held --------------------------------------------------------------------
 
 
@@ -113,6 +153,8 @@ def test_a_digest_of_another_form_is_unevaluable(service, rows, odd):
     assert ask(service, action_digest=odd)["result"] == "UNEVALUABLE" and rows.given == []
     with TestClient(create_app(facts=NothingToObjectTo())) as client:  # it is a digest all the same, and not none
         assert ask(client, action_digest=odd, criterion="desk_open", threshold=1)["result"] == "UNEVALUABLE"
+    hand_over(service, text(), intent(text()))  # and a text that is held under the question's id does not answer
+    assert ask(service, action_digest=odd, intent_id=intent(text()))["result"] == "UNEVALUABLE" and rows.given == []
 
 
 class NothingToObjectTo:
@@ -171,9 +213,9 @@ def test_the_time_begins_again_when_they_are_sent_again_and_then_they_are_gone_b
 def test_a_loop_that_runs_its_timers_late_does_not_keep_them_longer():
     async def go():
         held = actions_module.Actions(0.1)
-        assert held.put(digest(b"x"), b"x") == 204 and held.get(digest(b"x")) == b"x"
+        assert held.put(digest(b"x"), b"x") == 204 and held.get(digest(b"x"), DIGEST) == b"x"
         time.sleep(0.2)  # the loop is blocked
-        assert held.get(digest(b"x")) is None
+        assert held.get(digest(b"x"), DIGEST) is None
 
     asyncio.run(go())
 
@@ -339,11 +381,11 @@ def test_the_time_is_read_from_the_environment(monkeypatch):
 # --- the guide's example ------------------------------------------------------------
 
 
-def the_guides_example():
+def the_guides_example(criterion):
     guide = Path(__file__).resolve().parents[3] / "docs" / "integration.md"
     if not guide.is_file():
         pytest.skip(f"the guide is not at {guide}; this skip is NOT a pass")
-    block = [b for b in re.findall(r"```python\n(.*?)```", guide.read_text(encoding="utf-8"), re.S) if "def get_for" in b]
+    block = [b for b in re.findall(r"```python\n(.*?)```", guide.read_text(encoding="utf-8"), re.S) if "def get_for" in b and criterion in b]
     assert len(block) == 1
     names = {}
     exec(compile(block[0], str(guide), "exec"), names)
@@ -357,7 +399,7 @@ def the_guides_example():
     ({"rows": "5"}, "UNEVALUABLE"), ({"rows": 5.5}, "UNEVALUABLE"), ({"rows": None}, "UNEVALUABLE"), ({}, "UNEVALUABLE")])
 def test_the_guides_example_refuses_the_calls_that_it_has_to(call, result):
     body = json.dumps({"table": "clients", "to": "audit@example.org", **call}).encode()
-    with TestClient(create_app(facts=the_guides_example())) as client:
+    with TestClient(create_app(facts=the_guides_example("minus_rows"))) as client:
         hand_over(client, body)
         assert ask(client, body)["result"] == result
 
@@ -365,6 +407,32 @@ def test_the_guides_example_refuses_the_calls_that_it_has_to(call, result):
 @pytest.mark.parametrize("to,result", [("audit@example.org", "PASS"), ("me@example.com", "FAIL"), (None, "FAIL")])
 def test_the_guides_list_refuses_a_recipient_that_is_not_on_it(to, result):
     body = json.dumps({"table": "clients", "rows": 5, "to": to}).encode()
-    with TestClient(create_app(facts=the_guides_example())) as client:
+    with TestClient(create_app(facts=the_guides_example("minus_rows"))) as client:
         hand_over(client, body)
         assert ask(client, body, criterion="to_is_listed", threshold=1)["result"] == result
+
+
+def report(content: bytes, uti="UTI-1") -> bytes:
+    return b'{"identity":{"action_type":"VALU","uti":"%b"},"salt":"00"}\n%b' % (uti.encode(), content)
+
+
+@pytest.mark.parametrize("content,result", [
+    (b'{"uti":"UTI-1","value":4000000}', "PASS"), (b'{"uti":"UTI-1","value":-4000000.5}', "PASS"), (b'{"uti":"UTI-1","value":50000000}', "PASS"), (b'{"uti":"UTI-1","value":50000000.000000000000000000001}', "FAIL"),
+    (b'{"uti":"UTI-1","value":50000001}', "FAIL"), (b'{"uti":"UTI-1","value":-90000000}', "FAIL"), (b'{"uti":"UTI-1","value":NaN}', "UNEVALUABLE"),
+    (b'{"uti":"UTI-1","value":-Infinity}', "UNEVALUABLE"), (b'{"uti":"UTI-1","value":1e999}', "FAIL"), (b'{"uti":"UTI-1","value":1e999999999}', "FAIL"), (b'{"uti":"UTI-1","value":-1e999999999999}', "FAIL"), (b'{"uti":"UTI-1","value":true}', "UNEVALUABLE"), (b'{"uti":"UTI-1","value":"4"}', "UNEVALUABLE"),
+    (b'{"uti":"UTI-1"}', "UNEVALUABLE"), (b'{"uti":"UTI-1","value":90000000,"value":4}', "UNEVALUABLE"), (b'{"uti":"UTI-1","value":4,"Value":90000000}', "UNEVALUABLE"), (b'{"uti":"UTI-1","value":4,"table":{"ABC":1,"abc":2}}', "UNEVALUABLE"), (b"", "UNEVALUABLE"), (b"<report/>", "UNEVALUABLE")])
+def test_the_guides_example_for_reports_refuses_what_it_has_to(content, result):
+    body = report(content)
+    with TestClient(create_app(facts=the_guides_example("report_minus_size"))) as client:
+        assert ask(client, intent_id=intent(body), criterion="report_minus_size", threshold=-50_000_000)["result"] == "UNEVALUABLE"  # not handed over
+        hand_over(client, body, intent(body))
+        assert ask(client, intent_id=intent(body), criterion="report_minus_size", threshold=-50_000_000)["result"] == result
+
+
+def test_the_guides_example_for_reports_refuses_another_trade_and_asks_the_old_criterion_without_a_report():
+    with TestClient(create_app(facts=the_guides_example("report_minus_size"))) as client:
+        for uti, action, result in (("UTI-1", b"VALU", "PASS"), ("UTI-2", b"VALU", "FAIL"), ("UTI-1", b"EROR", "FAIL")):
+            body = report(b'{"uti":"UTI-1","action_type":"%b","value":4}' % action, uti)
+            hand_over(client, body, intent(body))
+            assert ask(client, intent_id=intent(body), criterion="report_is_of_its_trade", threshold=1)["result"] == result
+        assert ask(client, criterion="desk_open", threshold=1)["result"] == "PASS"

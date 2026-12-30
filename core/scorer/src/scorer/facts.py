@@ -15,8 +15,9 @@ class FactSource(Protocol):
 
 class ActionFactSource(Protocol):
     """Rule code that reads the action. `action` is the bytes that the caller handed over
-    under the declaration's digest. Without them it is not asked, but for the criteria that it
-    names in `without_action`, which are asked with None where the declaration carried no digest."""
+    for the declaration, under its digest or its intent's id. Without them it is not asked, but for
+    the criteria that it names in `without_action`: those are asked with None where the
+    declaration carried no digest."""
 
     def get_for(self, criterion: str, intent_id: str, action: bytes | None) -> float | None: ...
 

@@ -16,7 +16,7 @@ client = Client("http://127.0.0.1:8080")     # bounded by default (30s)
 gated = gate_tool(my_tool, client,
                   intent_spec_hash=SPEC_HASH, scope="per-actor", run_id=run_id)
 
-# (b) a regulatory-report submission — the plane never sees the report
+# (b) a regulatory-report submission — the plane never sees the report, unless you hand it over
 done = gate_submission(ReportIdentity(reporting_entity=LEI, uti=uti, action_type="VALU",
                                       rule_set=RULES, as_of="2026-08-21"),
                        lambda: tr.submit(xml), client,

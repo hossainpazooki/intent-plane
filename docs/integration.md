@@ -37,10 +37,9 @@ a reader of the feed can say for which bytes the grant was made (`CONTRACT.md`
 §2.2, §2.3). Whether the scorer looked at those bytes is up to the scorer.
 
 **Rule code can read what a call contains, if you hand it over.** For LangChain tools
-see [Rules on a call's arguments](#rules-on-a-calls-arguments). The reporting and CDM
-adapters do not send `action_digest`, and pass neither the report nor the step on, so
-no criterion can check what those contain. With the Go or Python client you can do it
-yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check)
+see [Rules on a call's arguments](#rules-on-a-calls-arguments), for reports and CDM steps
+[Rules on what a report says](#rules-on-what-a-report-says). With the Go or Python
+client you can do it yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check)
 does: it sends the digest and keeps the message under it, and its scorer finds the
 message there and hashes it again before it reads it.
 
@@ -417,7 +416,7 @@ It runs once.
 ## Regulatory reporting (stdlib-only)
 
 `reporting_adapter.py` gates report SUBMISSIONS. The plane never sees the
-report; it keys the report's regulatory identity and refuses the second
+report, unless you hand it to your own rule code (below); it keys the report's regulatory identity and refuses the second
 submission of the same logical report however its bytes differ.
 
 ```python
@@ -462,6 +461,128 @@ step that came in and is keyed by the plane's idempotency key (`CONTRACT.md` §2
 says what it holds). It asks for an `eventDate` in every step, and for a
 `timestamp_utc` with a zone. Pass your `Qualify_*` dispatch as `qualifier=` to
 refuse a step whose declared intent is not what its instruction qualifies as.
+
+### Rules on what a report says
+
+Without more, the scorer is not told what a report says: a value of 4 and one of 90
+million are the same question. To let your rule code read the report, give
+`gate_submission` the report's bytes and a function that hands them on. This one keeps
+the text first and sends it then, so that nothing is granted that was not kept:
+
+```python
+from client import to_scorer
+
+send = to_scorer("http://127.0.0.1:8000")
+
+
+def hand_over(name, text):
+    (KEPT / name).write_bytes(text)
+    send(name, text)
+
+
+done = gate_submission(ident, tr.submit, client,
+                       content=report_bytes, hand_over=hand_over,
+                       intent_spec_hash=READING_SPECS, scope="per-actor", run_id=run_id)
+```
+
+`READING_SPECS` holds the policies that ask for the criteria below. With the old ones
+the report is handed over and no criterion looks at it. The text is one line with the
+report's identity and 32 random bytes, and then the report. On a grant your function
+gets the same bytes. Give the function itself, so that it can be looked at before
+anything is declared: it has to have one parameter by position without a default, and
+`lambda r=report: tr.submit(r)` is refused. It has to have sent the report when it
+returns: one that gives back something to await or a generator raises, with the key
+used. `gate_batch` takes `hand_over` too, with `(identity, submit, content)` for each
+record. This rule code reads a report that is JSON. Write the reading of another form
+yourself, and refuse a value that stands there twice, as `once` does. It also refuses a
+report in which two names of one table differ in capitals alone, such as `ABC` and
+`abc`. If yours have such tables, and your receiver tells the two apart, take
+`.casefold()` out of `once`, but not without this: `once` sees every table, and `Value`
+beside `value` would pass then. So let `get_for` call
+`once([(name.casefold(), None) for name in table])` for each table that a rule reads,
+here for `report`:
+
+```python
+import json
+from decimal import Decimal
+
+
+def once(pairs):
+    """Python takes the last of two values with one name. A receiver may take the first, or
+    take `Value` for `value`, as Go does."""
+    if len({name.casefold() for name, _ in pairs}) != len(pairs):
+        raise ValueError("a name stands there twice")
+    return dict(pairs)
+
+
+class Facts:
+    without_action = {"desk_open"}  # what your policies ask today, and needs no report
+
+    def get_for(self, criterion, intent_id, action):
+        if criterion == "desk_open":
+            return 1.0  # your own fact
+        head, _, content = action.partition(b"\n")
+        identity, report = json.loads(head)["identity"], json.loads(content, object_pairs_hook=once, parse_float=Decimal)
+        if criterion == "report_is_of_its_trade":  # signed threshold: 1
+            # all that your reports say of it: an erasure handed in as a valuation would pass otherwise
+            return 1.0 if all(report[name] == identity[name] for name in ("uti", "action_type")) else 0.0
+        if criterion == "report_minus_size":  # signed threshold: -50000000
+            value = report["value"]
+            # not `-abs(value)`, which keeps 28 digits of a Decimal
+            return Decimal(value).copy_abs().copy_negate() if type(value) in (int, Decimal) else None
+        return None
+
+
+def fact_source_from_env(fallback):
+    return Facts()
+```
+
+What is said above of a [call's arguments](#rules-on-a-calls-arguments) holds here too: the
+minus, who can read them and ask about them, the two minutes, what fits.
+
+**To switch it on, in this order:**
+
+1. Update every scorer, and then the adapters. Rule code with `get` goes on as it is.
+2. Change your rule code from `get` to `get_for`, and name every criterion that you have
+   today in `without_action`. They have to answer as before. Without that, every report that hands nothing over is
+   refused.
+3. Sign a policy with the criteria that read the report. Give the adapter its hash,
+   `content` and `hand_over`. **Give these criteria names that no scorer of yours has answered before.**
+   We tried it with an old name: the report went to one scorer, the gate asked another
+   that still had a fact under that name, and a value of 90 million was granted unread.
+   With a new name it was refused.
+4. When no worker uses the old policy any more, revoke it. Until then a call with its hash
+   still sends a report unread, and uses that report's key.
+
+**For a CDM step** give `gate_cdm_event` the `hand_over` alone. The content is then the
+step as JSON, and `submit` gets those bytes: make your message from them. A step with a
+`Decimal`, a date or a key that is no text is refused, since JSON would change it. A step
+that holds a long chain of steps before it can be larger than 1 MiB and is refused then:
+give `previousWorkflowStep` with its `eventIdentifier` alone. If your rule should read the
+finished message, take the identity with `identity_from_workflow_step` and call
+`gate_submission` with the message.
+
+**What it does not show.** That the report you sent is the one that was judged: your
+function gets the judged bytes, and nobody looks at what it sends. The receipt does not say
+that a report was handed over. If you keep the text, you can show later from which text a
+grant's id was made:
+
+```python
+import hashlib
+import json
+
+
+def belongs(grant, text):
+    """Whether a grant's id and the identity in its key are those of this text."""
+    identity = json.loads(text.partition(b"\n")[0])["identity"]
+    keyed = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode()
+    seed = hashlib.sha256(text).hexdigest()
+    return (hashlib.sha256(seed.encode()).hexdigest()[:16] == grant["intent_id"]
+            and grant["idempotency_key"].endswith(":" + hashlib.sha256(keyed).hexdigest()))
+```
+
+That is no proof against yourself: an id has 64 bits, and who prepares two texts
+beforehand can give them one id.
 
 ## Forwarding the record to observability — logs index, gates decide
 

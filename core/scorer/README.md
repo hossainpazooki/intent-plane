@@ -58,4 +58,5 @@ overrides). Absent fixtures SKIP visibly — a skip is NOT a pass.
   `SCORER_FACTS_JSON` is not set. The service itself ships no live source.
 - **[built 2026-12-30]** rule code that reads the action: a source with `get_for` in
   place of `get` is given the bytes that a caller sent to `PUT /actions/<digest>`
-  before it declared (CONTRACT §2.4, §8). Held in memory for two minutes, in no file.
+  or `PUT /actions/<intent id>` before it declared (CONTRACT §2.4, §8). Held in memory
+  for two minutes, in no file.

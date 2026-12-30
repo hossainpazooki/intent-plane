@@ -17,12 +17,14 @@ daily types.
 from __future__ import annotations
 
 import copy
+import json
 import re
 from datetime import datetime
 
 from client import Client
 from gating import IntentRefused
-from reporting_adapter import ACTION_TYPES, ReportIdentity, ReportUnkeyable, gate_submission, report_key
+from reporting_adapter import (ACTION_TYPES, ReportIdentity, ReportUnkeyable, gate_submission,
+                               refuse_a_submit_that_takes_no_content, report_key)
 
 CDM_VERSION = "7.1.0"  # the version whose JSON this module reads; a re-map is one edit per direction
 
@@ -241,9 +243,22 @@ def _comment(outcome: str, reason: str) -> str:
     return "%s:%s" % (outcome, reason) if reason else outcome
 
 
+def _step_text(step: dict) -> bytes:
+    """The step as compact JSON, or a refusal where a reader of it would have another step."""
+    try:
+        text = json.dumps(step, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        if json.loads(text) == step:
+            return text.encode("utf-8")
+        why = "it reads back as another step"
+    except (TypeError, ValueError, RecursionError) as error:
+        why = type(error).__name__
+    raise ReportUnkeyable("the CDM step cannot be handed on as JSON (%s): give it as CDM's JSON holds it, without a "
+                          "Decimal, a date, a NaN, a tuple or a key that is no text" % why)
+
+
 def gate_cdm_event(step: dict, submit, client: Client, *, reporting_entity: str, rule_set: str, intent_spec_hash,
                    scope: str, run_id: str, action_type: str | None = None, qualifier=None,
-                   timestamp_utc: str, rule_artifact_hash: str = "") -> dict:
+                   timestamp_utc: str, rule_artifact_hash: str = "", hand_over=None) -> dict:
     """Gate ONE CDM step's submission and return the outcome as a step
     modeled on CDM's (ACHIEVED with a businessEvent, or rejected with the class
     and reason). Gate refusals are RETURNED as steps, not raised: the step
@@ -262,8 +277,16 @@ def gate_cdm_event(step: dict, submit, client: Client, *, reporting_entity: str,
     this module stays CDM-free; its result is compared as a string.
     A non-empty `rule_artifact_hash` is passed through to the declaration
     unchanged (section 2.4); this module never reads it.
+
+    With `hand_over(name, text)` the scorer's rule code can read the step
+    (section 2.7, "Handing a report on"), and `submit` is called with it, as the
+    JSON bytes that the rule code read. A text that was not handed over comes
+    back as a rejected step too.
     """
+    if hand_over is not None:
+        refuse_a_submit_that_takes_no_content(submit)
     came = copy.deepcopy(step)
+    content = None if hand_over is None else _step_text(came)
     identity = identity_from_workflow_step(came, reporting_entity=reporting_entity, rule_set=rule_set,
                                            action_type=action_type)
     _, event = _event(came)
@@ -284,9 +307,14 @@ def gate_cdm_event(step: dict, submit, client: Client, *, reporting_entity: str,
         submitting.append(True)
         return submit()
 
+    def submit_text(content):
+        submitting.append(True)
+        return submit(content)
+
     try:
-        gate_submission(identity, submit_once, client, intent_spec_hash=intent_spec_hash, scope=scope, run_id=run_id,
-                        rule_artifact_hash=rule_artifact_hash)
+        gate_submission(identity, submit_once if hand_over is None else submit_text, client,
+                        intent_spec_hash=intent_spec_hash, scope=scope, run_id=run_id,
+                        rule_artifact_hash=rule_artifact_hash, content=content, hand_over=hand_over)
     except IntentRefused as why:
         if submitting:
             raise

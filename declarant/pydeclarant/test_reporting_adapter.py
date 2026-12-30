@@ -346,13 +346,14 @@ def test_spec_mapping_without_the_action_type_declares_nothing():
     assert repo.submissions == []
 
 
-def test_submit_is_zero_arg_and_adapter_never_sees_content():
-    """The adapter's signature is the claim: submit takes no arguments, so the
-    report bytes never pass through this module."""
+def test_without_a_hand_over_submit_is_zero_arg_and_the_adapter_never_sees_content():
+    """The adapter's signature is the claim: unless content is given, which it is not
+    by default, the report bytes never pass through this module."""
     import inspect
     sig = inspect.signature(gate_submission)
     assert list(sig.parameters) == ["identity", "submit", "client", "intent_spec_hash", "scope", "run_id",
-                                    "rule_artifact_hash"]
+                                    "rule_artifact_hash", "content", "hand_over"]
+    assert sig.parameters["content"].default is None and sig.parameters["hand_over"].default is None
     # 2026-11-03: the rule-artifact passthrough is a keyword-only content
     # ADDRESS defaulting to "" (omitted from the wire), never report content.
     rah = sig.parameters["rule_artifact_hash"]
@@ -484,7 +485,7 @@ def test_adapter_import_graph_is_stdlib_and_tree_local():
     src = (pathlib.Path(__file__).parent / "reporting_adapter.py").read_text(encoding="utf-8")
     allowed = {
         "__future__", "json", "uuid", "dataclasses", "typing", "datetime",
-        "unicodedata", "client", "declare", "gating",
+        "unicodedata", "hashlib", "inspect", "secrets", "client", "declare", "gating",
     }
     for line in src.splitlines():
         s = line.strip()
