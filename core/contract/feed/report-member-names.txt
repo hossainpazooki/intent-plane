@@ -1,0 +1,110 @@
+feed REFUTED member-name:82
+feed REFUTED member-name:83
+feed REFUTED member-name:98
+feed REFUTED member-name:104
+feed REFUTED member-name:112
+feed REFUTED member-name:119
+feed REFUTED member-name:125
+feed REFUTED member-name:136
+feed REFUTED member-name:144
+feed REFUTED member-name:152
+feed REFUTED member-name:160
+feed REFUTED member-name:168
+feed REFUTED member-name:176
+feed REFUTED member-name:177
+feed REFUTED member-name:185
+feed REFUTED member-name:197
+feed REFUTED member-name:205
+feed REFUTED member-name:216
+feed REFUTED member-name:224
+feed REFUTED member-name:232
+feed REFUTED member-name:240
+feed REFUTED member-name:248
+feed REFUTED member-name:256
+feed REFUTED member-name:264
+feed REFUTED member-name:272
+feed REFUTED member-name:280
+feed REFUTED member-name:288
+feed REFUTED member-name:293
+feed REFUTED member-name:301
+feed REFUTED member-name:312
+feed REFUTED member-name:320
+feed REFUTED member-name:326
+feed REFUTED member-name:332
+feed REFUTED member-name:340
+feed REFUTED member-name:348
+feed REFUTED member-name:353
+feed REFUTED member-name:364
+feed REFUTED member-name:372
+feed REFUTED member-name:380
+feed REFUTED member-name:388
+feed REFUTED member-name:396
+feed REFUTED member-name:404
+feed REFUTED member-name:412
+feed REFUTED member-name:420
+feed REFUTED member-name:428
+feed REFUTED member-name:436
+feed REFUTED bad-record:444
+feed REFUTED bad-record:452
+feed UNVERIFIABLE unparseable-line:460
+feed REFUTED seq-gap:84:82
+intent 20d53bb2f7c885ae VERIFIED grant:bound
+intent d3de0fa16cc58ef2 VERIFIED
+intent c37c00a1f240ec57 VERIFIED grant:bound
+intent 6070f3d8199b14db VERIFIED
+intent 96af2698d228e0b8 VERIFIED
+intent 03b27b6b07e34e46 VERIFIED grant:bound
+intent 973fc20eed197bfb VERIFIED grant:bound
+intent e9ecad37d3617320 VERIFIED grant:bound
+intent 11c0fbc18b7018b8 VERIFIED grant:bound
+intent ce8c2849a40d6168 VERIFIED grant:bound
+intent 1108c13f92294df7 UNVERIFIABLE no-terminal-hash
+intent b62626f5a8953e9f REFUTED intent-seq-gap:1:0
+intent d90b424676792fbc UNVERIFIABLE no-terminal-hash
+intent 0f218ff301e8bf0d UNVERIFIABLE no-terminal-hash
+intent 9338e0cd4099049a UNVERIFIABLE no-terminal-hash
+intent 94205c894dfedba6 REFUTED intent-seq-gap:7:6
+intent 1acebcf7bf236a5d REFUTED intent-seq-gap:5:4
+intent 10b6de300c15f5c6 UNVERIFIABLE no-terminal-hash
+intent 447517e65868cacb UNVERIFIABLE no-terminal-hash
+intent 76db663818f153c1 UNVERIFIABLE no-terminal-hash
+intent 60814df095305ca7 UNVERIFIABLE no-terminal-hash
+intent 36196c4cb869353c UNVERIFIABLE no-terminal-hash
+intent 9a8584375532758c UNVERIFIABLE no-terminal-hash
+intent b9e192625f7a3829 REFUTED intent-seq-gap:1:0
+intent a2889413533ecde8 REFUTED intent-seq-gap:1:0
+intent 1662fba61727dc6e REFUTED intent-seq-gap:5:4
+intent b37278c6017a5985 REFUTED intent-seq-gap:5:4
+intent 3f2d09fc94d6b035 UNVERIFIABLE no-terminal-hash
+intent 002e06722d2feb98 UNVERIFIABLE no-terminal-hash
+intent 4cc9de15a5018059 UNVERIFIABLE no-terminal-hash
+intent a4d3a16a5e541f5e UNVERIFIABLE no-terminal-hash
+intent 3ae821576e663139 UNVERIFIABLE no-terminal-hash
+intent a2ab9799a90990e8 UNVERIFIABLE no-terminal-hash
+intent 6ebdfaa4789f2d8b UNVERIFIABLE no-terminal-hash
+intent 31024bf7ffe973b2 UNVERIFIABLE no-terminal-hash
+intent ed19f8cb0a13930e UNVERIFIABLE no-terminal-hash
+intent cef971f42a6fd998 UNVERIFIABLE no-terminal-hash
+intent 5ae676d16cd73931 REFUTED intent-seq-gap:5:4
+intent d5b3342590e5b68d REFUTED intent-seq-gap:5:4
+intent bf38755e44f71c05 UNVERIFIABLE no-terminal-hash
+intent e5250bda89a975eb UNVERIFIABLE no-terminal-hash
+intent 8d07783102cc0db9 UNVERIFIABLE no-terminal-hash
+intent 950bf53f85073265 UNVERIFIABLE no-terminal-hash
+intent ed748b0adecc6168 UNVERIFIABLE no-terminal-hash
+intent f96547a6b9ee046d UNVERIFIABLE no-terminal-hash
+intent c46ab52014f129cd REFUTED intent-seq-gap:5:4
+intent ec2da056aaa2d7b5 UNVERIFIABLE no-terminal-hash
+intent 93b2fceb7e3691e7 UNVERIFIABLE no-terminal-hash
+intent b7fbc6af6afd02af UNVERIFIABLE no-terminal-hash
+intent a72b172ab33f99b3 UNVERIFIABLE no-terminal-hash
+intent 9e130b8f9a407563 UNVERIFIABLE no-terminal-hash
+intent 80a173030c6a7e0c UNVERIFIABLE no-terminal-hash
+intent 7d9f5dc4cb79e652 UNVERIFIABLE no-terminal-hash
+intent d4bf1839e2b90cf0 UNVERIFIABLE no-terminal-hash
+intent aa68a68ceb886738 UNVERIFIABLE no-terminal-hash
+intent 6dfb927642f65ba5 UNVERIFIABLE no-terminal-hash
+intent b77baf4daf5dd5ac UNVERIFIABLE no-terminal-hash
+intent 67f28d7f69a994a8 UNVERIFIABLE no-terminal-hash
+intent ee255e1718e8f7d7 UNVERIFIABLE no-terminal-hash
+RESULT: REFUTED intents=59 verified=10 refuted=10 unverifiable=39

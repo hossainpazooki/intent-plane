@@ -1,7 +1,8 @@
 // The gate as an operator runs it: the built binary, configured by its
 // environment and spoken to over HTTP by the declarant's own command. The
-// server's tests drive its handlers in process and never call main(); the tests
-// of this folder that start the binary are where main() runs. Nothing is
+// server's tests drive its handlers in process, and but for the one of its
+// notice at the start they never run main(); the tests of this folder do, on the
+// built binary. Nothing is
 // imported from the gate, the declarant or the verifier: each is built and run.
 package planetable
 

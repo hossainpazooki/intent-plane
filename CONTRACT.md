@@ -408,6 +408,24 @@ contract** external consumers code against.
   retain records for reads. A trailing
   partial/blank line is ignored (torn last write); everything before it is
   authoritative. **Recovery MUST NOT re-fsync or rewrite existing lines.**
+  **Members are read by their exact names (2026-12-30)**, as the verifiers read them
+  (§9.1), and a name that is not above counts for nothing. Of two with one name the last
+  counts, whatever the first one's value is; the verifiers refute such a line. Before,
+  recovery took a member in any letter case, with U+017F for an `s` and U+212A for a `k`.
+  So one member more on one line could turn a shadow run into an approval, or give an approval
+  another `idempotency_key`, at the gate's next start,
+  while both verifiers still answered `VERIFIED`. Recovery checks no hash and no number:
+  a line that was plainly edited is given out as it stands. Who wants to know runs a
+  verifier on the file before the gate starts.
+  At its start the server writes to its own log how many lines of the feed it did not read
+  in full, with the numbers of the first five and why: `does not parse` (a line that is no
+  object is one, and so is one nested deeper than 100 levels, which the verifiers do not read
+  either, §9.1: from a line that they call `unparseable-line` the gate gives out nothing), `a value of the wrong kind` in a member above (a `null` is one, as for the
+  verifiers, and the line is passed over), or `a known name in other letters` (that member
+  counts for nothing). On a 32-bit build a number above 2³¹−1 is of the wrong kind too. It
+  adds that a write that broke off leaves only lines that do not parse, and that a
+  verifier checks the file. **This is a notice, not a check of the feed:** a line that was plainly
+  edited gets none, and neither does one with the exact name twice.
   Because a torn tail is left in place, the first append after recovering one
   writes a leading `'\n'` so new records never glue onto it. An append after one
   whose write or sync failed does the same, since a part of that line can stand in
@@ -2200,6 +2218,7 @@ first made, not a re-run.
 | 24 | A grant is bound to its policy, its approval and its bytes (§2.2, §2.3), said of a feed that was not rewritten together with its hashes, and of trust roots that hold each key under one key id alone: every grant of the gate carries, directly before `ACHIEVED` and under the trajectory hash, one `BOUND` record that names the specification's hash, the rule artifact hash, the approving key (where several keys signed, the first whose signature verified), the unit, its version, its record's address and owner where there is a unit, and the declared digest of the action; no refusal, collision or shadow record carries one; a declaration whose digest is malformed or does not end its key is answered `400` with nothing written, scored or reserved; the scorer is given the digest on every call; and both verifiers refute a grant whose key is not the one reserved for it or does not end in the digest that `BOUND` holds, whose specification hash or rule artifact hash is not the one there, or whose `BOUND` is in any other form or place, and answer `UNVERIFIABLE` for a `BOUND` of a later version. Not claimed: that the scorer looked at the bytes, that the caller declared the digest of the bytes it then used, that the approving key was still good when a reader asks. | `go test -count=1 ./core/internal/gate -run Bound` (the order, the exact text, nothing on the other terminals), `./plane -run 'Binding|TestResolutionCarriesTheRecordItRead'` (key ids outside ASCII, every other form refused), `./core/cmd/server -run ActionDigest` (both `400`s with the feed, the key store and the scorer untouched) and `-run TestBoundOverTheServer` (a plain, a wire and a unit specification), `./core/internal/scoring` and `core/scorer/tests/test_fixtures.py` (the `action-digest` pair), `./declarant` and `declarant/pydeclarant` (the second golden request), `./verifier` and `verifier/pyverifier` (§9.1: the faults, the feed from before, the reports of both byte for byte), `./planetable/unitrecord/... -run TestExplainABoundGrant`. Mutants: leave out the `BOUND` event, write it after `ACHIEVED`, drop either `400`, leave the digest out of a scorer call, drop the escaping, the colon before the digest or any one row of §9.1's table in either verifier ⇒ red. |
 | 25 | A key's revocation is not taken away by another key's command (§2.6, 2026-12-30), said of the commands `revoke` and `stop` of this tree, where they can read the store's files, and of an older command that writes the shared file as v0.1.1 does, for any specification, one of a unit or not: once `Store.Revoke` of this tree has filed a key's tombstone, a gate that holds that key and not the other refuses, whichever came last; a tombstone that several keys of the command's trust root signed counts for each of them at a gate that holds that one alone, also where a third key's stood there before; a later `revoke` or `stop` of this tree with the same key does not replace the tombstone in the key's own file, and where the key had none there and one in the shared file, that one is taken over as it stands, but for a `stop` in row S3 of §2.6; `revoke` says which reference the own file keeps; while the shared file holds a verified tombstone the gate gives that one's reference, which an older command can change; the commands of this tree write the shared file only where no file is at its name, and a repeated `revoke` or `stop` puts the key's tombstone there, but for a `stop` in row S3 of §2.6; a file that cannot be written is an error, and the others are written all the same; the reference that one gate gives is the same in every answer while the files stay as they are; and an own file that cannot be read revokes at a gate that holds its key, and says nothing to another. Whoever can write the store's folder can still remove or replace any of these files, and any key of the trust root can still revoke any specification. A gate of v0.1.1 or earlier reads the shared file alone. | `go test -count=1 ./plane`: `TestAKeysRevocationOutlivesAnothers`, `TestARevocationIsFiledForEveryKeyThatSignedIt`, `TestAFailedWriteIsAnErrorAndTheOthersAreTried`, `TestALaterRevocationKeepsTheOneInTheOwnFile` (after a `Revoke` and after an older command, and with an older command in between), `TestATombstoneOfTwoSignersOneOfWhomRevokedBefore`, `TestARevocationThatDoesNotReadBackIsAnError`, `TestTheReferenceGivenIsAlwaysTheSame`, `TestWhatStandsAtAKeysOwnName`, `TestAReadableReasonComesBeforeAnUnreadableFile`, `TestTheSharedFileIsFilledOnlyWhereNothingStands`, `TestTheOwnFileIsNoSecondNameOfTheSharedOne`, `TestOneKeyAtTheSameMoment` (eight revocations by one key at once, with hard links and without: one reason stands, and each names that one), `TestAHalfWrittenOwnFileIsWaitedFor`, `TestRevokeOnAFileSystemWithoutHardLinks` (the call that makes a link is replaced by one that fails). `go test -count=1 ./planetable/control`: `TestAStopOutlivesAnotherKeysRevocation`, `TestASecondRevocationSaysWhichReasonIsKept`, `TestTheCommandsSayWhereAnOlderGateDoesNotSeeThem`, and on Linux and macOS `TestTheCommandsFailWhereTheSharedFileCannotBeWritten`. Mutants, each planted in a copy of the tree: file nothing in the own file ⇒ `TestAKeysRevocationOutlivesAnothers` red; file it for the first signer alone ⇒ `TestARevocationIsFiledForEveryKeyThatSignedIt` red; name the file by 16 digits ⇒ `TestWhatStandsAtAKeysOwnName` red; make both names links to one file ⇒ `TestTheOwnFileIsNoSecondNameOfTheSharedOne` red; read the keys in no order ⇒ `TestTheReferenceGivenIsAlwaysTheSame` red; let the last of several commands with one key stand ⇒ `TestOneKeyAtTheSameMoment` red; do not wait for an own file that another command is writing ⇒ `TestAHalfWrittenOwnFileIsWaitedFor` red. Not tested: a real file system without hard links and an older command or gate as a program of its own (both were tried beside this tree, see [`docs/unit-record-probes.md`](docs/unit-record-probes.md)), a command killed between its files (the tests take a file away instead), two commands with one key that replace the same damaged own file at the same moment (in runs beside this tree the last one's reference stood, and the other had named its own or, on Windows, had ended with an error), a loss of power. |
 | 26 | A specification's payload has one reading (§2.6, 2026-12-30): a payload that something other than white space follows, or in which any member, at any depth, stands twice in its object or is spelled otherwise than §2.6 has it, or whose criterion lacks one of its three members or has it `null`, or whose bytes are no UTF-8, is refused by `ParseSpecPayload`, with the reason, and therefore by `control attest` and `promote`, which then write no file, by `Store.Publish` and `control publish`, which then write no file either, by `Store.PublishRecord` for a record that lists it, and by `Store.Resolve` from the store and from the wire, so that the gate asks no scorer, and where the payload's signature and hash are good and it is not revoked, refuses `unevaluable:unattested-spec` and names the reason in the server's own log; a revocation with a member spelled otherwise still revokes, and `stop` still revokes a unit's specification in each such form that the parser took before this rule. Not claimed: that an attester looked at the draft, that another reader takes each number as the gate does, that two names in a policy which look alike are the same name, that a `\u` escape which is half of a surrogate pair is read alike by every reader (Go reads U+FFFD), or anything of a policy that was promoted before this rule. | `go test -count=1 ./plane`: `TestASpecPayloadHasOneReading` (every member of every object, taken from the Go types), `TestASpecificationWithTwoReadingsNeverResolves`, `TestARevocationSpelledOtherwiseStillRevokes`. `./planetable/control`: `TestNoCommandSignsADraftWithTwoReadings`, `TestStopRevokesASpecificationFromBeforeTheRule`, `TestStopSignsNothingForWhatNoGateRead`. `./core/cmd/server`: `TestASpecificationWithTwoReadingsAsksNoScorer`, `TestTheServerSaysWhyAPolicyIsRefused`. |
+| 27 | A line of the feed has one reading (§2.3, §9.1, 2026-12-30): both verifiers refute a line in which a member of §2.3 stands in another letter case or any name stands twice, letter case aside (§9.1), as `member-name`, and one whose `scorer_id` is no text, as `bad-record`, with the same report; they pass over a name that is not known and stands once; and on each line for which a verifier reports nothing of the line itself, a gate that starts on the feed reads the members of §2.3 as the verifiers do, and it gives out nothing from a line that they report as `unparseable-line`; a gate built for 32 bits passes over a line with a number above 2³¹−1 (§2.3). Not claimed: that a gate notices an edited line. A gate checks no hash of its feed when it starts: a line whose `type` was plainly changed to `ACHIEVED` is given to consumers as an approval after the next start; a verifier refutes it, or answers `UNVERIFIABLE no-terminal-hash` where its `trajectory_hash` was taken out too. A gate of v0.1.1 or earlier also reads the names in any letter case. | `go test -count=1 ./verifier` (`TestFixtureMemberNamesRefute`, `TestMemberNameOnALastLineWithoutItsEnd`, `TestBadRecordOnALastLineWithoutItsEnd`, `TestALineIsReadToAHundredLevels`) and `verifier/pyverifier/test_verify.py` (`test_fixture_member_names_refute`, `test_member_name_on_a_last_line_without_its_end`, `test_bad_record_on_a_last_line_without_its_end`, `test_a_line_is_read_to_a_hundred_levels`), on the frozen `events-member-names.jsonl`; `./core/internal/durable` (`TestALineTooDeepIsPassedOver`; `TestRecoveryReadsWhatTheVerifiersRead`: with one odd member more on a line, for each name of §2.3, and on every line of the frozen feeds that its report does not name); `./core/cmd/server` (`TestAnEditedLineGivesNoApproval`: an approval under another key and a shadow run, before and after a restart; `TestTheServerSaysWhichLinesItDidNotRead`). |
 
 ---
 
@@ -2451,6 +2470,10 @@ type Store struct{ /* unexported */ }
 // to recover the max GlobalSeq and all prior records, and returns a Store ready
 // to append. The file is opened O_APPEND|O_CREATE|O_RDWR.
 func Open(dir string) (*Store, error)
+
+// NotReadInFull names the lines of the feed that Open did not read in full, in their
+// order, each with its number and why (§2.3). It is a notice and no check.
+func (s *Store) NotReadInFull() []string
 
 // ErrDeclaredBefore is Append's answer to a DECLARED record whose intent id the
 // feed already holds. Nothing is written.
@@ -2706,7 +2729,9 @@ again; `events-binding-faults.jsonl`, one grant for each fault of a binding,
 with every hash made to recompute, so that the fault alone is what refutes; and
 `events-odd-text.jsonl`, written by hand, with text that two languages' decoders
 could read differently. Their reports are `report-before-binding.txt`,
-`report-binding-faults.txt` and `report-odd-text.txt`.
+`report-binding-faults.txt` and `report-odd-text.txt`. A sixth since 2026-12-30:
+`events-member-names.jsonl`, with one intent for each way to give a member's name a
+second reading and two for a `scorer_id` that is no text, and its `report-member-names.txt`.
 
 - The **generator test** (`core/internal/gate`) re-drives the good fixture's
   scenarios through the real gate into a temp feed and asserts the produced
@@ -2714,10 +2739,10 @@ could read differently. Their reports are `report-before-binding.txt`,
   the gate that emits it. For the faults it has the same gate make one grant
   each, and then does the fault to its records.
 - The **Go verifier** (`verifier/`) and the **Python twin**
-  (`verifier/pyverifier/`) each run the five fixtures and byte-compare their full
+  (`verifier/pyverifier/`) each run the six fixtures and byte-compare their full
   report against the frozen expected reports: `VERIFIED` on good and on the
-  feed from before, `REFUTED` on tampered, on the faults
-  and on the odd text. If the fixture directory is absent those tests **skip
+  feed from before, `REFUTED` on tampered, on the faults, on the odd text
+  and on the member names. If the fixture directory is absent those tests **skip
   visibly** — a skipped fixture test is never a green one.
 
 **Verifier verdict semantics (contractual):** tri-state, like the gate it
@@ -2742,10 +2767,25 @@ tolerate a torn/blank TRAILING line, never rewrite. Recomputation parses
 records and re-derives hashes from raw field bytes (UTF-8 byte lengths, never
 character counts); it never re-serializes a record for comparison. A byte that is
 no UTF-8 and a `\u` escape that is half of a surrogate pair are each read as one
-U+FFFD. A line that is no object, or holds `NaN` or an infinity, does not parse; a
+U+FFFD, in a member's name too. A line that is no object, or holds `NaN` or an infinity, does not parse; a
 `null` for a text that they read is a bad record. A line nested deeper than 100 levels is not
 read, and is `unparseable-line` also as the last one without its end: how deep
 a JSON reader goes is its language's matter.
+
+**A line has one reading (2026-12-30).** `feed REFUTED member-name:<line>`, once for a line: the line is an
+object, and among its own members a name stands that is one of §2.3 (the ten of a record,
+`scorer_id` included) but for its letters, or two names stand that are the same but for
+their letters, whether §2.3 has them or not. The letters are folded so and in no other way:
+A to Z as a to z, U+017F as `s` and U+212A as `k`. For the names of §2.3 that is what Go's
+decoder takes; what a library calls lower case or case folding is another set. A JSON
+escape that denotes the same characters is the same name. The check comes before that of
+the values, and the line's record is not taken, as with `bad-record`. A name that is none
+of these is passed over where it stands once, and so are the names inside a member's
+value: a later gate may add members. Whoever adds one to §2.3 adds it to both verifiers, and names it so that it is
+none of the others in other letters. `scorer_id` is a text where it stands, or the line is a
+`bad-record`: before, the verifiers passed over another value there, and the gate, but for
+a `null`, over the whole line, so that an approval could be missing at the gate and
+`VERIFIED` here.
 
 Since 2026-12-29 an intent whose records stand in the file in another order than
 their `intent_seq` is `REFUTED intent-seq-order:<n>`, where n is the first place

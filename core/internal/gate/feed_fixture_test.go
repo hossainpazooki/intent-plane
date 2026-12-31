@@ -78,6 +78,7 @@ func TestFeedFixtureMatchesGate(t *testing.T) {
 	matchFixture(t, "events-good.jsonl", produced)
 	matchFixture(t, "events-tampered.jsonl", bytes.Replace(produced, []byte("alpha:PASS"), []byte("alpha:PAST"), 1))
 	matchFixture(t, "events-binding-faults.jsonl", faultyFeed(t))
+	matchFixture(t, "events-member-names.jsonl", memberNamesFeed(t))
 }
 
 // matchFixture compares one frozen feed with what the gate gives now.
@@ -251,4 +252,157 @@ func faultyFeed(t *testing.T) []byte {
 		}
 	}
 	return out.Bytes()
+}
+
+// memberNameFault is one way to give a line a second reading (§9.1), done to
+// the line of one record of a run.
+type memberNameFault struct {
+	name string
+	on   string // the type of that record; SHADOW_RECORDED makes the run a shadow run
+	do   func(line string) string
+}
+
+// memberNameFaults are done each to a run of its own. The reports' lines stand
+// in this order. The first ones, "none", are to stay without a finding.
+func memberNameFaults() []memberNameFault {
+	const grant, shadow = "ACHIEVED", "SHADOW_RECORDED"
+	faults := []memberNameFault{
+		{"none: a grant", grant, after(``)},
+		{"none: a shadow run", shadow, after(``)},
+		{"none: unknown names once, in any letters", grant, after(",\"MORE\":1,\"\u017ftep\":2,\"\u212aind\":3")},
+		{"none: a known name in capitals inside a value", shadow, after(`,"more":{"TYPE":"ACHIEVED"}`)},
+		{"none: a known name twice inside a value", shadow, after(`,"more":[{"type":"ACHIEVED","type":"ACHIEVED"}]`)},
+		{"none: a name once through an escape", grant, instead(`"type"`, `"\u0074ype"`)},
+		// Letters that some functions for letter case take for an i.
+		{"none: a dotless i and a capital I with a dot", grant, after(",\"\u0131ntent_id\":\"other\",\"\u0130ntent_id\":\"other\"")},
+		// Names that only a library's letter case or folding makes one.
+		{"none: a ligature and a letter with an accent", grant, after(",\"\ufb06ep\":1,\"step\":2,\"\u00c9t\":3,\"\u00e9t\":4")},
+		{"none: a sigma and an \u00e5 in two letter cases", grant, after(",\"\u03a3\":1,\"\u03c3\":2,\"\u212b\":3,\"\u00e5\":4")},
+		{"none: an empty name beside half of a surrogate pair", grant, after(`,"":1,"\ud800":2`)},
+
+		{"seq in capitals", grant, after(`,"SEQ":1000`)},
+		{"intent_seq in capitals", "DECLARED", after(`,"INTENT_SEQ":7`)},
+		{"intent_id in capitals", grant, after(`,"INTENT_ID":"other"`)},
+		{"type in capitals", shadow, after(`,"TYPE":"ACHIEVED"`)},
+		{"type in capitals, on a grant", grant, after(`,"TYPE":"SHADOW_RECORDED"`)},
+		{"detail in capitals", "BOUND", after(`,"DETAIL":"other"`)},
+		{"scorer_id in capitals", "SCORED", after(`,"SCORER_ID":"forced"`)},
+		{"idempotency_key in capitals", grant, after(`,"IDEMPOTENCY_KEY":"other"`)},
+		{"rule_artifact_hash in capitals", grant, after(`,"RULE_ARTIFACT_HASH":"other"`)},
+		{"intent_spec_hash in capitals", grant, after(`,"INTENT_SPEC_HASH":"other"`)},
+		{"trajectory_hash in capitals", grant, after(`,"TRAJECTORY_HASH":"other"`)},
+	}
+	// U+017F for an s and U+212A for a k, as an escape and as they are.
+	for _, m := range []struct{ name, on, more string }{
+		{"seq with U+017F", grant, `,"\u017feq":1000`},
+		{"intent_seq with U+017F", "DECLARED", `,"intent_\u017feq":7`},
+		{"scorer_id with U+017F", "SCORED", `,"\u017fcorer_id":"forced"`},
+		{"rule_artifact_hash with U+017F", grant, `,"rule_artifact_ha\u017fh":"other"`},
+		{"intent_spec_hash with U+017F", grant, `,"intent_\u017fpec_hash":"other"`},
+		{"trajectory_hash with U+017F", grant, `,"trajectory_ha\u017fh":"other"`},
+		{"idempotency_key with U+212A", grant, `,"idempotency_\u212Aey":"other"`},
+	} {
+		faults = append(faults,
+			memberNameFault{m.name + " through an escape", m.on, after(m.more)},
+			memberNameFault{m.name, m.on, after(strings.NewReplacer(`\u017f`, "\u017f", `\u212A`, "\u212a").Replace(m.more))})
+	}
+	return append(faults,
+		memberNameFault{"the exact name twice with one value", grant, after(`,"type":"ACHIEVED"`)},
+		memberNameFault{"the exact name twice, another value first", grant, before(`"idempotency_key":"other",`)},
+		memberNameFault{"the exact name twice, another value last", "SCORED", after(`,"detail":"alpha:FAIL"`)},
+		memberNameFault{"scorer_id twice", "SCORED", after(`,"scorer_id":"forced"`)},
+		memberNameFault{"the exact name twice, a number last", grant, after(`,"intent_spec_hash":7`)},
+		memberNameFault{"the exact name again through an escape", grant, before(`"\u0074ype":"SHADOW_RECORDED",`)},
+		memberNameFault{"in capitals through an escape", shadow, after(`,"\u0054YPE":"ACHIEVED"`)},
+		memberNameFault{"in capitals before the exact name", shadow, before(`"TYPE":"ACHIEVED",`)},
+		memberNameFault{"in capitals with null", grant, after(`,"TYPE":null`)},
+		memberNameFault{"type in other letters alone", grant, instead(`"type"`, `"Type"`)},
+		memberNameFault{"scorer_id in other letters alone", "SCORED", instead(`"scorer_id"`, `"scorer_ID"`)},
+		memberNameFault{"idempotency_key with U+212A alone", grant, instead(`"idempotency_key"`, "\"idempotency_\u212aey\"")},
+		memberNameFault{"two names in capitals on one line", grant, after(`,"TYPE":"SHADOW_RECORDED","INTENT_ID":"other"`)},
+		// Two names that nobody knows are refuted as well.
+		memberNameFault{"an unknown name twice", grant, after(`,"more":1,"more":2`)},
+		memberNameFault{"an unknown name in two letter cases", grant, after(`,"more":1,"MORE":2`)},
+		memberNameFault{"the same, in the letters that no known name has", grant, after(`,"bgvwxz":1,"BGVWXZ":2`)},
+		memberNameFault{"an empty name twice", grant, after(`,"":1,"":2`)},
+		memberNameFault{"an unknown name twice, once with U+017F", grant, after(",\"\u017ftep\":1,\"step\":2")},
+		memberNameFault{"an unknown name twice, once with U+212A", grant, after(",\"\u212aind\":1,\"kind\":2")},
+		memberNameFault{"two halves of surrogate pairs, each read as U+FFFD", grant, after(`,"\ud800":1,"\udc00":2`)},
+		memberNameFault{"half of a surrogate pair and U+FFFD", grant, after(",\"\\ud800\":1,\"\ufffd\":2")},
+		// No text where one has to stand: the gate can read the line otherwise.
+		memberNameFault{"scorer_id with a number", grant, after(`,"scorer_id":7`)},
+		memberNameFault{"scorer_id with null", grant, after(`,"scorer_id":null`)},
+		// It does not parse, and that is what there is to say of it.
+		memberNameFault{"a line cut off behind a name that stood twice", grant, func(line string) string {
+			line = before(`"type":"ACHIEVED",`)(line)
+			return line[:strings.Index(line, `"detail"`)]
+		}},
+	)
+}
+
+func after(members string) func(string) string {
+	return func(line string) string { return strings.TrimSuffix(line, "}") + members + "}" }
+}
+
+func before(members string) func(string) string {
+	return func(line string) string { return "{" + members + strings.TrimPrefix(line, "{") }
+}
+
+func instead(old, new string) func(string) string {
+	return func(line string) string {
+		if strings.Count(line, old) != 1 {
+			panic("not one " + old + " in " + line)
+		}
+		return strings.Replace(line, old, new, 1)
+	}
+}
+
+// memberNamesFeed lets the gate make one run for each fault, does the fault to
+// a line, numbers the records and hashes what a reader by exact names reads:
+// what is left to find is the member's name.
+func memberNamesFeed(t *testing.T) []byte {
+	t.Helper()
+	const hash = "@hash@"
+	var out strings.Builder
+	seq := 0
+	for _, f := range memberNameFaults() {
+		i := mkIntent("fixture-name: "+f.name, f.name, "hash", crit("alpha", intent.Stable))
+		if f.on == "SHADOW_RECORDED" {
+			i.Spec.Posture = intent.PostureShadow
+		}
+		feed := openFeed(t)
+		mustAuthorize(t, New(newScorer(), feed, idempotency.NewStore(), WithScorerID("live")), i)
+
+		var run strings.Builder
+		log, done := audit.NewEventLog(), 0
+		recs := feed.ByIntent(i.ID())
+		for n, rec := range recs {
+			seq++
+			rec.GlobalSeq = seq
+			if n == len(recs)-1 {
+				rec.TrajectoryHash = hash
+			}
+			raw, err := json.Marshal(rec)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line := string(raw)
+			if rec.Type == f.on {
+				line = f.do(line)
+				done++
+			}
+			var read map[string]any
+			if json.Unmarshal([]byte(line), &read) == nil {
+				typ, _ := read["type"].(string)
+				detail, _ := read["detail"].(string)
+				log.Append(typ, detail)
+			}
+			run.WriteString(line + "\n")
+		}
+		if done != 1 {
+			t.Fatalf("%s: %d records of type %s, want 1", f.name, done, f.on)
+		}
+		out.WriteString(strings.ReplaceAll(run.String(), hash, log.TrajectoryHash()))
+	}
+	return []byte(out.String())
 }

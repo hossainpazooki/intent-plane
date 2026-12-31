@@ -412,6 +412,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("open durable feed: %v", err)
 	}
+	// A notice and no check: the gate starts all the same (CONTRACT.md §2.3).
+	if odd := feed.NotReadInFull(); len(odd) > 0 {
+		log.Printf("%d line(s) of the feed not read in full; the first: %s. A write that broke off leaves only lines that do not parse; a verifier checks the file",
+			len(odd), strings.Join(odd[:min(5, len(odd))], ", "))
+	}
 	istore, err := idempotency.OpenStore(dir)
 	if err != nil {
 		log.Fatalf("open idempotency store: %v", err)

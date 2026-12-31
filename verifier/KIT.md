@@ -30,7 +30,10 @@ Proves today: the record's **hashes recompute** — every per-intent
 trajectory hash from the record bytes; terminal commitments are
 present where required; a grant's idempotency key is the one that its own hashed
 records reserved; and a bound grant's specification hash and rule artifact hash
-are the ones they name. The verdict is tri-state fail-closed (an empty or
+are the ones they name. No line has two members of its own with
+one name, letter case aside, or a name of the record in another letter case, which two
+readers could take differently (`member-name`, since 2026-12-30), and each value that
+a reader of the feed goes by is of its kind (`bad-record`). The verdict is tri-state fail-closed (an empty or
 unreadable feed is UNVERIFIABLE, never verified).
 
 A verified grant's line ends in a word. `grant:unbound`: the grant

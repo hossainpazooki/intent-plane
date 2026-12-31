@@ -47,11 +47,11 @@ The unchanged file, `events-good.jsonl`, gives `RESULT: VERIFIED`.
 
 ### Limits of verification
 
-The verifier detects a changed event when its hash no longer matches. Among the changes it does not detect:
+The verifier detects a changed event when its hash no longer matches. It also refutes a line that holds a name twice, letter case aside, or a name of the record in another letter case. Among the changes it does not detect:
 
 - Someone rewrites the feed along with its hashes.
 - Someone removes decisions from the end of the feed.
-- Someone changes `scorer_id`, the label that says whether scores were forced.
+- Someone changes the text of `scorer_id`, the label that says whether scores were forced.
 - Someone changes the policy hash on an older approval, whose decision hash did not cover it. The verifier marks such approvals `grant:unbound`.
 
 ## When the gate refuses a request

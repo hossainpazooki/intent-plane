@@ -44,10 +44,19 @@ type record struct {
 	IntentID         string
 	Type             string
 	Detail           string
+	ScorerID         string
 	IdempotencyKey   string
 	RuleArtifactHash string
 	IntentSpecHash   string
 	TrajectoryHash   string
+}
+
+// knownMembers are the names of §2.3. One that is added there is added here and
+// in the twin, and is none of the others in other letters.
+var knownMembers = map[string]bool{
+	"seq": true, "intent_seq": true, "intent_id": true, "type": true, "detail": true,
+	"scorer_id": true, "idempotency_key": true, "rule_artifact_hash": true,
+	"intent_spec_hash": true, "trajectory_hash": true,
 }
 
 // knownTypes is the closed §4.2 event-type set; anything else is
@@ -134,21 +143,68 @@ func strField(m map[string]json.RawMessage, key string) (string, bool) {
 	return s, true
 }
 
-// parseLine decodes one JSONL line in two phases — parse, then shape-check —
-// so the twins classify malformed lines identically: invalid JSON is
-// "unparseable", valid JSON with wrong field shapes is "bad-record".
-func parseLine(trimmed string) (record, bool, bool) { // (rec, parseOK, shapeOK)
+// foldName takes the letters of a name as §9.1 does, and no others: what a
+// library calls lower case or case folding is another set.
+func foldName(name string) string {
+	return strings.Map(func(c rune) rune {
+		switch {
+		case 'A' <= c && c <= 'Z':
+			return c - 'A' + 'a'
+		case c == '\u017f':
+			return 's'
+		case c == '\u212a':
+			return 'k'
+		}
+		return c
+	}, name)
+}
+
+// oneReading reports whether every reader takes the names of an object's own
+// members alike: none is a known one in other letters, and no two are the same
+// but for their letters. The line is an object that parsed; a map would not show
+// a name that stands twice.
+func oneReading(line string) bool {
+	dec := json.NewDecoder(strings.NewReader(line))
+	if _, err := dec.Token(); err != nil { // the opening brace
+		return false
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		member, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		name := member.(string)
+		folded := foldName(name)
+		if seen[folded] || (knownMembers[folded] && name != folded) {
+			return false
+		}
+		seen[folded] = true
+		var value json.RawMessage
+		if err := dec.Decode(&value); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// parseLine decodes one JSONL line in three phases — parse, the members' names,
+// the form of their values — so the twins classify malformed lines identically.
+// fault is the reason of the first that failed, or "".
+func parseLine(trimmed string) (r record, fault string) {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(trimmed), &m); err != nil || m == nil {
-		return record{}, false, false
+		return record{}, "unparseable-line"
 	}
-	var r record
+	if !oneReading(trimmed) {
+		return record{}, "member-name"
+	}
 	var ok bool
 	if r.Seq, ok = intField(m, "seq", 1); !ok {
-		return record{}, true, false
+		return record{}, "bad-record"
 	}
 	if r.IntentSeq, ok = intField(m, "intent_seq", 0); !ok {
-		return record{}, true, false
+		return record{}, "bad-record"
 	}
 	for _, f := range []struct {
 		key      string
@@ -158,6 +214,7 @@ func parseLine(trimmed string) (record, bool, bool) { // (rec, parseOK, shapeOK)
 		{"intent_id", &r.IntentID, true},
 		{"type", &r.Type, true},
 		{"detail", &r.Detail, false},
+		{"scorer_id", &r.ScorerID, false},
 		{"idempotency_key", &r.IdempotencyKey, false},
 		{"rule_artifact_hash", &r.RuleArtifactHash, false},
 		{"intent_spec_hash", &r.IntentSpecHash, false},
@@ -165,11 +222,11 @@ func parseLine(trimmed string) (record, bool, bool) { // (rec, parseOK, shapeOK)
 	} {
 		s, ok := strField(m, f.key)
 		if !ok || (f.required && s == "") {
-			return record{}, true, false
+			return record{}, "bad-record"
 		}
 		*f.dst = s
 	}
-	return r, true, true
+	return r, ""
 }
 
 // maxDepth is how deep a line may be nested. A record is flat; the limit is for
@@ -200,8 +257,8 @@ func tooDeep(line string) bool {
 // parseFeed splits raw events.jsonl bytes into records, reproducing the §2.3
 // read tolerance exactly: lines split on '\n', trailing '\r'/'\n' trimmed,
 // blank lines skipped, a torn TRAILING line (nonblank, unparseable, no final
-// newline) tolerated. An unparseable or shape-invalid line anywhere else is a
-// feed-level finding.
+// newline) tolerated. An unparseable line anywhere else, and any line with an odd
+// name or of a wrong shape, is a feed-level finding.
 func parseFeed(raw []byte) ([]record, []Finding) {
 	var recs []record
 	var findings []Finding
@@ -214,23 +271,22 @@ func parseFeed(raw []byte) ([]record, []Finding) {
 		lineno := idx + 1
 		tornTail := idx == len(lines)-1 // no final newline: a torn last write
 		deep := tooDeep(trimmed)
-		var r record
-		var parseOK, shapeOK bool
+		r, fault := record{}, "unparseable-line"
 		if !deep {
-			r, parseOK, shapeOK = parseLine(trimmed)
+			r, fault = parseLine(trimmed)
 		}
-		if !parseOK {
+		if fault == "" {
+			recs = append(recs, r)
+			continue
+		}
+		verdict := Refuted
+		if fault == "unparseable-line" {
 			if tornTail && !deep {
 				continue
 			}
-			findings = append(findings, Finding{"feed", Unverifiable, "unparseable-line:" + strconv.Itoa(lineno)})
-			continue
+			verdict = Unverifiable
 		}
-		if !shapeOK {
-			findings = append(findings, Finding{"feed", Refuted, "bad-record:" + strconv.Itoa(lineno)})
-			continue
-		}
-		recs = append(recs, r)
+		findings = append(findings, Finding{"feed", verdict, fault + ":" + strconv.Itoa(lineno)})
 	}
 	return recs, findings
 }

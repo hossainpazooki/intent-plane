@@ -62,10 +62,47 @@ def test_fixture_odd_text_is_read_alike():
     assert render(rep).encode("utf-8") == _fixture("report-odd-text.txt")
 
 
+def test_fixture_member_names_refute():
+    rep = verify(_fixture("events-member-names.jsonl"))
+    assert rep["overall"] == REFUTED
+    assert render(rep).encode("utf-8") == _fixture("report-member-names.txt")
+
+
+def test_member_name_on_a_last_line_without_its_end():
+    # Only a line that broke off is passed over at the end of a file.
+    rep = verify(b'{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i","TYPE":"ACHIEVED"}')
+    assert rep["feed"][:1] == [("feed", REFUTED, "member-name:1")]
+
+
+@pytest.mark.parametrize("line", [
+    b'{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":7}',
+    # A whole number has one form.
+    b'{"seq":1.0,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i"}',
+    b'{"seq":1e0,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i"}',
+])
+def test_bad_record_on_a_last_line_without_its_end(line):
+    assert verify(line)["feed"][:1] == [("feed", REFUTED, "bad-record:1")]
+
+
 def test_a_line_nested_too_deep_is_not_read():
     # Past the depth at which Python's JSON reader gives up, and does not crash.
     raw = b'{"seq":1,"more":' + b"[" * 500_000 + b"]" * 500_000 + b"}\n"
     assert verify(raw)["overall"] != VERIFIED
+
+
+@pytest.mark.parametrize("opened, closed, inside", [
+    ("[", "]", "1"),
+    ('{"a":', "}", "1"),
+    ("[", "]", '"[[{{"'),
+    ("[", "]", '"\\\\\\"[[","\\\\\\\\",1'),
+])
+def test_a_line_is_read_to_a_hundred_levels(opened, closed, inside):
+    # The gate has the same rows, and gives out nothing from a line that is too deep.
+    for levels, want in ((100, []), (101, [("feed", UNVERIFIABLE, "unparseable-line:1")])):
+        for end in ("\n", ""):
+            more = opened * (levels - 1) + inside + closed * (levels - 1)
+            line = '{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i","less":[[],{"a":[]}],"more":' + more + "}" + end
+            assert verify(line.encode())["feed"][:1] == want
 
 
 def test_brackets_in_a_text_are_no_nesting():

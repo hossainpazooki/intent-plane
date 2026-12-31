@@ -75,9 +75,26 @@ def trajectory_hash(recs: list[dict]) -> str:
 
 
 _OPTIONAL_STR_FIELDS = (
-    "detail", "idempotency_key", "rule_artifact_hash", "intent_spec_hash",
-    "trajectory_hash",
+    "detail", "scorer_id", "idempotency_key", "rule_artifact_hash",
+    "intent_spec_hash", "trajectory_hash",
 )
+# The names of section 2.3. One that is added there is added here and in the
+# twin, and is none of the others in other letters.
+KNOWN_MEMBERS = {"seq", "intent_seq", "intent_id", "type", *_OPTIONAL_STR_FIELDS}
+# The letters of a name that section 9.1 takes for one another, and no others:
+# lower() leaves U+017F as it is, and casefold() folds more.
+_FOLD = str.maketrans(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ\u017f\u212a", "abcdefghijklmnopqrstuvwxyzsk"
+)
+
+
+def _one_reading(names: list[str]) -> bool:
+    """Whether every reader takes these names alike: none is a known one in
+    other letters, and no two are the same but for their letters."""
+    folded = [name.translate(_FOLD) for name in names]
+    return len(set(folded)) == len(folded) and not any(
+        f in KNOWN_MEMBERS and f != name for f, name in zip(folded, names)
+    )
 
 
 def _shape_ok(r: dict) -> bool:
@@ -124,17 +141,25 @@ def _too_deep(line: str) -> bool:
     return False
 
 
-def _load(line: str) -> dict:
-    r = json.loads(line, parse_constant=_no_constant, parse_int=_number)
-    if not isinstance(r, dict):
+def _no_half(v: object) -> object:
+    return _HALF.sub("\ufffd", v) if isinstance(v, str) else v
+
+
+def _load(line: str) -> list[tuple[str, object]]:
+    """The members of a line as they stand: a dict would not show a name that
+    stands twice."""
+    # Each object becomes a tuple; an array is a list.
+    r = json.loads(line, parse_constant=_no_constant, parse_int=_number, object_pairs_hook=tuple)
+    if not isinstance(r, tuple):
         raise ValueError("no object")
-    return {k: _HALF.sub("\ufffd", v) if isinstance(v, str) else v for k, v in r.items()}
+    return [(_no_half(k), _no_half(v)) for k, v in r]
 
 
 def parse_feed(raw: bytes) -> tuple[list[dict], list[tuple[str, str, str]]]:
     """Split raw events.jsonl bytes, reproducing the section 2.3 read
     tolerance: blank lines skipped, a torn TRAILING line tolerated, an
-    unparseable or shape-invalid line anywhere else is a feed finding."""
+    unparseable line anywhere else, and any line with an odd name or of a wrong
+    shape, is a feed finding."""
     recs: list[dict] = []
     findings: list[tuple[str, str, str]] = []
     lines = raw.decode("utf-8", errors="each-byte").split("\n")
@@ -148,12 +173,16 @@ def parse_feed(raw: bytes) -> tuple[list[dict], list[tuple[str, str, str]]]:
         try:
             if deep:
                 raise ValueError("nested too deep")
-            r = _load(trimmed)
+            members = _load(trimmed)
         except ValueError:
             if torn_tail and not deep:
                 continue
             findings.append(("feed", UNVERIFIABLE, f"unparseable-line:{lineno}"))
             continue
+        if not _one_reading([name for name, _ in members]):
+            findings.append(("feed", REFUTED, f"member-name:{lineno}"))
+            continue
+        r = dict(members)
         if not _shape_ok(r):
             findings.append(("feed", REFUTED, f"bad-record:{lineno}"))
             continue

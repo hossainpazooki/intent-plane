@@ -21,10 +21,12 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 )
 
@@ -69,6 +71,7 @@ type Store struct {
 	globalSeq int
 	records   []Record
 	known     map[string]bool // every intent id the feed holds a record of
+	notRead   []string        // see NotReadInFull; written by Open alone
 	// needNewline is true when the recovered file ends in a torn line (no
 	// trailing '\n'), or can end in one after a failed write or sync; the next
 	// Append writes a leading '\n' so the new record starts on its own line.
@@ -76,11 +79,66 @@ type Store struct {
 	needNewline bool
 }
 
+// readLine reads a line by the exact names of its members, as the verifiers do,
+// and of two with one name the last, where they refute the line; encoding/json
+// alone takes a member in any letter case. ok is false for a line that is passed
+// over. why says what was not read, or is "".
+func readLine(line []byte) (rec Record, ok bool, why string) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(line, &members); err != nil || members == nil || tooDeep(line) {
+		return Record{}, false, "does not parse"
+	}
+	fields := map[string]any{
+		"seq": &rec.GlobalSeq, "intent_seq": &rec.IntentSeq, "intent_id": &rec.IntentID,
+		"type": &rec.Type, "detail": &rec.Detail, "scorer_id": &rec.ScorerID,
+		"idempotency_key": &rec.IdempotencyKey, "rule_artifact_hash": &rec.RuleArtifactHash,
+		"intent_spec_hash": &rec.IntentSpecHash, "trajectory_hash": &rec.TrajectoryHash,
+	}
+	for name, field := range fields {
+		raw, there := members[name]
+		if there && (string(raw) == "null" || json.Unmarshal(raw, field) != nil) {
+			return Record{}, false, "a value of the wrong kind"
+		}
+		delete(members, name)
+	}
+	for other := range members {
+		for name := range fields {
+			if strings.EqualFold(other, name) {
+				why = "a known name in other letters"
+			}
+		}
+	}
+	return rec, true, why
+}
+
+// tooDeep says whether a line is nested deeper than 100 levels. The verifiers do
+// not read such a line (§9.1), so a record in it would be given out unseen.
+func tooDeep(line []byte) bool {
+	depth, inText := 0, false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case inText && c == '\\':
+			i++
+		case c == '"':
+			inText = !inText
+		case inText:
+		case c == '{' || c == '[':
+			if depth++; depth > 100 {
+				return true
+			}
+		case c == '}' || c == ']':
+			depth--
+		}
+	}
+	return false
+}
+
 // Open opens (creating dir and file if absent) <dir>/events.jsonl, full-scans it
 // to recover the max GlobalSeq and all prior records, and returns a Store ready
 // to append. The file is opened O_APPEND|O_CREATE|O_RDWR. A trailing
 // partial/blank line is ignored (torn last write); everything before it is
-// authoritative. Recovery does not re-fsync or rewrite existing lines.
+// authoritative. Recovery does not re-fsync or rewrite existing lines, and checks
+// no hash and no number: a line that was plainly edited is taken as it stands.
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
@@ -94,23 +152,26 @@ func Open(dir string) (*Store, error) {
 	br := bufio.NewReader(f)
 	var lastByte byte
 	sawContent := false
-	for {
+	for lineno := 1; ; lineno++ {
 		line, rerr := br.ReadBytes('\n')
 		if len(line) > 0 {
 			sawContent = true
 			lastByte = line[len(line)-1]
 			trimmed := bytes.TrimRight(line, "\r\n")
 			if len(trimmed) > 0 {
-				var rec Record
-				if uerr := json.Unmarshal(trimmed, &rec); uerr == nil {
+				rec, ok, why := readLine(trimmed)
+				if ok {
 					s.records = append(s.records, rec)
 					s.known[rec.IntentID] = true
 					if rec.GlobalSeq > s.globalSeq {
 						s.globalSeq = rec.GlobalSeq
 					}
 				}
-				// An unparseable line is a torn write: tolerated and
-				// ignored, never rewritten.
+				// A write that broke off can leave a line that does not
+				// parse: tolerated and noted, never rewritten.
+				if why != "" {
+					s.notRead = append(s.notRead, fmt.Sprintf("line %d (%s)", lineno, why))
+				}
 			}
 		}
 		if rerr != nil {
@@ -124,6 +185,11 @@ func Open(dir string) (*Store, error) {
 	s.needNewline = sawContent && lastByte != '\n'
 	return s, nil
 }
+
+// NotReadInFull names the lines of the feed that Open did not read in full, in
+// their order, each with its number and why. It is a notice and no check: a line
+// that was plainly edited is not among them.
+func (s *Store) NotReadInFull() []string { return s.notRead }
 
 // Append writes ONE record, assigning the next GlobalSeq (recovered max + 1,
 // then monotonic; first ever = 1), fsyncs the file, appends to the in-memory

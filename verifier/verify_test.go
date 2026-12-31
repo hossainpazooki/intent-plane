@@ -67,7 +67,55 @@ func TestFixtureOddTextIsReadAlike(t *testing.T) {
 	runFixture(t, "events-odd-text.jsonl", "report-odd-text.txt", Refuted)
 }
 
+// One run for each way to give a member's name a second reading, and beside them
+// names that stay without a finding.
+func TestFixtureMemberNamesRefute(t *testing.T) {
+	runFixture(t, "events-member-names.jsonl", "report-member-names.txt", Refuted)
+}
+
 // --- unit checks over synthetic feeds ---------------------------------------
+
+// Only a line that broke off is passed over at the end of a file.
+func TestMemberNameOnALastLineWithoutItsEnd(t *testing.T) {
+	rep := Verify([]byte(`{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i","TYPE":"ACHIEVED"}`))
+	if len(rep.Feed) == 0 || rep.Feed[0] != (Finding{"feed", Refuted, "member-name:1"}) {
+		t.Fatalf("feed findings = %+v, want member-name:1 first", rep.Feed)
+	}
+}
+
+func TestBadRecordOnALastLineWithoutItsEnd(t *testing.T) {
+	for _, line := range []string{
+		`{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":7}`,
+		// A whole number has one form.
+		`{"seq":1.0,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i"}`,
+		`{"seq":1e0,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i"}`,
+	} {
+		rep := Verify([]byte(line))
+		if len(rep.Feed) == 0 || rep.Feed[0] != (Finding{"feed", Refuted, "bad-record:1"}) {
+			t.Errorf("%s: feed findings = %+v, want bad-record:1 first", line, rep.Feed)
+		}
+	}
+}
+
+// The gate has the same rows, and gives out nothing from a line that is too deep.
+func TestALineIsReadToAHundredLevels(t *testing.T) {
+	for name, c := range map[string]struct{ open, end, inside string }{
+		"lists":                {`[`, `]`, `1`},
+		"objects":              {`{"a":`, `}`, `1`},
+		"brackets in a text":   {`[`, `]`, `"[[{{"`},
+		"behind escaped marks": {`[`, `]`, `"\\\"[[","\\\\",1`},
+	} {
+		for levels, tooDeep := range map[int]bool{100: false, 101: true} {
+			for _, end := range []string{"\n", ""} {
+				rep := Verify([]byte(`{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i","less":[[],{"a":[]}],"more":` +
+					strings.Repeat(c.open, levels-1) + c.inside + strings.Repeat(c.end, levels-1) + `}` + end))
+				if (len(rep.Feed) != 0) != tooDeep || tooDeep && rep.Feed[0] != (Finding{"feed", Unverifiable, "unparseable-line:1"}) {
+					t.Errorf("%s, %d levels, its end %q: feed findings = %+v", name, levels, end, rep.Feed)
+				}
+			}
+		}
+	}
+}
 
 func TestBracketsInATextAreNoNesting(t *testing.T) {
 	record := func(rest string) []byte {

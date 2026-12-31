@@ -81,6 +81,31 @@ posture only and is refused unless the server booted with
 doc. Zero-config is fail-closed: a gate booted with no trust root and no
 scorer URL authorizes nothing.
 
+**The gate does not check its own feed when it starts.** It gives your consumers what
+stands in the file, also after somebody edited a line. If others can write in the data
+folder, run `intent-verify` on `events.jsonl` before each start. (Before the first one there
+is no such file, and it ends with exit 2.) Do not start where its last line says
+`RESULT: REFUTED`. `RESULT: UNVERIFIABLE` also ends with exit 1. Then read the lines above it:
+
+- `no-terminal-hash` names a run that has no hash. **If a line of that run in the feed says
+  `ACHIEVED`, do not start.** No gate since v0.1.0 writes an `ACHIEVED` without its
+  `trajectory_hash`, so somebody edited the feed, and the gate would give that approval to
+  your consumers. If none says so, the run broke off, or somebody took its approval out: the
+  file does not show which.
+- `unknown-event-type` or `bound-version`: do not start, unless your gate is newer than your
+  verifier.
+- `unparseable-line` can be a write that broke off. The gate gives out nothing from such a
+  line, and an approval that stood there is gone.
+- `empty`: there is nothing to check yet.
+
+What you find so are edits by somebody who did not compute the hashes again. Who does gets
+`VERIFIED`, as the README says.
+
+The gate says in its own log at its start how many lines it could not read in full, and
+names the first five; that is a notice and no check, and an edited line that reads well gets
+none. A gate of v0.1.1 or earlier also takes a member whose name stands in another letter
+case; the verifiers find such a line since 2026-12-30.
+
 **Whoever can read the feed can test guesses.** The feed holds the keys of
 approved and shadow calls. The adapters end a key in a plain SHA-256 of the call's
 arguments or, for a report or a CDM step, of the report's identifiers. Simple
