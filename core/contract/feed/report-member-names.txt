@@ -48,16 +48,16 @@ feed REFUTED bad-record:444
 feed REFUTED bad-record:452
 feed UNVERIFIABLE unparseable-line:460
 feed REFUTED seq-gap:84:82
-intent 20d53bb2f7c885ae VERIFIED grant:bound
+intent 20d53bb2f7c885ae VERIFIED grant:bound scorer-says:nothing
 intent d3de0fa16cc58ef2 VERIFIED
-intent c37c00a1f240ec57 VERIFIED grant:bound
+intent c37c00a1f240ec57 VERIFIED grant:bound scorer-says:nothing
 intent 6070f3d8199b14db VERIFIED
 intent 96af2698d228e0b8 VERIFIED
-intent 03b27b6b07e34e46 VERIFIED grant:bound
-intent 973fc20eed197bfb VERIFIED grant:bound
-intent e9ecad37d3617320 VERIFIED grant:bound
-intent 11c0fbc18b7018b8 VERIFIED grant:bound
-intent ce8c2849a40d6168 VERIFIED grant:bound
+intent 03b27b6b07e34e46 VERIFIED grant:bound scorer-says:nothing
+intent 973fc20eed197bfb VERIFIED grant:bound scorer-says:nothing
+intent e9ecad37d3617320 VERIFIED grant:bound scorer-says:nothing
+intent 11c0fbc18b7018b8 VERIFIED grant:bound scorer-says:nothing
+intent ce8c2849a40d6168 VERIFIED grant:bound scorer-says:nothing
 intent 1108c13f92294df7 UNVERIFIABLE no-terminal-hash
 intent b62626f5a8953e9f REFUTED intent-seq-gap:1:0
 intent d90b424676792fbc UNVERIFIABLE no-terminal-hash

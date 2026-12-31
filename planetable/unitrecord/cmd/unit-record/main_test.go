@@ -332,6 +332,7 @@ func TestExplainABoundGrant(t *testing.T) {
 	w.has(out, `approved with key "`+w.b.KeyID+`"`, `under unit "desk-1" version 1, record "`+w.address+`", owner "`+w.owner.KeyID+`"`,
 		`action digest "`+digest+`"`, same, "names unit desk-1 version 1")
 	w.lacks(out, "no BOUND record", "names another specification", another, none, unread)
+	w.lacks(out, saysTheSameRoot, saysAnotherRoot, "at declaration") // a record of version 1 holds neither
 
 	w.bound(9, "k2", w.h1, text(w.h1, unit("1", other, w.owner.KeyID), ""))
 	out = w.explain(identified("k2", ""))
@@ -372,6 +373,79 @@ func TestExplainABoundGrant(t *testing.T) {
 	out = w.explain(identified("cased", ""))
 	w.has(out, `approved with key "`+w.b.KeyID+`"`)
 	w.lacks(out, "somebody-else")
+}
+
+// What explain says of the trust root that it was given (§2.3), and of nothing
+// else in these words.
+const (
+	saysTheSameRoot = "the trust root given is the one of the grant"
+	saysAnotherRoot = "the trust root given is not the one of the grant"
+)
+
+// A record of version 2 holds the digest of the trust root's file and what the
+// scorer said of the action's bytes, for each criterion.
+func TestExplainABoundGrantOfVersion2(t *testing.T) {
+	w := newWorld(t)
+	raw, err := os.ReadFile(w.path("root.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, digest := plane.SpecHash(raw), strings.Repeat("ab", 32)
+	const noUnit = `"unit":"","unit_version":0,"unit_record":"","owner_keyid":""`
+	inUnit := `"unit":"desk-1","unit_version":1,"unit_record":"` + w.address + `","owner_keyid":"` + w.owner.KeyID + `"`
+	text := func(hash, unit, digest, root, entries string) string {
+		return `{"binding_version":2,"intent_spec_hash":"` + hash + `","rule_artifact_hash":"","approving_keyid":"` + w.b.KeyID + `",` + unit +
+			`,"action_digest":"` + digest + `","trust_root":"` + root + `","scorer_says_given":` + entries + `}`
+	}
+	asked := `[["within limit","yes",""],["desk open","no","yes"],["Zo\u00eb\u000aunit desk-1 version 9","unsaid","unsaid"]]`
+	said := []string{
+		`criterion "within limit": "yes" at declaration, not asked at dispatch` + "\n",
+		`criterion "desk open": "no" at declaration, "yes" at dispatch` + "\n",
+		`criterion "Zo\u00eb\nunit desk-1 version 9": "unsaid" at declaration, "unsaid" at dispatch` + "\n",
+	}
+
+	w.bound(5, "unit", w.h1, text(w.h1, inUnit, digest, root, asked))
+	w.bound(9, "plain", w.plain, text(w.plain, noUnit, "", root, asked))
+	w.bound(12, "forced", w.plain, text(w.plain, noUnit, digest, root, `[["alpha","forced","forced"]]`))
+	w.bound(15, "other", w.plain, text(w.plain, noUnit, "", strings.Repeat("0", 64), asked))
+	w.bound(18, "other in a unit", w.h1, text(w.h1, inUnit, "", strings.Repeat("0", 64), asked))
+
+	explained := func(key, says, not string, more ...string) {
+		t.Helper()
+		out := w.explain(identified(key, ""))
+		w.has(out, append(more, says, `approved with key "`+w.b.KeyID+`"`)...)
+		w.lacks(out, not, "cannot be read")
+		if n := strings.Count(out, says); n != 1 {
+			t.Errorf("%s: %q stands there %d times", key, says, n)
+		}
+	}
+	explained("unit", saysTheSameRoot, saysAnotherRoot, append(said, "the store holds that record now", `action digest "`+digest+`"`)...)
+	explained("plain", saysTheSameRoot, saysAnotherRoot, append(said, "under no unit", "no digest of the action")...)
+	explained("forced", saysTheSameRoot, saysAnotherRoot, `criterion "alpha": "forced" at declaration, "forced" at dispatch`)
+	// Whoever kept the older files finds the right one by its digest.
+	explained("other", saysAnotherRoot, saysTheSameRoot, append(said, strings.Repeat("0", 64), "under no unit")...)
+	explained("other in a unit", saysAnotherRoot, saysTheSameRoot, append(said, strings.Repeat("0", 64), "the store holds that record now")...)
+
+	// The same keys in a file that is another by one line end.
+	w.write("root.json", string(raw)+"\n")
+	explained("unit", saysAnotherRoot, saysTheSameRoot, append(said, root)...)
+	explained("plain", saysAnotherRoot, saysTheSameRoot, append(said, root)...)
+	w.write("root.json", string(raw))
+
+	for i, detail := range []string{
+		text(w.h1, inUnit, digest, root, `[["within limit","yes"]]`),
+		text(w.h1, inUnit, digest, root, `[["within limit","yes","",""]]`),
+		text(w.h1, inUnit, digest, root, `[["within limit","maybe",""]]`),
+		text(w.h1, inUnit, digest, root, `[]`),
+		text(w.h1, inUnit, digest, "", asked),
+		strings.Replace(text(w.h1, inUnit, digest, root, asked), `_version":2`, `_version":3`, 1),
+	} {
+		key := fmt.Sprintf("bad%d", i)
+		w.bound(30+3*i, key, w.h1, detail)
+		out := w.explain(identified(key, ""))
+		w.has(out, "BOUND record that cannot be read", "names unit desk-1 version 1")
+		w.lacks(out, saysTheSameRoot, saysAnotherRoot, "at declaration")
+	}
 }
 
 func TestExplainARefusedStep(t *testing.T) {

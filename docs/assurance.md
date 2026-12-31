@@ -47,7 +47,7 @@ The claim grows with the mechanism, and each stage is separable in review:
 
 | Stage | What the record proves | Standing |
 |---|---|---|
-| Today, from the feed alone | The hashes in this record recompute — in your language, not ours. The terminal-position record of **every** completed authorization — grants, shadow records, and refusals alike — carries its trajectory hash (`CONTRACT.md` §2.3 refusal-hash commitment, pinned by `TestTerminalHashCommitment`), so recomputation shows a changed event type or detail, and the sequence numbers show a gap. A grant's record also commits to what it was made under: the specification, the rule artifact's hash where the caller gave one, the approving key, the unit record, and the digest of the action where the caller gave one (`BOUND`, §2.3, since 2026-12-29); the verifiers compare the grant's key and hashes with it. It does not show whole intents cut from the end of the log, or cut with the numbers rewritten, a changed key or hash on a shadow record, a changed `scorer_id` on any record, or a log rewritten together with its hashes. | available now |
+| Today, from the feed alone | The hashes in this record recompute — in your language, not ours. The terminal-position record of **every** completed authorization — grants, shadow records, and refusals alike — carries its trajectory hash (`CONTRACT.md` §2.3 refusal-hash commitment, pinned by `TestTerminalHashCommitment`), so recomputation shows a changed event type or detail, and the sequence numbers show a gap. A grant's record also commits to what it was made under: the specification, the rule artifact's hash where the caller gave one, the approving key, the unit record, and the digest of the action where the caller gave one (`BOUND`, §2.3, since 2026-12-29); since 2026-12-31 also to the bytes of the gate's trust root and to what the scorer said, for each criterion, of having given the action's bytes to the rule code; the verifiers compare the grant's key and hashes with it. It does not show whole intents cut from the end of the log, or cut with the numbers rewritten, a changed key or hash on a shadow record, a changed `scorer_id` on a record of a refusal, a shadow run or a grant from before 2026-12-31, or a log rewritten together with its hashes. | available now |
 | + signed specifications | The gate executed the signed specification: criteria cannot arrive except through signature verification and content-address equality. | enforced (test key authority) |
 | + record signing | This record was not rewritten: the feed itself becomes tamper-evident. | staged (R1) |
 | + workload identity | This gate, and only this gate, produced it: sole-writer as a deployment fact. | staged (R2) |
@@ -66,7 +66,8 @@ reserved and bound for it); prove
 at-most-once — at most one authorization record per idempotency key across
 the entire feed, sequence numbers gap-free; bind records to declarations via
 the deterministic intent identity; and check the witnesses — which scoring
-authority answered (`scorer_id`), which key attested the specification.
+authority answered (`scorer_id`), which key attested the specification, and whether the
+scorer says that it gave the action's bytes to the rule code.
 
 **And they don't have to start from prose:** this SDK ships the independent
 verifier (`verifier/` — a Go package plus `cmd/intent-verify`, and a

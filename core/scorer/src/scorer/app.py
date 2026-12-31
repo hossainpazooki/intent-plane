@@ -89,6 +89,7 @@ def create_app(
                         return EvalResponse(
                             result="UNEVALUABLE", basis="artifact verification failed"
                         )
+            action = None
             if actions is None:
                 resp = evaluate(req, fact_source.get(req.criterion, req.intent_id))
             else:
@@ -100,6 +101,8 @@ def create_app(
                 resp = EvalResponse(result=decide(req, fact), basis=req.criterion)
             if note:
                 resp = EvalResponse(result=resp.result, basis=note + (resp.basis or ""))
+            if resp.result != "UNEVALUABLE":  # rule code answered: by what it was passed, not by what was declared
+                resp.action_given = "no" if action is None else "yes"
             return resp
         except (Exception, SystemExit) as exc:  # noqa: BLE001 — the catch-all IS the contract:
             # every internal failure is an evaluation that answers UNEVALUABLE.

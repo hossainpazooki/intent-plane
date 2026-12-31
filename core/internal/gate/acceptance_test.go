@@ -31,6 +31,9 @@ import (
 
 // --- helpers ---------------------------------------------------------------
 
+// testRoot stands for the digest of the trust root's file (CONTRACT.md §2.3).
+var testRoot = strings.Repeat("33", 32)
+
 func crit(name string, vol intent.Volatility) intent.Criterion {
 	return intent.Criterion{Name: name, Threshold: 0.5, Volatility: vol}
 }
@@ -53,7 +56,7 @@ func mkIntent(seed, key, specHash string, crits ...intent.Criterion) intent.Inte
 		// The package tests exercise gate semantics POST-resolution: attested,
 		// enforce posture. The unattested/revoked/shadow paths are covered in
 		// plane_acceptance_test.go.
-		Resolution: intent.Resolution{Attested: true, Source: "store", KeyID: "test-key"},
+		Resolution: intent.Resolution{Attested: true, Source: "store", KeyID: "test-key", TrustRoot: testRoot},
 	}
 }
 
@@ -866,9 +869,9 @@ func TestFailClosedEmptyCriteria(t *testing.T) {
 
 // scorerFunc adapts a function to scoring.Scorer, for probing the gate with
 // scorer behavior no in-repo scorer exhibits.
-type scorerFunc func(c intent.Criterion, phase intent.Phase) scoring.Score
+type scorerFunc func(c intent.Criterion, phase intent.Phase) (scoring.Score, scoring.Given)
 
-func (f scorerFunc) Score(_ context.Context, _ intent.Intent, c intent.Criterion, phase intent.Phase) scoring.Score {
+func (f scorerFunc) Score(_ context.Context, _ intent.Intent, c intent.Criterion, phase intent.Phase) (scoring.Score, scoring.Given) {
 	return f(c, phase)
 }
 
@@ -881,8 +884,8 @@ func (f scorerFunc) Score(_ context.Context, _ intent.Intent, c intent.Criterion
 // (found by the 2026-08-02 skeptic pass).
 func TestFailClosedOutOfDomainScore(t *testing.T) {
 	feed := openFeed(t)
-	rogue := scorerFunc(func(c intent.Criterion, phase intent.Phase) scoring.Score {
-		return scoring.Score(3) // out-of-domain: renders "UNEVALUABLE", is none of Pass/Fail/Unevaluable
+	rogue := scorerFunc(func(c intent.Criterion, phase intent.Phase) (scoring.Score, scoring.Given) {
+		return scoring.Score(3), scoring.GivenYes // out-of-domain: renders "UNEVALUABLE", is none of Pass/Fail/Unevaluable
 	})
 	g := New(rogue, feed, idempotency.NewStore())
 

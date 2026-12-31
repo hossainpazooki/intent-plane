@@ -116,7 +116,8 @@ type intentEventsResponse struct {
 // forceScorer is a deterministic scoring.Scorer backed by the request's
 // force_scores map. It reads the forced result for (criterion, phase); a missing
 // criterion, or a missing/blank result for the phase, defaults to Pass. This lets
-// the probe drive any terminal without a live Python scorer.
+// the probe drive any terminal without a live Python scorer. No scorer is asked, so
+// the word on the action's bytes is always GivenForced (CONTRACT.md §2.3).
 type forceScorer struct {
 	scores map[string]forceScore
 }
@@ -136,19 +137,19 @@ func parseScore(s string) (scoring.Score, bool) {
 	}
 }
 
-func (f forceScorer) Score(_ context.Context, _ intent.Intent, c intent.Criterion, phase intent.Phase) scoring.Score {
+func (f forceScorer) Score(_ context.Context, _ intent.Intent, c intent.Criterion, phase intent.Phase) (scoring.Score, scoring.Given) {
 	fs, ok := f.scores[c.Name]
 	if !ok {
-		return scoring.Pass
+		return scoring.Pass, scoring.GivenForced
 	}
 	raw := fs.Declaration
 	if phase == intent.Dispatch {
 		raw = fs.Dispatch
 	}
 	if sc, ok := parseScore(raw); ok {
-		return sc
+		return sc, scoring.GivenForced
 	}
-	return scoring.Pass
+	return scoring.Pass, scoring.GivenForced
 }
 
 // maxDeclaration is the most bytes that a declaration's body can have
@@ -291,7 +292,7 @@ func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.
 		// log of the refusal).
 		switch res, err := specs.Resolve(req.IntentSpecHash, req.SpecEnvelope); {
 		case err == nil:
-			i.Resolution = intent.Resolution{Attested: true, Source: res.Source, KeyID: res.KeyID}
+			i.Resolution = intent.Resolution{Attested: true, Source: res.Source, KeyID: res.KeyID, TrustRoot: res.TrustRoot}
 			if res.Record != nil {
 				i.Resolution.Unit = res.Record.Payload.Unit
 				i.Resolution.UnitVersion = res.Record.Payload.Version
@@ -326,14 +327,10 @@ func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.
 		}
 
 		var scorer scoring.Scorer = live
-		scorerID := "live"
 		if req.ForceScores != nil {
 			scorer = forceScorer{scores: req.ForceScores}
-			scorerID = "forced"
 		}
-		g := gate.New(scorer, feed, istore,
-			gate.WithRevocations(specs),
-			gate.WithScorerID(scorerID))
+		g := gate.New(scorer, feed, istore, gate.WithRevocations(specs))
 		res, err := g.Authorize(r.Context(), i)
 		// One declaration per episode seed (CONTRACT.md §2.2). A 400 and not
 		// another error: on any other the declarant's clients read the feed

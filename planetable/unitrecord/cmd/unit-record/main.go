@@ -23,8 +23,10 @@
 // that was granted leads by its eventIdentifier, the idempotency key, to the
 // feed's ACHIEVED records and from their intent_spec_hash to the unit, if the
 // stored specification verifies under the trust root given and names one. Where
-// the grant has a BOUND record (§2.3) it prints what the grant was made under
-// and whether the store holds that unit record now. It checks no hash of the
+// the grant has a BOUND record (§2.3) it prints what the grant was made under,
+// whether the store holds that unit record now, and for a record of version 2
+// whether the trust root given is the one of the grant and what the scorer said
+// of the action's bytes for each criterion. It checks no hash of the
 // feed: the verifier does. A step whose reason is revoked:<64 hex> leads to the honored record at that
 // address, if the store holds one.
 package main
@@ -72,8 +74,12 @@ func main() {
 	}
 }
 
-// reader prints what one spec store answers.
-type reader struct{ store *plane.Store }
+// reader prints what one spec store answers under one trust root, whose digest
+// is trustRoot.
+type reader struct {
+	store     *plane.Store
+	trustRoot string
+}
 
 func open(a map[string]string) (reader, error) {
 	raw, err := os.ReadFile(a["-root"])
@@ -91,7 +97,7 @@ func open(a map[string]string) (reader, error) {
 		return reader{}, fmt.Errorf("%s is not a folder", a["-store"])
 	}
 	store, err := plane.OpenStore(a["-store"], root)
-	return reader{store}, err
+	return reader{store, root.SHA256}, err
 }
 
 func show(a map[string]string) error {
@@ -335,6 +341,9 @@ func (r reader) explainBinding(detail, specHash string) {
 	} else {
 		fmt.Printf("    action digest %+q\n", b.ActionDigest)
 	}
+	if b.Version == 2 {
+		r.explainVersion2(b)
+	}
 	if b.Unit == "" {
 		fmt.Println("    under no unit")
 		return
@@ -347,6 +356,23 @@ func (r reader) explainBinding(detail, specHash string) {
 		fmt.Println("    the store holds that record now")
 	default:
 		fmt.Printf("    the store holds another record for it now: %s\n", now.Address)
+	}
+}
+
+// explainVersion2 prints what a BOUND record holds since its version 2.
+func (r reader) explainVersion2(b plane.Binding) {
+	if b.TrustRoot == r.trustRoot {
+		fmt.Println("    the trust root given is the one of the grant")
+	} else {
+		fmt.Printf("    the trust root given is not the one of the grant, whose file has the SHA-256 %s\n", b.TrustRoot)
+	}
+	fmt.Println("    what it holds of whether the scorer gave its rule code the action's bytes:")
+	for _, e := range b.ScorerSaysGiven {
+		dispatch := "not asked"
+		if e[2] != "" {
+			dispatch = fmt.Sprintf("%q", e[2])
+		}
+		fmt.Printf("      criterion %+q: %q at declaration, %s at dispatch\n", e[0], e[1], dispatch)
 	}
 }
 

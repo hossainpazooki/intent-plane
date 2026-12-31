@@ -56,7 +56,7 @@ func TestHTTPScorerDeadEndpoint(t *testing.T) {
 	srv.Close()
 
 	h := &HTTPScorer{Endpoint: endpoint, Client: srv.Client()}
-	got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
+	got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
 	if got != Unevaluable {
 		t.Fatalf("dead endpoint: got %v, want UNEVALUABLE", got)
 	}
@@ -72,7 +72,7 @@ func TestHTTPScorer500(t *testing.T) {
 	defer srv.Close()
 
 	h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-	got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
+	got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
 	if got != Unevaluable {
 		t.Fatalf("500 response: got %v, want UNEVALUABLE", got)
 	}
@@ -94,7 +94,7 @@ func TestHTTPScorerResultMapping(t *testing.T) {
 			_, _ = w.Write([]byte(`{"result":"` + tc.result + `"}`))
 		}))
 		h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-		got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
+		got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
 		srv.Close()
 		if got != tc.want {
 			t.Errorf("result %q: got %v, want %v", tc.result, got, tc.want)
@@ -110,7 +110,7 @@ func TestHTTPScorerBadJSON(t *testing.T) {
 	defer srv.Close()
 
 	h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-	got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
+	got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
 	if got != Unevaluable {
 		t.Fatalf("bad JSON: got %v, want UNEVALUABLE", got)
 	}
@@ -119,7 +119,7 @@ func TestHTTPScorerBadJSON(t *testing.T) {
 func TestFakeScorerDefaultPass(t *testing.T) {
 	// An absent key defaults to Pass.
 	f := &FakeScorer{}
-	got := f.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
+	got, _ := f.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
 	if got != Pass {
 		t.Fatalf("absent key: got %v, want PASS", got)
 	}
@@ -130,11 +130,21 @@ func TestFakeScorerConfiguredResult(t *testing.T) {
 		{Criterion: "balance", Phase: intent.Declaration}: Fail,
 		{Criterion: "balance", Phase: intent.Dispatch}:    Unevaluable,
 	}}
-	if got := f.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Fail {
+	if got, _ := f.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Fail {
 		t.Errorf("declaration: got %v, want FAIL", got)
 	}
-	if got := f.Score(context.Background(), testIntent(), testCriterion(), intent.Dispatch); got != Unevaluable {
+	if got, _ := f.Score(context.Background(), testIntent(), testCriterion(), intent.Dispatch); got != Unevaluable {
 		t.Errorf("dispatch: got %v, want UNEVALUABLE", got)
+	}
+}
+
+func TestFakeScorerSays(t *testing.T) {
+	f := &FakeScorer{Says: map[ScoreKey]Given{{Criterion: "balance", Phase: intent.Dispatch}: GivenYes}}
+	if _, said := f.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); said != GivenUnsaid {
+		t.Errorf("absent key: %q, want %q", said, GivenUnsaid)
+	}
+	if _, said := f.Score(context.Background(), testIntent(), testCriterion(), intent.Dispatch); said != GivenYes {
+		t.Errorf("dispatch: %q, want %q", said, GivenYes)
 	}
 }
 
@@ -186,7 +196,7 @@ func TestHTTPScorerFailClosedMatrix(t *testing.T) {
 	// above (kept verbatim per CONTRACT.md §5.3).
 	t.Run("empty endpoint", func(t *testing.T) {
 		h := NewHTTPScorer("")
-		if got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
+		if got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
 			t.Fatalf("empty endpoint: got %v, want UNEVALUABLE", got)
 		}
 	})
@@ -199,7 +209,7 @@ func TestHTTPScorerFailClosedMatrix(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel() // cancelled before the call: the transport error must fail closed
 		h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-		if got := h.Score(ctx, testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
+		if got, _ := h.Score(ctx, testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
 			t.Fatalf("cancelled ctx: got %v, want UNEVALUABLE", got)
 		}
 	})
@@ -213,7 +223,7 @@ func TestHTTPScorerFailClosedMatrix(t *testing.T) {
 			}))
 			defer srv.Close()
 			h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-			if got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
+			if got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
 				t.Fatalf("status %d: got %v, want UNEVALUABLE", status, got)
 			}
 		})
@@ -225,7 +235,7 @@ func TestHTTPScorerFailClosedMatrix(t *testing.T) {
 		}))
 		defer srv.Close()
 		h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-		if got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
+		if got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
 			t.Fatalf("truncated body: got %v, want UNEVALUABLE", got)
 		}
 	})
@@ -236,7 +246,7 @@ func TestHTTPScorerFailClosedMatrix(t *testing.T) {
 		}))
 		defer srv.Close()
 		h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-		if got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
+		if got, _ := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable {
 			t.Fatalf("absent result: got %v, want UNEVALUABLE", got)
 		}
 	})
@@ -261,7 +271,7 @@ func TestHTTPScorerRequestCarriesAllFields(t *testing.T) {
 	c := intent.Criterion{Name: "balance", Threshold: 100, Volatility: intent.Volatile}
 
 	h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-	if got := h.Score(context.Background(), i, c, intent.Dispatch); got != Pass {
+	if got, _ := h.Score(context.Background(), i, c, intent.Dispatch); got != Pass {
 		t.Fatalf("happy path: got %v, want PASS", got)
 	}
 
@@ -285,6 +295,114 @@ func TestHTTPScorerRequestCarriesAllFields(t *testing.T) {
 	for k, v := range want {
 		if req[k] != v {
 			t.Errorf("request[%q] = %v, want %v", k, req[k], v)
+		}
+	}
+}
+
+// --- CONTRACT.md §2.4: what the scorer says of the action's bytes ---
+
+// The four words are texts of the feed (§2.3), so each has one spelling.
+func TestTheWordsForWhatWasGiven(t *testing.T) {
+	for word, want := range map[Given]string{GivenYes: "yes", GivenNo: "no", GivenUnsaid: "unsaid", GivenForced: "forced"} {
+		if string(word) != want {
+			t.Errorf("%q, want %q", word, want)
+		}
+	}
+}
+
+// answered is what the client makes of one answer of the service.
+func answered(t *testing.T, body string) (Score, Given) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	return NewHTTPScorer(srv.URL).Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
+}
+
+func TestHTTPScorerReadsWhatWasGiven(t *testing.T) {
+	for more, want := range map[string]Given{
+		`,"action_given":"yes"`:      GivenYes,
+		`,"action_given":"no"`:       GivenNo,
+		"":                           GivenUnsaid,
+		`,"action_given":null`:       GivenUnsaid,
+		`,"\u0061ction_given":"yes"`: GivenYes, // the same name, by an escape
+		// Another spelling is a member that is not known, whatever it holds.
+		`,"Action_Given":"yes"`:                      GivenUnsaid,
+		`,"ACTION_GIVEN":"no"`:                       GivenUnsaid,
+		`,"ACTION_GIVEN":"maybe"`:                    GivenUnsaid,
+		`,"ACTION_GIVEN":7`:                          GivenUnsaid,
+		`,"action_given":7,"action_given":"yes"`:     GivenYes, // twice: the last one counts
+		`,"action_given":"yes","action_given":null`:  GivenUnsaid,
+		`,"action_given":"yes","ACTION_GIVEN":"no"`:  GivenYes,
+		`,"ACTION_GIVEN":"yes","action_given":"no"`:  GivenNo,
+		`,"action_given":"no","Action_given":null`:   GivenNo,
+		`,"action_given":null,"ACTION_GIVEN":"yes"`:  GivenUnsaid,
+		`,"actiongiven":"yes","given":"yes"`:         GivenUnsaid,
+		`,"basis":"action_given yes","action":"yes"`: GivenUnsaid,
+	} {
+		for result, score := range map[string]Score{"PASS": Pass, "FAIL": Fail} {
+			body := `{"result":"` + result + `"` + more + `}`
+			if got, said := answered(t, body); got != score || said != want {
+				t.Errorf("%s: %v and %q, want %v and %q", body, got, said, score, want)
+			}
+		}
+	}
+	if got, _ := answered(t, `{"result":"UNEVALUABLE","action_given":"yes"}`); got != Unevaluable {
+		t.Errorf("an answer that is UNEVALUABLE by itself: %v", got)
+	}
+}
+
+// Only the gate writes unsaid and forced. A scorer that sends either, or anything
+// else that is no word of this member, has answered nothing.
+func TestHTTPScorerAnotherWordIsUnevaluable(t *testing.T) {
+	for _, value := range []string{
+		`"unsaid"`, `"forced"`, `""`, `"maybe"`, `"YES"`, `"No"`, `" yes"`, `"yes "`, `"yes\n"`, `"null"`,
+		"true", "false", "0", "1", "7.5", "[]", `["yes"]`, "{}", `{"yes":true}`,
+	} {
+		for _, result := range []string{"PASS", "FAIL", "UNEVALUABLE"} {
+			body := `{"result":"` + result + `","action_given":` + value + `}`
+			got, said := answered(t, body)
+			if got != Unevaluable {
+				t.Errorf("%s: %v, want UNEVALUABLE", body, got)
+			}
+			// A scorer was asked, so the feed must not say that none was (§2.3).
+			if said == GivenForced {
+				t.Errorf("%s: the word is %q", body, said)
+			}
+		}
+	}
+}
+
+// The gate stamps forced on a score whose word is forced, so the client, which
+// always asks a scorer, never gives that word: not where the call fails either.
+func TestHTTPScorerNeverSaysForced(t *testing.T) {
+	for name, h := range map[string]*HTTPScorer{
+		"no endpoint":      NewHTTPScorer(""),
+		"a dead endpoint":  NewHTTPScorer("http://127.0.0.1:1/ml/evaluate"),
+		"a bad endpoint":   NewHTTPScorer("http://[::1"),
+		"the empty scorer": {},
+	} {
+		if got, said := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration); got != Unevaluable || said == GivenForced {
+			t.Errorf("%s: %v and %q", name, got, said)
+		}
+	}
+	for _, body := range []string{"", "not json", "[]", `{"basis":"x"}`, `{"result":"garbage","action_given":"yes"}`} {
+		if got, said := answered(t, body); got != Unevaluable || said == GivenForced {
+			t.Errorf("%q: %v and %q", body, got, said)
+		}
+	}
+}
+
+func TestEvalResponseMembers(t *testing.T) {
+	yes := "yes"
+	for want, resp := range map[string]EvalResponse{
+		`{"result":"PASS","basis":"b","action_given":"yes"}`: {Result: "PASS", Basis: "b", ActionGiven: &yes},
+		`{"result":"FAIL"}`: {Result: "FAIL"},
+	} {
+		if got, err := json.Marshal(resp); err != nil || string(got) != want {
+			t.Errorf("%s, %v; want %s", got, err, want)
 		}
 	}
 }
@@ -336,29 +454,25 @@ func TestRequestFixturesByteIdentical(t *testing.T) {
 
 func TestResponseFixturesDriveScore(t *testing.T) {
 	// Each response fixture, served verbatim, must decode to the expected Score
-	// through the REAL client path (mapping logic, not just struct decode).
+	// through the REAL client path (mapping logic, not just struct decode). The
+	// rule code behind them has get and cannot be given the action, so each
+	// answer of its own says no; the unknown criterion has no answer of a rule's.
 	cases := []struct {
 		name string
 		want Score
+		said Given
 	}{
-		{"response-pass.json", Pass},
-		{"response-fail.json", Fail},
-		{"response-unevaluable-unknown-criterion.json", Unevaluable},
-		{"response-volatile-dispatch.json", Pass},
-		{"response-hashes-present.json", Pass},
-		{"response-action-digest.json", Pass},
+		{"response-pass.json", Pass, GivenNo},
+		{"response-fail.json", Fail, GivenNo},
+		{"response-unevaluable-unknown-criterion.json", Unevaluable, ""},
+		{"response-volatile-dispatch.json", Pass, GivenNo},
+		{"response-hashes-present.json", Pass, GivenNo},
+		{"response-action-digest.json", Pass, GivenNo},
 	}
 	for _, tc := range cases {
-		body := fixture(t, tc.name)
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write(body)
-		}))
-		h := &HTTPScorer{Endpoint: srv.URL + "/ml/evaluate", Client: srv.Client()}
-		got := h.Score(context.Background(), testIntent(), testCriterion(), intent.Declaration)
-		srv.Close()
-		if got != tc.want {
-			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		got, said := answered(t, string(fixture(t, tc.name)))
+		if got != tc.want || tc.said != "" && said != tc.said {
+			t.Errorf("%s: got %v and %q, want %v and %q", tc.name, got, said, tc.want, tc.said)
 		}
 	}
 }
@@ -387,7 +501,7 @@ func TestHTTPScorerNeverFollowsRedirects(t *testing.T) {
 		gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, other.URL+"/elsewhere", code)
 		}))
-		got := NewHTTPScorer(gate.URL).Score(context.Background(),
+		got, _ := NewHTTPScorer(gate.URL).Score(context.Background(),
 			testIntent(), intent.Criterion{Name: "balance", Threshold: 1}, intent.Phase("pre"))
 		gate.Close()
 

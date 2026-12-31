@@ -4,8 +4,7 @@ package main
 // (CONTRACT.md §2.2, §2.3; §5.4 claim 24).
 
 import (
-	"crypto/ed25519"
-	"encoding/base64"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -114,10 +113,31 @@ func boundDetail(t *testing.T, ts *testServer, seed string) string {
 	return ""
 }
 
+// sayingScorer answers PASS and sends for action_given the JSON value that said
+// has for the criterion and the phase, or no such member where that is empty.
+func sayingScorer(t *testing.T, said map[string]string) (url string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req scoring.EvalRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("scorer request: %v", err)
+		}
+		member := ""
+		if value := said[req.Criterion+" "+req.Phase]; value != "" {
+			member = `,"action_given":` + value
+		}
+		_, _ = fmt.Fprintf(w, `{"result":"PASS","basis":"a test"%s}`, member)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
 // The approver and the owner are two keys, so that one cannot stand for the
 // other unseen.
 func TestBoundOverTheServer(t *testing.T) {
-	url, _ := passScorer(t)
+	url := sayingScorer(t, map[string]string{
+		"size, in rows declaration": `"yes"`, "desk open declaration": `"no"`, "desk open dispatch": `"yes"`, "quiet declaration": "null", "quiet dispatch": "",
+	})
 	t.Setenv("INTENT_SCORER_URL", url)
 	dir := t.TempDir()
 	ts := boot(t, dir)
@@ -125,22 +145,22 @@ func TestBoundOverTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := plane.TrustRoot{Keys: map[string]ed25519.PublicKey{}}
-	for _, k := range []testKeyFile{ts.key, owner} {
-		pub, err := base64.StdEncoding.DecodeString(k.Public)
-		if err != nil {
-			t.Fatal(err)
-		}
-		root.Keys[k.KeyID] = pub
+	// A file as an operator leaves it: its white space is a part of the digest.
+	rootFile := []byte("{ \"keys\":\t{\n  \"" + ts.key.KeyID + `": "` + ts.key.Public + "\",\n  \"" + owner.KeyID + `": "` + owner.Public + "\"}\n}\n\n")
+	root, err := plane.ParseTrustRoot(rootFile)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if ts.specs, err = plane.OpenStore(filepath.Join(dir, "specs"), root); err != nil {
 		t.Fatal(err)
 	}
 	ts.mux = newMux(ts.feed, ts.istore, scorerFromEnv(), ts.specs, false)
 
-	alpha := []plane.CriterionSpec{{Name: "alpha", Threshold: 1, Volatility: "stable"}}
-	plain := ts.attest(plane.SpecPayload{Criteria: alpha})
-	inUnit := ts.attest(plane.SpecPayload{Criteria: alpha, Unit: &plane.UnitRef{Name: "desk-1", Version: 3}})
+	criteria := []plane.CriterionSpec{{Name: "size, in rows", Threshold: 1, Volatility: "stable"},
+		{Name: "desk open", Threshold: 1, Volatility: "volatile"}, {Name: "quiet", Threshold: 1, Volatility: "volatile"}}
+	words := `[["size, in rows","yes",""],["desk open","no","yes"],["quiet","unsaid","unsaid"]]`
+	plain := ts.attest(plane.SpecPayload{Criteria: criteria})
+	inUnit := ts.attest(plane.SpecPayload{Criteria: criteria, Unit: &plane.UnitRef{Name: "desk-1", Version: 3}})
 	address, err := ts.specs.PublishRecord(owner.signAs(t, plane.UnitRecordPayloadType, plane.UnitRecordPayload{
 		RecordVersion: 1, Unit: "desk-1", Version: 3, OwnerKeyID: owner.KeyID, Specs: []string{inUnit}, Statement: json.RawMessage(`{}`)}))
 	if err != nil {
@@ -149,7 +169,8 @@ func TestBoundOverTheServer(t *testing.T) {
 	digest := strings.Repeat("ab", 32)
 
 	text := func(hash, rest, digest string) string {
-		return `{"binding_version":1,"intent_spec_hash":"` + hash + `","rule_artifact_hash":"","approving_keyid":"` + ts.key.KeyID + `",` + rest + `,"action_digest":"` + digest + `"}`
+		return `{"binding_version":2,"intent_spec_hash":"` + hash + `","rule_artifact_hash":"","approving_keyid":"` + ts.key.KeyID + `",` + rest + `,"action_digest":"` + digest +
+			`","trust_root":"` + fmt.Sprintf("%x", sha256.Sum256(rootFile)) + `","scorer_says_given":` + words + `}`
 	}
 	noUnit := `"unit":"","unit_version":0,"unit_record":"","owner_keyid":""`
 
@@ -165,7 +186,7 @@ func TestBoundOverTheServer(t *testing.T) {
 	}
 
 	// The wire path: the envelope comes with the declaration, the pin is in the store.
-	p := plane.SpecPayload{SpecVersion: 1, ActionClass: "sample-action", Posture: plane.PostureEnforce, Criteria: alpha,
+	p := plane.SpecPayload{SpecVersion: 1, ActionClass: "sample-action", Posture: plane.PostureEnforce, Criteria: criteria,
 		NamedUnknowns: []plane.NamedUnknown{{}}}
 	wire := ts.attest(p)
 	raw, err := json.Marshal(p)

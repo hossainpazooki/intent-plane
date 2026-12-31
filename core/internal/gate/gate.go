@@ -44,13 +44,14 @@ type RevocationChecker interface {
 
 // Gate authorizes intents against the scorer, the durable feed, and the
 // idempotency store. It holds NO settlement dependency (emit-and-observe) and
-// NO signing keys: it verifies (via the resolver upstream) and decides.
+// NO signing keys: it verifies (via the resolver upstream) and decides. It
+// stamps scorer_id on each SCORED and RECHECK record from the word that the score
+// came with, so the two cannot differ.
 type Gate struct {
 	scorer      scoring.Scorer
 	feed        *durable.Store
 	store       *idempotency.Store
 	revocations RevocationChecker // nil = no revocation signal reaches this gate
-	scorerID    string            // witness stamped on SCORED/RECHECK feed records
 }
 
 // Option configures a Gate at construction.
@@ -60,14 +61,6 @@ type Option func(*Gate)
 // store) into the gate.
 func WithRevocations(r RevocationChecker) Option {
 	return func(g *Gate) { g.revocations = r }
-}
-
-// WithScorerID sets the scorer-identity witness stamped on SCORED/RECHECK
-// feed records: the feed-level answer to "which scoring authority produced
-// this score" (a forced grant and a live-scored grant must not be
-// byte-indistinguishable in the feed).
-func WithScorerID(id string) Option {
-	return func(g *Gate) { g.scorerID = id }
 }
 
 // New constructs a Gate over the scorer, the (shared, durable) feed, and the
@@ -91,9 +84,11 @@ func (g *Gate) revokedRef(hash string) (string, bool) {
 }
 
 // bindingOf is what a grant of i is made under (CONTRACT.md §2.3): the hashes
-// and the digest i was declared with, and the names it was resolved with.
-func bindingOf(i intent.Intent) plane.Binding {
+// and the digest i was declared with, the names and the trust root it was
+// resolved with, and what the scorer said of the action's bytes.
+func bindingOf(i intent.Intent, says [][3]string) plane.Binding {
 	return plane.Binding{
+		Version:          2,
 		IntentSpecHash:   i.IntentSpecHash,
 		RuleArtifactHash: i.RuleArtifactHash,
 		ApprovingKeyID:   i.Resolution.KeyID,
@@ -102,6 +97,8 @@ func bindingOf(i intent.Intent) plane.Binding {
 		UnitRecord:       i.Resolution.UnitRecord,
 		OwnerKeyID:       i.Resolution.OwnerKeyID,
 		ActionDigest:     i.ActionDigest,
+		TrustRoot:        i.Resolution.TrustRoot,
+		ScorerSaysGiven:  says,
 	}
 }
 
@@ -151,24 +148,32 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 		return Result{Events: log.Events(), TrajectoryHash: log.TrajectoryHash()}
 	}
 
-	// emit appends to the in-memory per-intent log and mirrors the event to the
+	// record appends to the in-memory per-intent log and mirrors the event to the
 	// durable feed, preserving the per-intent Seq as IntentSeq. GlobalSeq is
-	// assigned by the feed and never enters the in-memory log or the hash.
-	emit := func(typ, detail string) error {
+	// assigned by the feed; it and scorerID never enter the in-memory log or the
+	// hash.
+	record := func(typ, detail, scorerID string) error {
 		e := log.Append(typ, detail)
-		rec := durable.Record{
+		_, err := g.feed.Append(durable.Record{
 			IntentID:  id,
 			IntentSeq: e.Seq,
 			Type:      e.Type,
 			Detail:    e.Detail,
-		}
-		// Scorer-identity witness on scoring events only. Feed-level: never
-		// enters the in-memory log or the TrajectoryHash.
-		if typ == "SCORED" || typ == "RECHECK" {
-			rec.ScorerID = g.scorerID
-		}
-		_, err := g.feed.Append(rec)
+			ScorerID:  scorerID,
+		})
 		return err
+	}
+	emit := func(typ, detail string) error { return record(typ, detail, "") }
+
+	// emitScore is emit for a score, the only event with a scorer_id: the
+	// feed-level answer to "which scoring authority produced this score" (a forced
+	// grant and a live-scored grant must not be byte-indistinguishable in the feed).
+	emitScore := func(typ, name string, score scoring.Score, said scoring.Given) error {
+		scorerID := "live"
+		if said == scoring.GivenForced {
+			scorerID = "forced"
+		}
+		return record(typ, name+":"+score.String(), scorerID)
 	}
 
 	// transition moves the lifecycle to `to` (IsValidTransition-checked) and
@@ -328,11 +333,14 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 
 	// Step 3: declaration scoring, every criterion (stable AND volatile), in
 	// slice order. Unevaluable fails closed immediately; Fails are collected so
-	// the reason names every failed criterion.
+	// the reason names every failed criterion. says keeps, for BOUND, the word that
+	// came with each score; a stable criterion's second one stays empty.
 	var failed []string
-	for _, c := range i.Spec.Criteria {
-		score := g.scorer.Score(ctx, i, c, intent.Declaration)
-		if err := emit("SCORED", c.Name+":"+score.String()); err != nil {
+	says := make([][3]string, len(i.Spec.Criteria))
+	for n, c := range i.Spec.Criteria {
+		score, said := g.scorer.Score(ctx, i, c, intent.Declaration)
+		says[n] = [3]string{c.Name, string(said)}
+		if err := emitScore("SCORED", c.Name, score, said); err != nil {
 			return partial(), err
 		}
 		switch score {
@@ -367,12 +375,13 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 
 	// Step 4a: dispatch-edge re-verify, VOLATILE criteria only (stable criteria
 	// are NOT re-scored). Any non-Pass at the edge is FAILED_AT_DISPATCH.
-	for _, c := range i.Spec.Criteria {
+	for n, c := range i.Spec.Criteria {
 		if c.Volatility != intent.Volatile {
 			continue
 		}
-		score := g.scorer.Score(ctx, i, c, intent.Dispatch)
-		if err := emit("RECHECK", c.Name+":"+score.String()); err != nil {
+		score, said := g.scorer.Score(ctx, i, c, intent.Dispatch)
+		says[n][2] = string(said)
+		if err := emitScore("RECHECK", c.Name, score, said); err != nil {
 			return partial(), err
 		}
 		if score == scoring.Pass {
@@ -451,8 +460,8 @@ func (g *Gate) Authorize(ctx context.Context, i intent.Intent) (Result, error) {
 	if err := emit("IDEMPOTENCY_RESERVED", string(i.IdempotencyKey)); err != nil {
 		return partial(), err
 	}
-	// Step 4c: the names the grant is bound to, under the trajectory hash.
-	if err := emit("BOUND", bindingOf(i).Text()); err != nil {
+	// Step 4c: what the grant is bound to, under the trajectory hash.
+	if err := emit("BOUND", bindingOf(i, says).Text()); err != nil {
 		return partial(), err
 	}
 

@@ -23,12 +23,12 @@ type planeScorer struct {
 	OnDispatch func()
 }
 
-func (p *planeScorer) Score(_ context.Context, _ intent.Intent, _ intent.Criterion, phase intent.Phase) scoring.Score {
+func (p *planeScorer) Score(_ context.Context, _ intent.Intent, _ intent.Criterion, phase intent.Phase) (scoring.Score, scoring.Given) {
 	p.calls++
 	if phase == intent.Dispatch && p.OnDispatch != nil {
 		p.OnDispatch()
 	}
-	return scoring.Pass
+	return scoring.Pass, scoring.GivenUnsaid
 }
 
 func (p *planeScorer) CallCount() int { return p.calls }

@@ -60,3 +60,6 @@ overrides). Absent fixtures SKIP visibly — a skip is NOT a pass.
   place of `get` is given the bytes that a caller sent to `PUT /actions/<digest>`
   or `PUT /actions/<intent id>` before it declared (CONTRACT §2.4, §8). Held in memory
   for two minutes, in no file.
+- **[built 2026-12-31]** each PASS and FAIL says whether the fact source was given
+  these bytes: `action_given`, `yes` or `no` (CONTRACT §2.4, §8). The gate writes the words
+  of an approved call into its record; a FAIL's word is in none.

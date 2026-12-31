@@ -66,7 +66,7 @@ func TestASeedIsDeclaredOnceAcrossARestart(t *testing.T) {
 	g.stop()
 
 	want := mustRun(t, verify, p("data/events.jsonl"))
-	if !strings.Contains(want, "RESULT: VERIFIED intents=9 verified=9") || strings.Count(want, " grant:unbound\n") != 2 || strings.Count(want, " grant:bound\n") != 2 {
+	if !strings.Contains(want, "RESULT: VERIFIED intents=9 verified=9") || strings.Count(want, " grant:unbound\n") != 2 || strings.Count(want, " grant:bound scorer-says:nothing\n") != 2 {
 		t.Fatalf("Go verifier:\n%s", want)
 	}
 	t.Run("python twin", func(t *testing.T) {

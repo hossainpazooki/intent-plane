@@ -1,0 +1,14 @@
+intent 13ad10299fa11a1f VERIFIED grant:bound-action
+intent 844bda9886b59bb3 VERIFIED grant:bound-action scorer-says:given
+intent 334c56920e6ce16b VERIFIED grant:bound-action scorer-says:part-given
+intent ff91f27a0bab6938 VERIFIED grant:bound-action scorer-says:part-given
+intent 0b1764bbb86d9eed VERIFIED grant:bound-action scorer-says:part-given
+intent 9655fa1202bbfdde VERIFIED grant:bound-action scorer-says:not-given
+intent d421c8dd575fbb47 VERIFIED grant:bound-action scorer-says:not-given
+intent 9095d9358a0e9ec1 VERIFIED grant:bound-action scorer-says:nothing
+intent 6d7f5fae0fbc4ca7 VERIFIED grant:bound-action scorer-says:forced
+intent 15db6238f836f5f0 VERIFIED grant:bound-action
+intent 10c2aee1e365fa96 VERIFIED grant:bound scorer-says:given
+intent 609fe0a7b1c456b8 VERIFIED grant:bound scorer-says:not-given
+intent dfca9964444c11d0 VERIFIED grant:bound-action scorer-says:given
+RESULT: VERIFIED intents=13 verified=13 refuted=0 unverifiable=0

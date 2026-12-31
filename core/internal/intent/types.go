@@ -51,8 +51,9 @@ const (
 // equality; the zero value refuses at the gate (P1: no verified spec, no
 // scoring). RevokedRef carries the ref of a revocation found at declaration
 // time: a verified tombstone's, or the one for a file that cannot be read. The
-// last four name the unit record that a unit specification resolved under and
-// are empty for any other; with KeyID they are what a grant is bound to (§2.3).
+// four from Unit on name the unit record that a unit specification resolved under
+// and are empty for any other; with KeyID and TrustRoot they are what a grant is
+// bound to (§2.3).
 type Resolution struct {
 	Attested    bool
 	Source      string // "store" | "wire" | "" when unattested
@@ -62,6 +63,7 @@ type Resolution struct {
 	UnitVersion int
 	UnitRecord  string // the record's address
 	OwnerKeyID  string
+	TrustRoot   string // SHA-256 of the bytes that the gate read as its trust root
 }
 
 // IntentSpecParams carries the criteria/thresholds/idempotency the gate consumes

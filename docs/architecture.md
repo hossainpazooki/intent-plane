@@ -100,7 +100,9 @@ not show, such as whole intents cut from the end of the log.
 Between the reserved key and `ACHIEVED` the gate writes one more record, `BOUND`:
 the specification's hash, the rule artifact's hash, the id of the key that
 approved the specification, the unit record it resolved under with that record's
-owner, and the digest of the action where the caller declared one. A refusal, a collision and a shadow record have none.
+owner, the digest of the action where the caller declared one, the digest of the gate's
+trust root, and for each criterion what the scorer said of having given the action's
+bytes to the rule code. A refusal, a collision and a shadow record have none.
 
 ## At-most-once by construction
 

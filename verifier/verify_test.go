@@ -59,6 +59,12 @@ func TestFixtureFromBeforeBindingVerifies(t *testing.T) {
 	runFixture(t, "events-before-binding.jsonl", "report-before-binding.txt", Verified)
 }
 
+// The good feed as the gate wrote it before version 2 of BOUND (§2.3): it stays
+// as it is, and a grant has one word on its line.
+func TestFixtureFromBeforeVersion2Verifies(t *testing.T) {
+	runFixture(t, "events-binding-version-1.jsonl", "report-binding-version-1.txt", Verified)
+}
+
 // One grant for each fault of a binding, every hash recomputing.
 func TestFixtureBindingFaultsRefute(t *testing.T) {
 	runFixture(t, "events-binding-faults.jsonl", "report-binding-faults.txt", Refuted)
@@ -73,6 +79,16 @@ func TestFixtureOddTextIsReadAlike(t *testing.T) {
 // names that stay without a finding.
 func TestFixtureMemberNamesRefute(t *testing.T) {
 	runFixture(t, "events-member-names.jsonl", "report-member-names.txt", Refuted)
+}
+
+// Grants of both versions in one feed, with each word on what the scorer said.
+func TestFixtureScorerSaysVerifies(t *testing.T) {
+	runFixture(t, "events-scorer-says.jsonl", "report-scorer-says.txt", Verified)
+}
+
+// One grant for each fault of the two members of version 2 and of scorer_id.
+func TestFixtureScorerSaysFaultsRefute(t *testing.T) {
+	runFixture(t, "events-scorer-says-faults.jsonl", "report-scorer-says-faults.txt", Refuted)
 }
 
 // --- unit checks over synthetic feeds ---------------------------------------

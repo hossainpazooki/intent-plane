@@ -30,6 +30,7 @@ func unitIntent(seed string) intent.Intent {
 	i.Resolution = intent.Resolution{
 		Attested: true, Source: "store", KeyID: "approver",
 		Unit: "desk-one", UnitVersion: 2, UnitRecord: strings.Repeat("22", 32), OwnerKeyID: "owner",
+		TrustRoot: testRoot,
 	}
 	return i
 }
@@ -45,10 +46,11 @@ func TestBoundStandsBetweenTheReservationAndTheGrant(t *testing.T) {
 	if tail[0].Type != "IDEMPOTENCY_RESERVED" || tail[1].Type != "BOUND" || tail[2].Type != "ACHIEVED" {
 		t.Fatalf("the grant ends in %s, %s, %s", tail[0].Type, tail[1].Type, tail[2].Type)
 	}
-	want := `{"binding_version":1,"intent_spec_hash":"` + strings.Repeat("11", 32) +
+	want := `{"binding_version":2,"intent_spec_hash":"` + strings.Repeat("11", 32) +
 		`","rule_artifact_hash":"rule-` + strings.Repeat("11", 32) +
 		`","approving_keyid":"approver","unit":"desk-one","unit_version":2,"unit_record":"` + strings.Repeat("22", 32) +
-		`","owner_keyid":"owner","action_digest":"` + strings.Repeat("ab", 32) + `"}`
+		`","owner_keyid":"owner","action_digest":"` + strings.Repeat("ab", 32) +
+		`","trust_root":"` + strings.Repeat("33", 32) + `","scorer_says_given":[["alpha","unsaid",""]]}`
 	if tail[1].Detail != want {
 		t.Fatalf("BOUND holds\n%s\nwant\n%s", tail[1].Detail, want)
 	}
@@ -64,8 +66,9 @@ func TestBoundWritesWhatDoesNotApplyAsEmpty(t *testing.T) {
 	i := mkIntent("seed-plain", "key-plain", "hash-plain", crit("alpha", intent.Stable))
 	i.RuleArtifactHash = ""
 	mustAuthorize(t, g, i)
-	want := `{"binding_version":1,"intent_spec_hash":"hash-plain","rule_artifact_hash":"","approving_keyid":"test-key",` +
-		`"unit":"","unit_version":0,"unit_record":"","owner_keyid":"","action_digest":""}`
+	want := `{"binding_version":2,"intent_spec_hash":"hash-plain","rule_artifact_hash":"","approving_keyid":"test-key",` +
+		`"unit":"","unit_version":0,"unit_record":"","owner_keyid":"","action_digest":"",` +
+		`"trust_root":"` + testRoot + `","scorer_says_given":[["alpha","unsaid",""]]}`
 	if got := boundOf(feed.ByIntent(i.ID())); len(got) != 1 || got[0].Detail != want {
 		t.Fatalf("BOUND records %+v\nwant one that holds\n%s", got, want)
 	}

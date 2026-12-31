@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from scorer.app import create_app
 from scorer.facts import StaticFactSource
+from scorer.models import EvalResponse
 from scorer.resolver import NullResolver
 
 
@@ -67,13 +68,13 @@ def test_healthz():
 def test_happy_path_pass():
     r = client().post("/ml/evaluate", json=body())
     assert r.status_code == 200
-    assert r.json() == {"result": "PASS", "basis": "alpha=250.00 >= 100.00"}
+    assert r.json() == {"result": "PASS", "basis": "alpha=250.00 >= 100.00", "action_given": "no"}
 
 
 def test_unknown_criterion_is_200_unevaluable():
     r = client().post("/ml/evaluate", json=body(criterion="nonexistent"))
     assert r.status_code == 200
-    assert r.json()["result"] == "UNEVALUABLE"
+    assert r.json() == {"result": "UNEVALUABLE", "basis": "unknown criterion: nonexistent"}
 
 
 def test_fact_source_without_fact_is_200_unevaluable():
@@ -196,7 +197,7 @@ def test_rule_mode_hands_the_resolver_only_the_rule_hash():
     res = RecordingResolver()
     c = TestClient(create_app(facts=StaticFactSource({"alpha": 250.0}), resolver=res, verify_hashes="rule"))
     r = c.post("/ml/evaluate", json=body(rule_artifact_hash=RULE_HASH, intent_spec_hash=SPEC_HASH))
-    assert r.json() == {"result": "PASS", "basis": "alpha=250.00 >= 100.00"}
+    assert r.json() == {"result": "PASS", "basis": "alpha=250.00 >= 100.00", "action_given": "no"}
     assert res.calls == [(RULE_HASH, None)]
 
 
@@ -204,7 +205,7 @@ def test_rule_mode_without_a_rule_hash_is_unbound_and_scores():
     res = RecordingResolver()
     c = TestClient(create_app(facts=StaticFactSource({"alpha": 250.0}), resolver=res, verify_hashes="rule"))
     r = c.post("/ml/evaluate", json=body(intent_spec_hash=SPEC_HASH))
-    assert r.json() == {"result": "PASS", "basis": "rule-artifact: unbound; alpha=250.00 >= 100.00"}
+    assert r.json() == {"result": "PASS", "basis": "rule-artifact: unbound; alpha=250.00 >= 100.00", "action_given": "no"}
     assert res.calls == []
 
 
@@ -221,6 +222,14 @@ def test_all_mode_is_the_default_and_hands_over_both_hashes():
     c = TestClient(create_app(facts=StaticFactSource({"alpha": 250.0}), resolver=res))
     c.post("/ml/evaluate", json=body(rule_artifact_hash=RULE_HASH, intent_spec_hash=SPEC_HASH))
     assert res.calls == [(RULE_HASH, SPEC_HASH)]
+
+
+def test_the_answers_word_is_yes_or_no():
+    for word in ("yes", "no", None):
+        assert EvalResponse(result="PASS", action_given=word).action_given == word
+    for word in ("unsaid", "forced", "YES", ""):
+        with pytest.raises(ValueError):
+            EvalResponse(result="PASS", action_given=word)
 
 
 def test_unknown_verify_mode_refuses_to_build_the_app():

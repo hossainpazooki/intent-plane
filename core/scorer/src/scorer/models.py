@@ -3,7 +3,9 @@
 The Go gate marshals EvalRequest; unknown fields are IGNORED for forward
 compatibility. The tri-state result is the closed string set PASS | FAIL |
 UNEVALUABLE. basis is observability only — free text that must never reach the
-gate's audit log, durable feed, or any hash.
+gate's audit log, durable feed, or any hash. action_given is the one word more
+that does reach them, for an approved call: whether the action's bytes were passed to the
+rule code that answered (§2.3).
 """
 
 from typing import Any, Literal
@@ -31,3 +33,4 @@ class EvalRequest(BaseModel):
 class EvalResponse(BaseModel):
     result: Literal["PASS", "FAIL", "UNEVALUABLE"]
     basis: str | None = None
+    action_given: Literal["yes", "no"] | None = None  # left out where no rule code answered

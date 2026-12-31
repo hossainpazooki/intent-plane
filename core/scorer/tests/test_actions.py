@@ -81,9 +81,9 @@ def ask(client, body=None, **more) -> dict:
 def test_the_rule_code_is_given_the_bytes_and_the_threshold_decides(service, rows):
     few, many = text(10), text(1_000_000)
     assert hand_over(service, few) == hand_over(service, many) == 204
-    assert ask(service, few) == {"result": "PASS", "basis": "minus_rows"}
+    assert ask(service, few) == {"result": "PASS", "basis": "minus_rows", "action_given": "yes"}
     assert ask(service, few, phase="dispatch")["result"] == "PASS"  # the gate asks twice about a volatile criterion
-    assert ask(service, many) == {"result": "FAIL", "basis": "minus_rows"}
+    assert ask(service, many) == {"result": "FAIL", "basis": "minus_rows", "action_given": "yes"}
     assert rows.given == [few, few, many]
 
 
@@ -266,6 +266,125 @@ def test_room_comes_back(rows, monkeypatch):
         assert hand_over(client, text(2)) == 204
 
 
+# --- what the answer says of them ---------------------------------------------------
+
+RULE, SPEC = "ab" * 32, "cd" * 32
+NOT_HELD = "the action's bytes are not held"
+NOTHING = b""  # an action of no bytes is an action
+
+
+class Verifies:
+    """A resolver that is there, and finds every hash in order."""
+
+    def verify(self, rule_artifact_hash, intent_spec_hash):
+        return True
+
+
+# Each question as a gate sends it, with the hashes of its declaration, and without
+# them. Where there is a hash the service may write a note, and its answer anew.
+HASHES = [{}, {"intent_spec_hash": SPEC}, {"rule_artifact_hash": RULE, "intent_spec_hash": SPEC}]
+SERVICES = [{}, {"resolver": Verifies()}, {"resolver": Verifies(), "verify_hashes": "rule"}]
+
+
+@pytest.fixture(params=SERVICES, ids=["no resolver", "a resolver", "a resolver of rules"])
+def set_up(request):
+    return request.param
+
+
+@pytest.fixture(params=HASHES, ids=["no hash", "the policy's", "both"])
+def hashes(request):
+    return request.param
+
+
+class Reads:
+    """Rule code that reads what it is given, but for one criterion."""
+
+    without_action = {"desk_open"}
+
+    def __init__(self):
+        self.given = []
+
+    def get_for(self, criterion, intent_id, action):
+        self.given.append(action)
+        return {"size_ok": 1.0, "desk_open": 1.0, "too_large": 0.0}.get(criterion)
+
+
+@pytest.mark.parametrize("body", [text(), NOTHING], ids=["some bytes", "no bytes"])
+@pytest.mark.parametrize("held,criterion,given", [
+    ("by its digest", "size_ok", "yes"), ("by its digest", "too_large", "yes"), ("by its digest", "desk_open", "yes"),
+    ("a digest, and nothing held", "size_ok", None), ("a digest, and nothing held", "desk_open", None),
+    ("a digest, held by the intent's id alone", "desk_open", None),
+    ("by the intent's id", "size_ok", "yes"), ("by the intent's id", "desk_open", "yes"),
+    ("no digest, and nothing held", "size_ok", None), ("no digest, and nothing held", "desk_open", "no"),
+    ("no digest, held by its digest alone", "desk_open", "no")])
+def test_the_answer_says_what_was_passed(set_up, hashes, body, held, criterion, given):
+    rule = Reads()
+    with TestClient(create_app(facts=rule, **set_up)) as client:
+        if held in ("by its digest", "no digest, held by its digest alone"):
+            assert hand_over(client, body) == 204
+        if held in ("by the intent's id", "a digest, held by the intent's id alone"):
+            assert hand_over(client, body, intent(body)) == 204
+        declares = held == "by its digest" or held.startswith("a digest")
+        for phase in ("declaration", "dispatch"):
+            rule.given.clear()
+            answer = ask(client, body if declares else None, criterion=criterion, threshold=1, intent_id=intent(body), phase=phase, **hashes)
+            assert answer.get("action_given") == given
+            # The word is right by what the rule code got, and not by what was declared.
+            assert rule.given == {"yes": [body], "no": [None], None: []}[given]
+            if given is None:
+                assert answer["result"] == "UNEVALUABLE" and answer["basis"].endswith(NOT_HELD)
+            else:
+                assert answer["result"] == ("FAIL" if criterion == "too_large" else "PASS") and answer["basis"].endswith(criterion)
+            assert set(answer) <= {"result", "basis", "action_given"} and None not in answer.values()
+
+
+@pytest.mark.parametrize("more", [{}, {"action_digest": digest(text())}, {"action_digest": None}])
+@pytest.mark.parametrize("threshold,result", [(-500, "PASS"), (500, "FAIL")])
+def test_rule_code_with_get_was_given_nothing_whatever_was_declared(set_up, hashes, more, threshold, result):
+    with TestClient(create_app(facts=StaticFactSource({"minus_rows": -10.0}), **set_up)) as client:
+        answer = ask(client, threshold=threshold, **more, **hashes)
+        assert (answer["result"], answer["action_given"]) == (result, "no")
+        assert "action_given" not in ask(client, criterion="unknown", **more, **hashes)
+
+
+class NoAnswer:
+    """Rule code that is asked and has no answer: none for this criterion, or it raises."""
+
+    without_action = {"none", "raises", "ends"}
+
+    def get_for(self, criterion, intent_id, action):
+        if criterion == "raises":
+            raise RuntimeError("why")
+        if criterion == "ends":
+            raise SystemExit(1)
+        return None
+
+
+@pytest.mark.parametrize("criterion", ["none", "raises", "ends"])
+@pytest.mark.parametrize("held", [True, False])
+def test_an_answer_that_no_rule_gave_says_nothing(set_up, hashes, held, criterion):
+    class Before:
+        def get(self, name, intent_id):
+            return NoAnswer().get_for(name, intent_id, None)
+
+    for rule in (NoAnswer(), Before()):
+        with TestClient(create_app(facts=rule, **set_up)) as client:
+            if held:
+                client.put("/actions/" + digest(text()), content=text())
+            answer = ask(client, text() if held else None, criterion=criterion, **hashes)
+            assert answer["result"] == "UNEVALUABLE" and "action_given" not in answer
+
+
+def test_an_answer_that_was_refused_for_its_hash_says_nothing(rows):
+    class Refuses:
+        def verify(self, rule_artifact_hash, intent_spec_hash):
+            return False
+
+    with TestClient(create_app(facts=rows, resolver=Refuses())) as client:
+        hand_over(client, text())
+        assert ask(client, text(), rule_artifact_hash=RULE) == {"result": "UNEVALUABLE", "basis": "artifact verification failed"}
+
+
 # --- nothing of them is said -------------------------------------------------------
 
 
@@ -340,7 +459,7 @@ def test_a_source_with_get_is_asked_as_before(more):
 
     with TestClient(create_app(facts=Before())) as client:
         assert client.put("/actions/" + digest(text()), content=text()).status_code == 404
-        assert ask(client, **more) == {"result": "PASS", "basis": "minus_rows=-10.00 >= -500.00"}
+        assert ask(client, **more) == {"result": "PASS", "basis": "minus_rows=-10.00 >= -500.00", "action_given": "no"}
         assert asked == [("minus_rows", "i-1")]
 
 

@@ -4,6 +4,6 @@ intent 791d7be16122ae27 VERIFIED
 intent f40336d4a0dd3cb0 VERIFIED
 intent 79bd54475d38a50b VERIFIED
 intent 57f16447940b9311 VERIFIED
-intent 8ae053b840f2ce5e VERIFIED grant:bound
-intent 74fc7a3078b71c2a VERIFIED grant:bound-action
+intent 8ae053b840f2ce5e VERIFIED grant:bound scorer-says:nothing
+intent 74fc7a3078b71c2a VERIFIED grant:bound-action scorer-says:nothing
 RESULT: REFUTED intents=8 verified=7 refuted=1 unverifiable=0

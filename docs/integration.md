@@ -165,7 +165,8 @@ scorer URL authorizes nothing.
 
 **The gate does not check its own feed when it starts.** It gives your consumers what
 stands in the file, also after somebody edited a line. If others can write in the data
-folder, run the `intent-verify` of your gate's version on `events.jsonl` before each start; one of
+folder, run the `intent-verify` of your gate's version on `events.jsonl` before each start, or of the
+newest version that wrote there if you set the gate back; one of
 v0.1.1 or earlier lets more edited files pass here. (Before the first one there
 is no such file, and it ends with exit 2.) Do not start where its last line says
 `RESULT: REFUTED`, but for the one case below. `RESULT: UNVERIFIABLE` also ends with exit 1. Then read
@@ -173,8 +174,8 @@ the lines above it:
 
 - `no-terminal-hash` names a run that has no hash and no approval. The run broke off, or
   somebody took its end out, an approval or a refusal: the file does not show which.
-- `unknown-event-type` or `bound-version`: do not start. If your gate is newer than your
-  verifier, look again with the verifier of the gate's version.
+- `unknown-event-type` or `bound-version`: do not start. If a gate that is newer than your
+  verifier wrote there, look again with the verifier of that gate's version.
 - `unparseable-line` can be a write that broke off. The gate gives out nothing from such a
   line, and an approval that stood there is gone.
 - `empty`: there is nothing to check yet.
@@ -242,6 +243,66 @@ your reader showed you. The drafts of `authoring` are in good form, but it write
 - `unit-record show` gives the reason behind `unattested` where the policy's form is that
   reason, and `unit-record explain` says of
   an approval under a refused policy that it cannot read the policy, and why. If the approval has no `BOUND` record, its unit is not shown.
+
+## What an approval says of its content (2026-12-31)
+
+A call can be approved although no rule had its content: a scorer answers from a fact of its
+own, or its rule code cannot be given any. The approval record now says what the scorer said
+of it, for each criterion, and the verifiers sum it up behind `grant:bound` or
+`grant:bound-action`:
+
+| Word | What to do |
+|---|---|
+| `scorer-says:given` | by the scorer's word, each criterion was answered by code that was given the bytes. Whether it read them is in your rule code |
+| `scorer-says:part-given`, `scorer-says:not-given` | read the entries of `scorer_says_given` in the `BOUND` record. A criterion that judges the content and says `no` was passed without it. One that does not, such as "is the desk open", is harmless |
+| `scorer-says:nothing` | your scorer does not send `action_given`, or sends `null`. Update it, or let your own send it (`CONTRACT.md` §2.4) |
+| `scorer-says:forced` | a test setting. Never act on it |
+
+**The gate refuses nothing for a `no`.** If an action must not follow without the content,
+whoever acts has to look, before it acts.
+
+**The order of the update.** See first whether the new version takes your trust root's file:
+`control show -root <file> -store <folder>` says what is wrong with it. If it does not, mend the file
+before you update a gate, and before you need the new `revoke` or `stop`: all of them refuse it, while
+an older gate runs on. The mended file has to hold every key that the older gate holds: such a gate
+takes `keys` twice, or `Keys` beside `keys`, as one list of both, and of a key id that stands twice the
+last. Do it as "Before you change a name" below says: the comparison at its end for every mend, the
+rest where a key's name changes, and with the commands of v0.1.2, which still take the old file.
+
+Then update what reads a verifier's report, since such a line has one word more; then both
+verifiers, `unit-record` and whatever else reads `BOUND`; then gates and scorers, in either order. A
+verifier from before answers `UNVERIFIABLE bound-version` for a whole feed without a fault as soon
+as it holds one such grant. If you set a gate back, keep the new verifier. If you run a scorer of
+your own, look first whether it sends a
+member `action_given` for another purpose: `yes` would be believed, and any other value than
+`yes`, `no` and `null` refuses.
+
+**Keep your trust root's file as it was,** each time you change it. The record holds its digest,
+and only the file says whose key an `approving_keyid` was. `unit-record explain` says whether the
+trust root that you give it is the one of the approval, if the record is of version 2. It does not check
+the feed; the verifiers do.
+
+**Before you change a name that you gave a key by hand** in that file, update each gate of v0.1.1
+or earlier to v0.1.2. Such a gate reads the shared file alone, so with the new name it approves under
+each policy whose revocation there states the old one, repeated or not. Then let whoever holds the key
+repeat each `revoke` and `stop` that was made under the old name, with the command of v0.1.2 or later
+and with the file as it is: `signatures` in each `<hash>.revoked.json` of the store says who signed.
+A command of v0.1.1 or earlier filed a revocation under the name alone, so with the name gone every
+gate approves under that policy again. If nobody can sign with the key any more, copy each
+`<hash>.revoked.json` that it signed to `<hash>.revoked.<digest>.json`, where the digest is the
+SHA-256 of the key's 32 bytes in lowercase hex: there it counts by the key, whatever name it states.
+Then compare `control show -root <file> -store <folder>` with the old file and with the new one: what
+was `revoked` has to be `revoked` still, and where a policy was `refused` and `resolves` now, ask why.
+
+A policy that the key approved under the old name is refused then, but not for good: the name is not
+signed, so whoever can write the store can put the new one in, without the key. Where the store has
+only the pin of a policy of no unit, a caller can do it too, in the envelope that it sends with a
+declaration; `control show` says `pinned, not in the store` there, before and after. Revoke what must
+not come back, and sign the rest again. A unit whose record names the key as its owner needs a new
+version.
+
+**Two approvals of one action no longer have one hash** if the trust root or the scorer's words
+differ. Compare their `SCORED` and `RECHECK` events instead.
 
 ## The clients never follow a redirect (2026-08-20)
 
@@ -720,7 +781,7 @@ finished message, take the identity with `identity_from_workflow_step` and call
 `gate_submission` with the message.
 
 **What it does not show.** That the report you sent is the one that was judged: your
-function gets the judged bytes, and nobody looks at what it sends. The receipt does not say
+function gets the judged bytes, and nobody looks at what it sends. The approval record does not say
 that a report was handed over. If you keep the text, you can show later from which text a
 grant's id was made:
 

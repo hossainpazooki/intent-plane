@@ -1,0 +1,713 @@
+{"seq":1,"intent_seq":0,"intent_id":"cc8f60aa5cbecd24","type":"DECLARED","detail":"cc8f60aa5cbecd24"}
+{"seq":2,"intent_seq":1,"intent_id":"cc8f60aa5cbecd24","type":"RESOLVING"}
+{"seq":3,"intent_seq":2,"intent_id":"cc8f60aa5cbecd24","type":"ACTIVE"}
+{"seq":4,"intent_seq":3,"intent_id":"cc8f60aa5cbecd24","type":"VERIFYING"}
+{"seq":5,"intent_seq":4,"intent_id":"cc8f60aa5cbecd24","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":6,"intent_seq":5,"intent_id":"cc8f60aa5cbecd24","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":7,"intent_seq":6,"intent_id":"cc8f60aa5cbecd24","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":8,"intent_seq":7,"intent_id":"cc8f60aa5cbecd24","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":9,"intent_seq":8,"intent_id":"cc8f60aa5cbecd24","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":10,"intent_seq":9,"intent_id":"cc8f60aa5cbecd24","type":"IDEMPOTENCY_RESERVED","detail":"none: version 2:abababababababababababababababababababababababababababababababab"}
+{"seq":11,"intent_seq":10,"intent_id":"cc8f60aa5cbecd24","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":12,"intent_seq":11,"intent_id":"cc8f60aa5cbecd24","type":"ACHIEVED","detail":"cc8f60aa5cbecd24","idempotency_key":"none: version 2:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"f4a49303654e0eae1d883a4ebbf465d6e1e780bc278bdd1a45733cd19a8807ad"}
+{"seq":13,"intent_seq":0,"intent_id":"b381b7b559e3713f","type":"DECLARED","detail":"b381b7b559e3713f"}
+{"seq":14,"intent_seq":1,"intent_id":"b381b7b559e3713f","type":"RESOLVING"}
+{"seq":15,"intent_seq":2,"intent_id":"b381b7b559e3713f","type":"ACTIVE"}
+{"seq":16,"intent_seq":3,"intent_id":"b381b7b559e3713f","type":"VERIFYING"}
+{"seq":17,"intent_seq":4,"intent_id":"b381b7b559e3713f","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":18,"intent_seq":5,"intent_id":"b381b7b559e3713f","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":19,"intent_seq":6,"intent_id":"b381b7b559e3713f","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":20,"intent_seq":7,"intent_id":"b381b7b559e3713f","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":21,"intent_seq":8,"intent_id":"b381b7b559e3713f","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":22,"intent_seq":9,"intent_id":"b381b7b559e3713f","type":"IDEMPOTENCY_RESERVED","detail":"none: version 1 with a scorer_id changed:abababababababababababababababababababababababababababababababab"}
+{"seq":23,"intent_seq":10,"intent_id":"b381b7b559e3713f","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\"}"}
+{"seq":24,"intent_seq":11,"intent_id":"b381b7b559e3713f","type":"ACHIEVED","detail":"b381b7b559e3713f","idempotency_key":"none: version 1 with a scorer_id changed:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"e1765dba5cf36f20d2f7a8e21ead4d97a98cbd9f2a8d3a76037cbe01c97571c4"}
+{"seq":25,"intent_seq":0,"intent_id":"a8db33c9eeaef223","type":"DECLARED","detail":"a8db33c9eeaef223"}
+{"seq":26,"intent_seq":1,"intent_id":"a8db33c9eeaef223","type":"RESOLVING"}
+{"seq":27,"intent_seq":2,"intent_id":"a8db33c9eeaef223","type":"ACTIVE"}
+{"seq":28,"intent_seq":3,"intent_id":"a8db33c9eeaef223","type":"VERIFYING"}
+{"seq":29,"intent_seq":4,"intent_id":"a8db33c9eeaef223","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":30,"intent_seq":5,"intent_id":"a8db33c9eeaef223","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":31,"intent_seq":6,"intent_id":"a8db33c9eeaef223","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":32,"intent_seq":7,"intent_id":"a8db33c9eeaef223","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":33,"intent_seq":8,"intent_id":"a8db33c9eeaef223","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":34,"intent_seq":9,"intent_id":"a8db33c9eeaef223","type":"IDEMPOTENCY_RESERVED","detail":"an empty trust_root:abababababababababababababababababababababababababababababababab"}
+{"seq":35,"intent_seq":10,"intent_id":"a8db33c9eeaef223","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":36,"intent_seq":11,"intent_id":"a8db33c9eeaef223","type":"ACHIEVED","detail":"a8db33c9eeaef223","idempotency_key":"an empty trust_root:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"66eb8c4e66c44ceae509929aa5b2ed8d67729925f340e8fe8c21960bd7e25e2b"}
+{"seq":37,"intent_seq":0,"intent_id":"520df4a33a1b832f","type":"DECLARED","detail":"520df4a33a1b832f"}
+{"seq":38,"intent_seq":1,"intent_id":"520df4a33a1b832f","type":"RESOLVING"}
+{"seq":39,"intent_seq":2,"intent_id":"520df4a33a1b832f","type":"ACTIVE"}
+{"seq":40,"intent_seq":3,"intent_id":"520df4a33a1b832f","type":"VERIFYING"}
+{"seq":41,"intent_seq":4,"intent_id":"520df4a33a1b832f","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":42,"intent_seq":5,"intent_id":"520df4a33a1b832f","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":43,"intent_seq":6,"intent_id":"520df4a33a1b832f","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":44,"intent_seq":7,"intent_id":"520df4a33a1b832f","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":45,"intent_seq":8,"intent_id":"520df4a33a1b832f","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":46,"intent_seq":9,"intent_id":"520df4a33a1b832f","type":"IDEMPOTENCY_RESERVED","detail":"a short trust_root:abababababababababababababababababababababababababababababababab"}
+{"seq":47,"intent_seq":10,"intent_id":"520df4a33a1b832f","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":48,"intent_seq":11,"intent_id":"520df4a33a1b832f","type":"ACHIEVED","detail":"520df4a33a1b832f","idempotency_key":"a short trust_root:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"51ca49c09ce24d661077e9fc43491a7939e6efbf63cb4ab07cdbf4de6d9f2401"}
+{"seq":49,"intent_seq":0,"intent_id":"23d3bf4b1c9fe02d","type":"DECLARED","detail":"23d3bf4b1c9fe02d"}
+{"seq":50,"intent_seq":1,"intent_id":"23d3bf4b1c9fe02d","type":"RESOLVING"}
+{"seq":51,"intent_seq":2,"intent_id":"23d3bf4b1c9fe02d","type":"ACTIVE"}
+{"seq":52,"intent_seq":3,"intent_id":"23d3bf4b1c9fe02d","type":"VERIFYING"}
+{"seq":53,"intent_seq":4,"intent_id":"23d3bf4b1c9fe02d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":54,"intent_seq":5,"intent_id":"23d3bf4b1c9fe02d","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":55,"intent_seq":6,"intent_id":"23d3bf4b1c9fe02d","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":56,"intent_seq":7,"intent_id":"23d3bf4b1c9fe02d","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":57,"intent_seq":8,"intent_id":"23d3bf4b1c9fe02d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":58,"intent_seq":9,"intent_id":"23d3bf4b1c9fe02d","type":"IDEMPOTENCY_RESERVED","detail":"a trust_root of 65 digits:abababababababababababababababababababababababababababababababab"}
+{"seq":59,"intent_seq":10,"intent_id":"23d3bf4b1c9fe02d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":60,"intent_seq":11,"intent_id":"23d3bf4b1c9fe02d","type":"ACHIEVED","detail":"23d3bf4b1c9fe02d","idempotency_key":"a trust_root of 65 digits:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"9a307662e236026a4399c0dc3576518c9feccaa195473dd05c3d5cd1b1d1324e"}
+{"seq":61,"intent_seq":0,"intent_id":"3e5d8432175f851b","type":"DECLARED","detail":"3e5d8432175f851b"}
+{"seq":62,"intent_seq":1,"intent_id":"3e5d8432175f851b","type":"RESOLVING"}
+{"seq":63,"intent_seq":2,"intent_id":"3e5d8432175f851b","type":"ACTIVE"}
+{"seq":64,"intent_seq":3,"intent_id":"3e5d8432175f851b","type":"VERIFYING"}
+{"seq":65,"intent_seq":4,"intent_id":"3e5d8432175f851b","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":66,"intent_seq":5,"intent_id":"3e5d8432175f851b","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":67,"intent_seq":6,"intent_id":"3e5d8432175f851b","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":68,"intent_seq":7,"intent_id":"3e5d8432175f851b","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":69,"intent_seq":8,"intent_id":"3e5d8432175f851b","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":70,"intent_seq":9,"intent_id":"3e5d8432175f851b","type":"IDEMPOTENCY_RESERVED","detail":"a trust_root in upper case:abababababababababababababababababababababababababababababababab"}
+{"seq":71,"intent_seq":10,"intent_id":"3e5d8432175f851b","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5E5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":72,"intent_seq":11,"intent_id":"3e5d8432175f851b","type":"ACHIEVED","detail":"3e5d8432175f851b","idempotency_key":"a trust_root in upper case:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"bb5c4166097abbf25fbb48bbd0e046dcdc566c057db0ab7a286c31f7057cc5f2"}
+{"seq":73,"intent_seq":0,"intent_id":"3508fd77811da9b6","type":"DECLARED","detail":"3508fd77811da9b6"}
+{"seq":74,"intent_seq":1,"intent_id":"3508fd77811da9b6","type":"RESOLVING"}
+{"seq":75,"intent_seq":2,"intent_id":"3508fd77811da9b6","type":"ACTIVE"}
+{"seq":76,"intent_seq":3,"intent_id":"3508fd77811da9b6","type":"VERIFYING"}
+{"seq":77,"intent_seq":4,"intent_id":"3508fd77811da9b6","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":78,"intent_seq":5,"intent_id":"3508fd77811da9b6","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":79,"intent_seq":6,"intent_id":"3508fd77811da9b6","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":80,"intent_seq":7,"intent_id":"3508fd77811da9b6","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":81,"intent_seq":8,"intent_id":"3508fd77811da9b6","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":82,"intent_seq":9,"intent_id":"3508fd77811da9b6","type":"IDEMPOTENCY_RESERVED","detail":"a trust_root with a letter that is no digit:abababababababababababababababababababababababababababababababab"}
+{"seq":83,"intent_seq":10,"intent_id":"3508fd77811da9b6","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5g5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":84,"intent_seq":11,"intent_id":"3508fd77811da9b6","type":"ACHIEVED","detail":"3508fd77811da9b6","idempotency_key":"a trust_root with a letter that is no digit:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"7d88fe720a2aeb1ab73d539e4aeece25ad87af4fa92847194bf0920395b48376"}
+{"seq":85,"intent_seq":0,"intent_id":"b92b3e0fc8ffa7b0","type":"DECLARED","detail":"b92b3e0fc8ffa7b0"}
+{"seq":86,"intent_seq":1,"intent_id":"b92b3e0fc8ffa7b0","type":"RESOLVING"}
+{"seq":87,"intent_seq":2,"intent_id":"b92b3e0fc8ffa7b0","type":"ACTIVE"}
+{"seq":88,"intent_seq":3,"intent_id":"b92b3e0fc8ffa7b0","type":"VERIFYING"}
+{"seq":89,"intent_seq":4,"intent_id":"b92b3e0fc8ffa7b0","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":90,"intent_seq":5,"intent_id":"b92b3e0fc8ffa7b0","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":91,"intent_seq":6,"intent_id":"b92b3e0fc8ffa7b0","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":92,"intent_seq":7,"intent_id":"b92b3e0fc8ffa7b0","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":93,"intent_seq":8,"intent_id":"b92b3e0fc8ffa7b0","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":94,"intent_seq":9,"intent_id":"b92b3e0fc8ffa7b0","type":"IDEMPOTENCY_RESERVED","detail":"null for trust_root:abababababababababababababababababababababababababababababababab"}
+{"seq":95,"intent_seq":10,"intent_id":"b92b3e0fc8ffa7b0","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":null,\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":96,"intent_seq":11,"intent_id":"b92b3e0fc8ffa7b0","type":"ACHIEVED","detail":"b92b3e0fc8ffa7b0","idempotency_key":"null for trust_root:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"5516e71b7d88cf63071d03d240c8ab09bfe6c9bfeebb81bc5a29883716d4fd78"}
+{"seq":97,"intent_seq":0,"intent_id":"42ef48492528076d","type":"DECLARED","detail":"42ef48492528076d"}
+{"seq":98,"intent_seq":1,"intent_id":"42ef48492528076d","type":"RESOLVING"}
+{"seq":99,"intent_seq":2,"intent_id":"42ef48492528076d","type":"ACTIVE"}
+{"seq":100,"intent_seq":3,"intent_id":"42ef48492528076d","type":"VERIFYING"}
+{"seq":101,"intent_seq":4,"intent_id":"42ef48492528076d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":102,"intent_seq":5,"intent_id":"42ef48492528076d","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":103,"intent_seq":6,"intent_id":"42ef48492528076d","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":104,"intent_seq":7,"intent_id":"42ef48492528076d","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":105,"intent_seq":8,"intent_id":"42ef48492528076d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":106,"intent_seq":9,"intent_id":"42ef48492528076d","type":"IDEMPOTENCY_RESERVED","detail":"trust_root left out:abababababababababababababababababababababababababababababababab"}
+{"seq":107,"intent_seq":10,"intent_id":"42ef48492528076d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":108,"intent_seq":11,"intent_id":"42ef48492528076d","type":"ACHIEVED","detail":"42ef48492528076d","idempotency_key":"trust_root left out:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"38234306769a19faa68117098c96b3f286cf8607d0cb97e05944aec583bb2b24"}
+{"seq":109,"intent_seq":0,"intent_id":"209afed756c81ed4","type":"DECLARED","detail":"209afed756c81ed4"}
+{"seq":110,"intent_seq":1,"intent_id":"209afed756c81ed4","type":"RESOLVING"}
+{"seq":111,"intent_seq":2,"intent_id":"209afed756c81ed4","type":"ACTIVE"}
+{"seq":112,"intent_seq":3,"intent_id":"209afed756c81ed4","type":"VERIFYING"}
+{"seq":113,"intent_seq":4,"intent_id":"209afed756c81ed4","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":114,"intent_seq":5,"intent_id":"209afed756c81ed4","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":115,"intent_seq":6,"intent_id":"209afed756c81ed4","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":116,"intent_seq":7,"intent_id":"209afed756c81ed4","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":117,"intent_seq":8,"intent_id":"209afed756c81ed4","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":118,"intent_seq":9,"intent_id":"209afed756c81ed4","type":"IDEMPOTENCY_RESERVED","detail":"trust_root twice:abababababababababababababababababababababababababababababababab"}
+{"seq":119,"intent_seq":10,"intent_id":"209afed756c81ed4","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":120,"intent_seq":11,"intent_id":"209afed756c81ed4","type":"ACHIEVED","detail":"209afed756c81ed4","idempotency_key":"trust_root twice:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"235235f95cd404ff405167474d1501bb5be07d8daa79a3a35ba2a1e3c8ae99d5"}
+{"seq":121,"intent_seq":0,"intent_id":"079693c2c642799d","type":"DECLARED","detail":"079693c2c642799d"}
+{"seq":122,"intent_seq":1,"intent_id":"079693c2c642799d","type":"RESOLVING"}
+{"seq":123,"intent_seq":2,"intent_id":"079693c2c642799d","type":"ACTIVE"}
+{"seq":124,"intent_seq":3,"intent_id":"079693c2c642799d","type":"VERIFYING"}
+{"seq":125,"intent_seq":4,"intent_id":"079693c2c642799d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":126,"intent_seq":5,"intent_id":"079693c2c642799d","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":127,"intent_seq":6,"intent_id":"079693c2c642799d","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":128,"intent_seq":7,"intent_id":"079693c2c642799d","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":129,"intent_seq":8,"intent_id":"079693c2c642799d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":130,"intent_seq":9,"intent_id":"079693c2c642799d","type":"IDEMPOTENCY_RESERVED","detail":"trust_root in other letters:abababababababababababababababababababababababababababababababab"}
+{"seq":131,"intent_seq":10,"intent_id":"079693c2c642799d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"Trust_Root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":132,"intent_seq":11,"intent_id":"079693c2c642799d","type":"ACHIEVED","detail":"079693c2c642799d","idempotency_key":"trust_root in other letters:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"c22dfa5b0390b104a63c709429de2d5c084a43f692d5bc71c908339a1a4235f9"}
+{"seq":133,"intent_seq":0,"intent_id":"cfdbf8d61efc5c6a","type":"DECLARED","detail":"cfdbf8d61efc5c6a"}
+{"seq":134,"intent_seq":1,"intent_id":"cfdbf8d61efc5c6a","type":"RESOLVING"}
+{"seq":135,"intent_seq":2,"intent_id":"cfdbf8d61efc5c6a","type":"ACTIVE"}
+{"seq":136,"intent_seq":3,"intent_id":"cfdbf8d61efc5c6a","type":"VERIFYING"}
+{"seq":137,"intent_seq":4,"intent_id":"cfdbf8d61efc5c6a","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":138,"intent_seq":5,"intent_id":"cfdbf8d61efc5c6a","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":139,"intent_seq":6,"intent_id":"cfdbf8d61efc5c6a","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":140,"intent_seq":7,"intent_id":"cfdbf8d61efc5c6a","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":141,"intent_seq":8,"intent_id":"cfdbf8d61efc5c6a","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":142,"intent_seq":9,"intent_id":"cfdbf8d61efc5c6a","type":"IDEMPOTENCY_RESERVED","detail":"the two members change places:abababababababababababababababababababababababababababababababab"}
+{"seq":143,"intent_seq":10,"intent_id":"cfdbf8d61efc5c6a","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]],\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"}"}
+{"seq":144,"intent_seq":11,"intent_id":"cfdbf8d61efc5c6a","type":"ACHIEVED","detail":"cfdbf8d61efc5c6a","idempotency_key":"the two members change places:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"89c2a467ab209a86c3c9f63d351a992acaf8aa5ea33ba1e0549389ffcc7f47f3"}
+{"seq":145,"intent_seq":0,"intent_id":"d35bc6d76cc43e51","type":"DECLARED","detail":"d35bc6d76cc43e51"}
+{"seq":146,"intent_seq":1,"intent_id":"d35bc6d76cc43e51","type":"RESOLVING"}
+{"seq":147,"intent_seq":2,"intent_id":"d35bc6d76cc43e51","type":"ACTIVE"}
+{"seq":148,"intent_seq":3,"intent_id":"d35bc6d76cc43e51","type":"VERIFYING"}
+{"seq":149,"intent_seq":4,"intent_id":"d35bc6d76cc43e51","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":150,"intent_seq":5,"intent_id":"d35bc6d76cc43e51","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":151,"intent_seq":6,"intent_id":"d35bc6d76cc43e51","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":152,"intent_seq":7,"intent_id":"d35bc6d76cc43e51","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":153,"intent_seq":8,"intent_id":"d35bc6d76cc43e51","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":154,"intent_seq":9,"intent_id":"d35bc6d76cc43e51","type":"IDEMPOTENCY_RESERVED","detail":"both in version 1:abababababababababababababababababababababababababababababababab"}
+{"seq":155,"intent_seq":10,"intent_id":"d35bc6d76cc43e51","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":156,"intent_seq":11,"intent_id":"d35bc6d76cc43e51","type":"ACHIEVED","detail":"d35bc6d76cc43e51","idempotency_key":"both in version 1:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"d9f93f4741a05d44a9b2538512777fb126845faa1af1e3fbe38c0d83fdabe9f3"}
+{"seq":157,"intent_seq":0,"intent_id":"09fdc3d63a5900ee","type":"DECLARED","detail":"09fdc3d63a5900ee"}
+{"seq":158,"intent_seq":1,"intent_id":"09fdc3d63a5900ee","type":"RESOLVING"}
+{"seq":159,"intent_seq":2,"intent_id":"09fdc3d63a5900ee","type":"ACTIVE"}
+{"seq":160,"intent_seq":3,"intent_id":"09fdc3d63a5900ee","type":"VERIFYING"}
+{"seq":161,"intent_seq":4,"intent_id":"09fdc3d63a5900ee","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":162,"intent_seq":5,"intent_id":"09fdc3d63a5900ee","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":163,"intent_seq":6,"intent_id":"09fdc3d63a5900ee","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":164,"intent_seq":7,"intent_id":"09fdc3d63a5900ee","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":165,"intent_seq":8,"intent_id":"09fdc3d63a5900ee","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":166,"intent_seq":9,"intent_id":"09fdc3d63a5900ee","type":"IDEMPOTENCY_RESERVED","detail":"none of them in version 2:abababababababababababababababababababababababababababababababab"}
+{"seq":167,"intent_seq":10,"intent_id":"09fdc3d63a5900ee","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\"}"}
+{"seq":168,"intent_seq":11,"intent_id":"09fdc3d63a5900ee","type":"ACHIEVED","detail":"09fdc3d63a5900ee","idempotency_key":"none of them in version 2:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"05460063b99a554f2ca16e65f608d682b197cc27e63d0c0428b04ec96c27f120"}
+{"seq":169,"intent_seq":0,"intent_id":"646210ed4495d0f6","type":"DECLARED","detail":"646210ed4495d0f6"}
+{"seq":170,"intent_seq":1,"intent_id":"646210ed4495d0f6","type":"RESOLVING"}
+{"seq":171,"intent_seq":2,"intent_id":"646210ed4495d0f6","type":"ACTIVE"}
+{"seq":172,"intent_seq":3,"intent_id":"646210ed4495d0f6","type":"VERIFYING"}
+{"seq":173,"intent_seq":4,"intent_id":"646210ed4495d0f6","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":174,"intent_seq":5,"intent_id":"646210ed4495d0f6","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":175,"intent_seq":6,"intent_id":"646210ed4495d0f6","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":176,"intent_seq":7,"intent_id":"646210ed4495d0f6","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":177,"intent_seq":8,"intent_id":"646210ed4495d0f6","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":178,"intent_seq":9,"intent_id":"646210ed4495d0f6","type":"IDEMPOTENCY_RESERVED","detail":"both in a later version:abababababababababababababababababababababababababababababababab"}
+{"seq":179,"intent_seq":10,"intent_id":"646210ed4495d0f6","type":"BOUND","detail":"{\"binding_version\":3,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":180,"intent_seq":11,"intent_id":"646210ed4495d0f6","type":"ACHIEVED","detail":"646210ed4495d0f6","idempotency_key":"both in a later version:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"1dfa382d913c78ddbbe7bd9bce6ece94fd798319ac54bf2d426f88727eadd3ba"}
+{"seq":181,"intent_seq":0,"intent_id":"f260b875bf598037","type":"DECLARED","detail":"f260b875bf598037"}
+{"seq":182,"intent_seq":1,"intent_id":"f260b875bf598037","type":"RESOLVING"}
+{"seq":183,"intent_seq":2,"intent_id":"f260b875bf598037","type":"ACTIVE"}
+{"seq":184,"intent_seq":3,"intent_id":"f260b875bf598037","type":"VERIFYING"}
+{"seq":185,"intent_seq":4,"intent_id":"f260b875bf598037","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":186,"intent_seq":5,"intent_id":"f260b875bf598037","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":187,"intent_seq":6,"intent_id":"f260b875bf598037","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":188,"intent_seq":7,"intent_id":"f260b875bf598037","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":189,"intent_seq":8,"intent_id":"f260b875bf598037","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":190,"intent_seq":9,"intent_id":"f260b875bf598037","type":"IDEMPOTENCY_RESERVED","detail":"version 2 with a leading zero:abababababababababababababababababababababababababababababababab"}
+{"seq":191,"intent_seq":10,"intent_id":"f260b875bf598037","type":"BOUND","detail":"{\"binding_version\":02,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":192,"intent_seq":11,"intent_id":"f260b875bf598037","type":"ACHIEVED","detail":"f260b875bf598037","idempotency_key":"version 2 with a leading zero:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"5c5f36d0ffa10f787c6291bd9e748ce162157c3fbdbd9020d58a3baf7ade6b12"}
+{"seq":193,"intent_seq":0,"intent_id":"74f7f417690660d3","type":"DECLARED","detail":"74f7f417690660d3"}
+{"seq":194,"intent_seq":1,"intent_id":"74f7f417690660d3","type":"RESOLVING"}
+{"seq":195,"intent_seq":2,"intent_id":"74f7f417690660d3","type":"ACTIVE"}
+{"seq":196,"intent_seq":3,"intent_id":"74f7f417690660d3","type":"VERIFYING"}
+{"seq":197,"intent_seq":4,"intent_id":"74f7f417690660d3","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":198,"intent_seq":5,"intent_id":"74f7f417690660d3","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":199,"intent_seq":6,"intent_id":"74f7f417690660d3","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":200,"intent_seq":7,"intent_id":"74f7f417690660d3","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":201,"intent_seq":8,"intent_id":"74f7f417690660d3","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":202,"intent_seq":9,"intent_id":"74f7f417690660d3","type":"IDEMPOTENCY_RESERVED","detail":"scorer_says_given left out:abababababababababababababababababababababababababababababababab"}
+{"seq":203,"intent_seq":10,"intent_id":"74f7f417690660d3","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\"}"}
+{"seq":204,"intent_seq":11,"intent_id":"74f7f417690660d3","type":"ACHIEVED","detail":"74f7f417690660d3","idempotency_key":"scorer_says_given left out:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"23eb67cb9fedf987f52bcef102e784445219013fadf729784d166548754fb5c2"}
+{"seq":205,"intent_seq":0,"intent_id":"53ee621bec5a6c5d","type":"DECLARED","detail":"53ee621bec5a6c5d"}
+{"seq":206,"intent_seq":1,"intent_id":"53ee621bec5a6c5d","type":"RESOLVING"}
+{"seq":207,"intent_seq":2,"intent_id":"53ee621bec5a6c5d","type":"ACTIVE"}
+{"seq":208,"intent_seq":3,"intent_id":"53ee621bec5a6c5d","type":"VERIFYING"}
+{"seq":209,"intent_seq":4,"intent_id":"53ee621bec5a6c5d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":210,"intent_seq":5,"intent_id":"53ee621bec5a6c5d","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":211,"intent_seq":6,"intent_id":"53ee621bec5a6c5d","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":212,"intent_seq":7,"intent_id":"53ee621bec5a6c5d","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":213,"intent_seq":8,"intent_id":"53ee621bec5a6c5d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":214,"intent_seq":9,"intent_id":"53ee621bec5a6c5d","type":"IDEMPOTENCY_RESERVED","detail":"null for scorer_says_given:abababababababababababababababababababababababababababababababab"}
+{"seq":215,"intent_seq":10,"intent_id":"53ee621bec5a6c5d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":null}"}
+{"seq":216,"intent_seq":11,"intent_id":"53ee621bec5a6c5d","type":"ACHIEVED","detail":"53ee621bec5a6c5d","idempotency_key":"null for scorer_says_given:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"fca5695b015eaf7fc34be0ebe135bf197928cc741b556c43431133fd9a9c6de8"}
+{"seq":217,"intent_seq":0,"intent_id":"cb42c1195d0db7d7","type":"DECLARED","detail":"cb42c1195d0db7d7"}
+{"seq":218,"intent_seq":1,"intent_id":"cb42c1195d0db7d7","type":"RESOLVING"}
+{"seq":219,"intent_seq":2,"intent_id":"cb42c1195d0db7d7","type":"ACTIVE"}
+{"seq":220,"intent_seq":3,"intent_id":"cb42c1195d0db7d7","type":"VERIFYING"}
+{"seq":221,"intent_seq":4,"intent_id":"cb42c1195d0db7d7","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":222,"intent_seq":5,"intent_id":"cb42c1195d0db7d7","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":223,"intent_seq":6,"intent_id":"cb42c1195d0db7d7","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":224,"intent_seq":7,"intent_id":"cb42c1195d0db7d7","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":225,"intent_seq":8,"intent_id":"cb42c1195d0db7d7","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":226,"intent_seq":9,"intent_id":"cb42c1195d0db7d7","type":"IDEMPOTENCY_RESERVED","detail":"no entry:abababababababababababababababababababababababababababababababab"}
+{"seq":227,"intent_seq":10,"intent_id":"cb42c1195d0db7d7","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[]}"}
+{"seq":228,"intent_seq":11,"intent_id":"cb42c1195d0db7d7","type":"ACHIEVED","detail":"cb42c1195d0db7d7","idempotency_key":"no entry:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"1cdda0a12ba50335cd35cba5639eeee0b023934282a83f10f087b956db32e470"}
+{"seq":229,"intent_seq":0,"intent_id":"f88734bc201b1d92","type":"DECLARED","detail":"f88734bc201b1d92"}
+{"seq":230,"intent_seq":1,"intent_id":"f88734bc201b1d92","type":"RESOLVING"}
+{"seq":231,"intent_seq":2,"intent_id":"f88734bc201b1d92","type":"ACTIVE"}
+{"seq":232,"intent_seq":3,"intent_id":"f88734bc201b1d92","type":"VERIFYING"}
+{"seq":233,"intent_seq":4,"intent_id":"f88734bc201b1d92","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":234,"intent_seq":5,"intent_id":"f88734bc201b1d92","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":235,"intent_seq":6,"intent_id":"f88734bc201b1d92","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":236,"intent_seq":7,"intent_id":"f88734bc201b1d92","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":237,"intent_seq":8,"intent_id":"f88734bc201b1d92","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":238,"intent_seq":9,"intent_id":"f88734bc201b1d92","type":"IDEMPOTENCY_RESERVED","detail":"a member behind the entries:abababababababababababababababababababababababababababababababab"}
+{"seq":239,"intent_seq":10,"intent_id":"f88734bc201b1d92","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]],\"more\":\"\"}"}
+{"seq":240,"intent_seq":11,"intent_id":"f88734bc201b1d92","type":"ACHIEVED","detail":"f88734bc201b1d92","idempotency_key":"a member behind the entries:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"abaedb9ae5d99fb019688cdd327cbb667c6d57e0deac5aa038e2a4499c2d73dc"}
+{"seq":241,"intent_seq":0,"intent_id":"5cc94c354f1873de","type":"DECLARED","detail":"5cc94c354f1873de"}
+{"seq":242,"intent_seq":1,"intent_id":"5cc94c354f1873de","type":"RESOLVING"}
+{"seq":243,"intent_seq":2,"intent_id":"5cc94c354f1873de","type":"ACTIVE"}
+{"seq":244,"intent_seq":3,"intent_id":"5cc94c354f1873de","type":"VERIFYING"}
+{"seq":245,"intent_seq":4,"intent_id":"5cc94c354f1873de","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":246,"intent_seq":5,"intent_id":"5cc94c354f1873de","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":247,"intent_seq":6,"intent_id":"5cc94c354f1873de","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":248,"intent_seq":7,"intent_id":"5cc94c354f1873de","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":249,"intent_seq":8,"intent_id":"5cc94c354f1873de","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":250,"intent_seq":9,"intent_id":"5cc94c354f1873de","type":"IDEMPOTENCY_RESERVED","detail":"an entry with two texts:abababababababababababababababababababababababababababababababab"}
+{"seq":251,"intent_seq":10,"intent_id":"5cc94c354f1873de","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":252,"intent_seq":11,"intent_id":"5cc94c354f1873de","type":"ACHIEVED","detail":"5cc94c354f1873de","idempotency_key":"an entry with two texts:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"f670bf50844a5f63dcfc8507184ac8483d8bdde83664ec0668009805f1676c06"}
+{"seq":253,"intent_seq":0,"intent_id":"db73e9e4034f7469","type":"DECLARED","detail":"db73e9e4034f7469"}
+{"seq":254,"intent_seq":1,"intent_id":"db73e9e4034f7469","type":"RESOLVING"}
+{"seq":255,"intent_seq":2,"intent_id":"db73e9e4034f7469","type":"ACTIVE"}
+{"seq":256,"intent_seq":3,"intent_id":"db73e9e4034f7469","type":"VERIFYING"}
+{"seq":257,"intent_seq":4,"intent_id":"db73e9e4034f7469","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":258,"intent_seq":5,"intent_id":"db73e9e4034f7469","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":259,"intent_seq":6,"intent_id":"db73e9e4034f7469","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":260,"intent_seq":7,"intent_id":"db73e9e4034f7469","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":261,"intent_seq":8,"intent_id":"db73e9e4034f7469","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":262,"intent_seq":9,"intent_id":"db73e9e4034f7469","type":"IDEMPOTENCY_RESERVED","detail":"an entry with four texts:abababababababababababababababababababababababababababababababab"}
+{"seq":263,"intent_seq":10,"intent_id":"db73e9e4034f7469","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":264,"intent_seq":11,"intent_id":"db73e9e4034f7469","type":"ACHIEVED","detail":"db73e9e4034f7469","idempotency_key":"an entry with four texts:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"361edf59c914c208eb706b7f49141c61d53e326f725c591ca90698ed78d2b498"}
+{"seq":265,"intent_seq":0,"intent_id":"c2ca8be95272b212","type":"DECLARED","detail":"c2ca8be95272b212"}
+{"seq":266,"intent_seq":1,"intent_id":"c2ca8be95272b212","type":"RESOLVING"}
+{"seq":267,"intent_seq":2,"intent_id":"c2ca8be95272b212","type":"ACTIVE"}
+{"seq":268,"intent_seq":3,"intent_id":"c2ca8be95272b212","type":"VERIFYING"}
+{"seq":269,"intent_seq":4,"intent_id":"c2ca8be95272b212","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":270,"intent_seq":5,"intent_id":"c2ca8be95272b212","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":271,"intent_seq":6,"intent_id":"c2ca8be95272b212","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":272,"intent_seq":7,"intent_id":"c2ca8be95272b212","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":273,"intent_seq":8,"intent_id":"c2ca8be95272b212","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":274,"intent_seq":9,"intent_id":"c2ca8be95272b212","type":"IDEMPOTENCY_RESERVED","detail":"null for an entry:abababababababababababababababababababababababababababababababab"}
+{"seq":275,"intent_seq":10,"intent_id":"c2ca8be95272b212","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[null,[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":276,"intent_seq":11,"intent_id":"c2ca8be95272b212","type":"ACHIEVED","detail":"c2ca8be95272b212","idempotency_key":"null for an entry:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"ccef4202b85af88f3b55f428475a44956a4b7fac6d81c0f59b10f9f47ec2ee19"}
+{"seq":277,"intent_seq":0,"intent_id":"cb65aaeb5cf7d8db","type":"DECLARED","detail":"cb65aaeb5cf7d8db"}
+{"seq":278,"intent_seq":1,"intent_id":"cb65aaeb5cf7d8db","type":"RESOLVING"}
+{"seq":279,"intent_seq":2,"intent_id":"cb65aaeb5cf7d8db","type":"ACTIVE"}
+{"seq":280,"intent_seq":3,"intent_id":"cb65aaeb5cf7d8db","type":"VERIFYING"}
+{"seq":281,"intent_seq":4,"intent_id":"cb65aaeb5cf7d8db","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":282,"intent_seq":5,"intent_id":"cb65aaeb5cf7d8db","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":283,"intent_seq":6,"intent_id":"cb65aaeb5cf7d8db","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":284,"intent_seq":7,"intent_id":"cb65aaeb5cf7d8db","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":285,"intent_seq":8,"intent_id":"cb65aaeb5cf7d8db","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":286,"intent_seq":9,"intent_id":"cb65aaeb5cf7d8db","type":"IDEMPOTENCY_RESERVED","detail":"null for a second word:abababababababababababababababababababababababababababababababab"}
+{"seq":287,"intent_seq":10,"intent_id":"cb65aaeb5cf7d8db","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",null],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":288,"intent_seq":11,"intent_id":"cb65aaeb5cf7d8db","type":"ACHIEVED","detail":"cb65aaeb5cf7d8db","idempotency_key":"null for a second word:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"6978ef262bbb73725c912769a14703c202be0c96c4201c75193f0bffb30e93ea"}
+{"seq":289,"intent_seq":0,"intent_id":"ec2c784d2e4f357c","type":"DECLARED","detail":"ec2c784d2e4f357c"}
+{"seq":290,"intent_seq":1,"intent_id":"ec2c784d2e4f357c","type":"RESOLVING"}
+{"seq":291,"intent_seq":2,"intent_id":"ec2c784d2e4f357c","type":"ACTIVE"}
+{"seq":292,"intent_seq":3,"intent_id":"ec2c784d2e4f357c","type":"VERIFYING"}
+{"seq":293,"intent_seq":4,"intent_id":"ec2c784d2e4f357c","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":294,"intent_seq":5,"intent_id":"ec2c784d2e4f357c","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":295,"intent_seq":6,"intent_id":"ec2c784d2e4f357c","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":296,"intent_seq":7,"intent_id":"ec2c784d2e4f357c","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":297,"intent_seq":8,"intent_id":"ec2c784d2e4f357c","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":298,"intent_seq":9,"intent_id":"ec2c784d2e4f357c","type":"IDEMPOTENCY_RESERVED","detail":"a space between two entries:abababababababababababababababababababababababababababababababab"}
+{"seq":299,"intent_seq":10,"intent_id":"ec2c784d2e4f357c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"], [\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":300,"intent_seq":11,"intent_id":"ec2c784d2e4f357c","type":"ACHIEVED","detail":"ec2c784d2e4f357c","idempotency_key":"a space between two entries:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"631e16f5e661110aedf69821b9ea8e11ddded3408e330713883e24959e2c4e73"}
+{"seq":301,"intent_seq":0,"intent_id":"46f79090fa5251db","type":"DECLARED","detail":"46f79090fa5251db"}
+{"seq":302,"intent_seq":1,"intent_id":"46f79090fa5251db","type":"RESOLVING"}
+{"seq":303,"intent_seq":2,"intent_id":"46f79090fa5251db","type":"ACTIVE"}
+{"seq":304,"intent_seq":3,"intent_id":"46f79090fa5251db","type":"VERIFYING"}
+{"seq":305,"intent_seq":4,"intent_id":"46f79090fa5251db","type":"SCORED","detail":":PASS","scorer_id":"live"}
+{"seq":306,"intent_seq":5,"intent_id":"46f79090fa5251db","type":"IDEMPOTENCY_RESERVED","detail":"an empty name:abababababababababababababababababababababababababababababababab"}
+{"seq":307,"intent_seq":6,"intent_id":"46f79090fa5251db","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"\",\"yes\",\"\"]]}"}
+{"seq":308,"intent_seq":7,"intent_id":"46f79090fa5251db","type":"ACHIEVED","detail":"46f79090fa5251db","idempotency_key":"an empty name:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"f33ebc6abaef27a5408d37646b89e1362a2708030e24fb31ba7f192ffcd04c4e"}
+{"seq":309,"intent_seq":0,"intent_id":"4b392d53be5ac993","type":"DECLARED","detail":"4b392d53be5ac993"}
+{"seq":310,"intent_seq":1,"intent_id":"4b392d53be5ac993","type":"RESOLVING"}
+{"seq":311,"intent_seq":2,"intent_id":"4b392d53be5ac993","type":"ACTIVE"}
+{"seq":312,"intent_seq":3,"intent_id":"4b392d53be5ac993","type":"VERIFYING"}
+{"seq":313,"intent_seq":4,"intent_id":"4b392d53be5ac993","type":"SCORED","detail":"al:pha:PASS","scorer_id":"live"}
+{"seq":314,"intent_seq":5,"intent_id":"4b392d53be5ac993","type":"IDEMPOTENCY_RESERVED","detail":"a name with a colon:abababababababababababababababababababababababababababababababab"}
+{"seq":315,"intent_seq":6,"intent_id":"4b392d53be5ac993","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"al:pha\",\"yes\",\"\"]]}"}
+{"seq":316,"intent_seq":7,"intent_id":"4b392d53be5ac993","type":"ACHIEVED","detail":"4b392d53be5ac993","idempotency_key":"a name with a colon:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"2f9e5e4ba574a5979525fca248030c72e967c84fea84b1e06c01a667ec781a65"}
+{"seq":317,"intent_seq":0,"intent_id":"6024bbde9648574a","type":"DECLARED","detail":"6024bbde9648574a"}
+{"seq":318,"intent_seq":1,"intent_id":"6024bbde9648574a","type":"RESOLVING"}
+{"seq":319,"intent_seq":2,"intent_id":"6024bbde9648574a","type":"ACTIVE"}
+{"seq":320,"intent_seq":3,"intent_id":"6024bbde9648574a","type":"VERIFYING"}
+{"seq":321,"intent_seq":4,"intent_id":"6024bbde9648574a","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":322,"intent_seq":5,"intent_id":"6024bbde9648574a","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":323,"intent_seq":6,"intent_id":"6024bbde9648574a","type":"IDEMPOTENCY_RESERVED","detail":"a name twice:abababababababababababababababababababababababababababababababab"}
+{"seq":324,"intent_seq":7,"intent_id":"6024bbde9648574a","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"alpha\",\"yes\",\"\"]]}"}
+{"seq":325,"intent_seq":8,"intent_id":"6024bbde9648574a","type":"ACHIEVED","detail":"6024bbde9648574a","idempotency_key":"a name twice:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"1468dcae78014ef41fd123525edc26fe5015abc83891254a2e8a9493cb64f599"}
+{"seq":326,"intent_seq":0,"intent_id":"d85a50f4cb50f46d","type":"DECLARED","detail":"d85a50f4cb50f46d"}
+{"seq":327,"intent_seq":1,"intent_id":"d85a50f4cb50f46d","type":"RESOLVING"}
+{"seq":328,"intent_seq":2,"intent_id":"d85a50f4cb50f46d","type":"ACTIVE"}
+{"seq":329,"intent_seq":3,"intent_id":"d85a50f4cb50f46d","type":"VERIFYING"}
+{"seq":330,"intent_seq":4,"intent_id":"d85a50f4cb50f46d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":331,"intent_seq":5,"intent_id":"d85a50f4cb50f46d","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":332,"intent_seq":6,"intent_id":"d85a50f4cb50f46d","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":333,"intent_seq":7,"intent_id":"d85a50f4cb50f46d","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":334,"intent_seq":8,"intent_id":"d85a50f4cb50f46d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":335,"intent_seq":9,"intent_id":"d85a50f4cb50f46d","type":"IDEMPOTENCY_RESERVED","detail":"a printable character of a name escaped:abababababababababababababababababababababababababababababababab"}
+{"seq":336,"intent_seq":10,"intent_id":"d85a50f4cb50f46d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"\\u0061lpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":337,"intent_seq":11,"intent_id":"d85a50f4cb50f46d","type":"ACHIEVED","detail":"d85a50f4cb50f46d","idempotency_key":"a printable character of a name escaped:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"3361767b8c51854a124e420cef94fa9bdb9e5e62ff50da9b06dd2e21760aa661"}
+{"seq":338,"intent_seq":0,"intent_id":"30066611efb093b4","type":"DECLARED","detail":"30066611efb093b4"}
+{"seq":339,"intent_seq":1,"intent_id":"30066611efb093b4","type":"RESOLVING"}
+{"seq":340,"intent_seq":2,"intent_id":"30066611efb093b4","type":"ACTIVE"}
+{"seq":341,"intent_seq":3,"intent_id":"30066611efb093b4","type":"VERIFYING"}
+{"seq":342,"intent_seq":4,"intent_id":"30066611efb093b4","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":343,"intent_seq":5,"intent_id":"30066611efb093b4","type":"IDEMPOTENCY_RESERVED","detail":"an empty first word:abababababababababababababababababababababababababababababababab"}
+{"seq":344,"intent_seq":6,"intent_id":"30066611efb093b4","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"\",\"\"]]}"}
+{"seq":345,"intent_seq":7,"intent_id":"30066611efb093b4","type":"ACHIEVED","detail":"30066611efb093b4","idempotency_key":"an empty first word:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"cd93329431d38c68252158d8861a936a99cb2942dfe7254603c1c293d896c4e3"}
+{"seq":346,"intent_seq":0,"intent_id":"1d984847ead9f83d","type":"DECLARED","detail":"1d984847ead9f83d"}
+{"seq":347,"intent_seq":1,"intent_id":"1d984847ead9f83d","type":"RESOLVING"}
+{"seq":348,"intent_seq":2,"intent_id":"1d984847ead9f83d","type":"ACTIVE"}
+{"seq":349,"intent_seq":3,"intent_id":"1d984847ead9f83d","type":"VERIFYING"}
+{"seq":350,"intent_seq":4,"intent_id":"1d984847ead9f83d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":351,"intent_seq":5,"intent_id":"1d984847ead9f83d","type":"IDEMPOTENCY_RESERVED","detail":"a first word that is none:abababababababababababababababababababababababababababababababab"}
+{"seq":352,"intent_seq":6,"intent_id":"1d984847ead9f83d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"maybe\",\"\"]]}"}
+{"seq":353,"intent_seq":7,"intent_id":"1d984847ead9f83d","type":"ACHIEVED","detail":"1d984847ead9f83d","idempotency_key":"a first word that is none:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"190707eecac63ab1223b8ffeac65e57b82b88b090a6e3c373d3c17f836f37ef8"}
+{"seq":354,"intent_seq":0,"intent_id":"1d5f76e6916e2670","type":"DECLARED","detail":"1d5f76e6916e2670"}
+{"seq":355,"intent_seq":1,"intent_id":"1d5f76e6916e2670","type":"RESOLVING"}
+{"seq":356,"intent_seq":2,"intent_id":"1d5f76e6916e2670","type":"ACTIVE"}
+{"seq":357,"intent_seq":3,"intent_id":"1d5f76e6916e2670","type":"VERIFYING"}
+{"seq":358,"intent_seq":4,"intent_id":"1d5f76e6916e2670","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":359,"intent_seq":5,"intent_id":"1d5f76e6916e2670","type":"RECHECK","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":360,"intent_seq":6,"intent_id":"1d5f76e6916e2670","type":"IDEMPOTENCY_RESERVED","detail":"a second word that is none:abababababababababababababababababababababababababababababababab"}
+{"seq":361,"intent_seq":7,"intent_id":"1d5f76e6916e2670","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"maybe\"]]}"}
+{"seq":362,"intent_seq":8,"intent_id":"1d5f76e6916e2670","type":"ACHIEVED","detail":"1d5f76e6916e2670","idempotency_key":"a second word that is none:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"9a1b1d4bdecd93cdd04ed9805e095b5ec0335a40fbb7b1287b44d9638db1f61e"}
+{"seq":363,"intent_seq":0,"intent_id":"784adec9d087c422","type":"DECLARED","detail":"784adec9d087c422"}
+{"seq":364,"intent_seq":1,"intent_id":"784adec9d087c422","type":"RESOLVING"}
+{"seq":365,"intent_seq":2,"intent_id":"784adec9d087c422","type":"ACTIVE"}
+{"seq":366,"intent_seq":3,"intent_id":"784adec9d087c422","type":"VERIFYING"}
+{"seq":367,"intent_seq":4,"intent_id":"784adec9d087c422","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":368,"intent_seq":5,"intent_id":"784adec9d087c422","type":"IDEMPOTENCY_RESERVED","detail":"a word in other letters:abababababababababababababababababababababababababababababababab"}
+{"seq":369,"intent_seq":6,"intent_id":"784adec9d087c422","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"Yes\",\"\"]]}"}
+{"seq":370,"intent_seq":7,"intent_id":"784adec9d087c422","type":"ACHIEVED","detail":"784adec9d087c422","idempotency_key":"a word in other letters:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"86df04b086c71d9ae65e41d66e5f0fa699b1ee953cdaef77e14cbae460e97aaf"}
+{"seq":371,"intent_seq":0,"intent_id":"c7cbff1f41ab8baf","type":"DECLARED","detail":"c7cbff1f41ab8baf"}
+{"seq":372,"intent_seq":1,"intent_id":"c7cbff1f41ab8baf","type":"RESOLVING"}
+{"seq":373,"intent_seq":2,"intent_id":"c7cbff1f41ab8baf","type":"ACTIVE"}
+{"seq":374,"intent_seq":3,"intent_id":"c7cbff1f41ab8baf","type":"VERIFYING"}
+{"seq":375,"intent_seq":4,"intent_id":"c7cbff1f41ab8baf","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":376,"intent_seq":5,"intent_id":"c7cbff1f41ab8baf","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":377,"intent_seq":6,"intent_id":"c7cbff1f41ab8baf","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":378,"intent_seq":7,"intent_id":"c7cbff1f41ab8baf","type":"IDEMPOTENCY_RESERVED","detail":"forced beside another word:abababababababababababababababababababababababababababababababab"}
+{"seq":379,"intent_seq":8,"intent_id":"c7cbff1f41ab8baf","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"\"],[\"beta\",\"yes\",\"yes\"]]}"}
+{"seq":380,"intent_seq":9,"intent_id":"c7cbff1f41ab8baf","type":"ACHIEVED","detail":"c7cbff1f41ab8baf","idempotency_key":"forced beside another word:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"95c829923e8d1474c36c64ba24834cd86d96ed46e3f11d8ad68f3e15894fa140"}
+{"seq":381,"intent_seq":0,"intent_id":"85c46f107e672447","type":"DECLARED","detail":"85c46f107e672447"}
+{"seq":382,"intent_seq":1,"intent_id":"85c46f107e672447","type":"RESOLVING"}
+{"seq":383,"intent_seq":2,"intent_id":"85c46f107e672447","type":"ACTIVE"}
+{"seq":384,"intent_seq":3,"intent_id":"85c46f107e672447","type":"VERIFYING"}
+{"seq":385,"intent_seq":4,"intent_id":"85c46f107e672447","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":386,"intent_seq":5,"intent_id":"85c46f107e672447","type":"RECHECK","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":387,"intent_seq":6,"intent_id":"85c46f107e672447","type":"IDEMPOTENCY_RESERVED","detail":"forced, then another word at dispatch:abababababababababababababababababababababababababababababababab"}
+{"seq":388,"intent_seq":7,"intent_id":"85c46f107e672447","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"unsaid\"]]}"}
+{"seq":389,"intent_seq":8,"intent_id":"85c46f107e672447","type":"ACHIEVED","detail":"85c46f107e672447","idempotency_key":"forced, then another word at dispatch:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"3c2d25244c0d770892eba0bc348e5a188b41c74177dd298e7caebedf80f91b4d"}
+{"seq":390,"intent_seq":0,"intent_id":"9734f9a32424b80c","type":"DECLARED","detail":"9734f9a32424b80c"}
+{"seq":391,"intent_seq":1,"intent_id":"9734f9a32424b80c","type":"RESOLVING"}
+{"seq":392,"intent_seq":2,"intent_id":"9734f9a32424b80c","type":"ACTIVE"}
+{"seq":393,"intent_seq":3,"intent_id":"9734f9a32424b80c","type":"VERIFYING"}
+{"seq":394,"intent_seq":4,"intent_id":"9734f9a32424b80c","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":395,"intent_seq":5,"intent_id":"9734f9a32424b80c","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":396,"intent_seq":6,"intent_id":"9734f9a32424b80c","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":397,"intent_seq":7,"intent_id":"9734f9a32424b80c","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":398,"intent_seq":8,"intent_id":"9734f9a32424b80c","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":399,"intent_seq":9,"intent_id":"9734f9a32424b80c","type":"IDEMPOTENCY_RESERVED","detail":"a name changed:abababababababababababababababababababababababababababababababab"}
+{"seq":400,"intent_seq":10,"intent_id":"9734f9a32424b80c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"other\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":401,"intent_seq":11,"intent_id":"9734f9a32424b80c","type":"ACHIEVED","detail":"9734f9a32424b80c","idempotency_key":"a name changed:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"b08e65cd728cf4b24fa2c11c40b52c113d963c95f54607a3c472aedec6d59495"}
+{"seq":402,"intent_seq":0,"intent_id":"eb28c5a8661c78b8","type":"DECLARED","detail":"eb28c5a8661c78b8"}
+{"seq":403,"intent_seq":1,"intent_id":"eb28c5a8661c78b8","type":"RESOLVING"}
+{"seq":404,"intent_seq":2,"intent_id":"eb28c5a8661c78b8","type":"ACTIVE"}
+{"seq":405,"intent_seq":3,"intent_id":"eb28c5a8661c78b8","type":"VERIFYING"}
+{"seq":406,"intent_seq":4,"intent_id":"eb28c5a8661c78b8","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":407,"intent_seq":5,"intent_id":"eb28c5a8661c78b8","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":408,"intent_seq":6,"intent_id":"eb28c5a8661c78b8","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":409,"intent_seq":7,"intent_id":"eb28c5a8661c78b8","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":410,"intent_seq":8,"intent_id":"eb28c5a8661c78b8","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":411,"intent_seq":9,"intent_id":"eb28c5a8661c78b8","type":"IDEMPOTENCY_RESERVED","detail":"a name in another letter case:abababababababababababababababababababababababababababababababab"}
+{"seq":412,"intent_seq":10,"intent_id":"eb28c5a8661c78b8","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"Alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":413,"intent_seq":11,"intent_id":"eb28c5a8661c78b8","type":"ACHIEVED","detail":"eb28c5a8661c78b8","idempotency_key":"a name in another letter case:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"66d1777ecf39cfb793a0ce1e3423beed7af8e36913f73168e80624136be5c561"}
+{"seq":414,"intent_seq":0,"intent_id":"8ef7f61f6e3c78a6","type":"DECLARED","detail":"8ef7f61f6e3c78a6"}
+{"seq":415,"intent_seq":1,"intent_id":"8ef7f61f6e3c78a6","type":"RESOLVING"}
+{"seq":416,"intent_seq":2,"intent_id":"8ef7f61f6e3c78a6","type":"ACTIVE"}
+{"seq":417,"intent_seq":3,"intent_id":"8ef7f61f6e3c78a6","type":"VERIFYING"}
+{"seq":418,"intent_seq":4,"intent_id":"8ef7f61f6e3c78a6","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":419,"intent_seq":5,"intent_id":"8ef7f61f6e3c78a6","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":420,"intent_seq":6,"intent_id":"8ef7f61f6e3c78a6","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":421,"intent_seq":7,"intent_id":"8ef7f61f6e3c78a6","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":422,"intent_seq":8,"intent_id":"8ef7f61f6e3c78a6","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":423,"intent_seq":9,"intent_id":"8ef7f61f6e3c78a6","type":"IDEMPOTENCY_RESERVED","detail":"a name left out:abababababababababababababababababababababababababababababababab"}
+{"seq":424,"intent_seq":10,"intent_id":"8ef7f61f6e3c78a6","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":425,"intent_seq":11,"intent_id":"8ef7f61f6e3c78a6","type":"ACHIEVED","detail":"8ef7f61f6e3c78a6","idempotency_key":"a name left out:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"a611844147c4cbef2f9d33726ff95c9f6e471b6103174e8c82f9df1957fc12ee"}
+{"seq":426,"intent_seq":0,"intent_id":"61a5f7dc2528bac4","type":"DECLARED","detail":"61a5f7dc2528bac4"}
+{"seq":427,"intent_seq":1,"intent_id":"61a5f7dc2528bac4","type":"RESOLVING"}
+{"seq":428,"intent_seq":2,"intent_id":"61a5f7dc2528bac4","type":"ACTIVE"}
+{"seq":429,"intent_seq":3,"intent_id":"61a5f7dc2528bac4","type":"VERIFYING"}
+{"seq":430,"intent_seq":4,"intent_id":"61a5f7dc2528bac4","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":431,"intent_seq":5,"intent_id":"61a5f7dc2528bac4","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":432,"intent_seq":6,"intent_id":"61a5f7dc2528bac4","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":433,"intent_seq":7,"intent_id":"61a5f7dc2528bac4","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":434,"intent_seq":8,"intent_id":"61a5f7dc2528bac4","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":435,"intent_seq":9,"intent_id":"61a5f7dc2528bac4","type":"IDEMPOTENCY_RESERVED","detail":"a name added:abababababababababababababababababababababababababababababababab"}
+{"seq":436,"intent_seq":10,"intent_id":"61a5f7dc2528bac4","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"other\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":437,"intent_seq":11,"intent_id":"61a5f7dc2528bac4","type":"ACHIEVED","detail":"61a5f7dc2528bac4","idempotency_key":"a name added:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"e3821acc4d5cf071231529cb8b0bd79e76b870a50fd63da3d70f684f0245de6a"}
+{"seq":438,"intent_seq":0,"intent_id":"b01559bfe0e063bf","type":"DECLARED","detail":"b01559bfe0e063bf"}
+{"seq":439,"intent_seq":1,"intent_id":"b01559bfe0e063bf","type":"RESOLVING"}
+{"seq":440,"intent_seq":2,"intent_id":"b01559bfe0e063bf","type":"ACTIVE"}
+{"seq":441,"intent_seq":3,"intent_id":"b01559bfe0e063bf","type":"VERIFYING"}
+{"seq":442,"intent_seq":4,"intent_id":"b01559bfe0e063bf","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":443,"intent_seq":5,"intent_id":"b01559bfe0e063bf","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":444,"intent_seq":6,"intent_id":"b01559bfe0e063bf","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":445,"intent_seq":7,"intent_id":"b01559bfe0e063bf","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":446,"intent_seq":8,"intent_id":"b01559bfe0e063bf","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":447,"intent_seq":9,"intent_id":"b01559bfe0e063bf","type":"IDEMPOTENCY_RESERVED","detail":"a name moved:abababababababababababababababababababababababababababababababab"}
+{"seq":448,"intent_seq":10,"intent_id":"b01559bfe0e063bf","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"beta\",\"yes\",\"yes\"],[\"alpha\",\"yes\",\"\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":449,"intent_seq":11,"intent_id":"b01559bfe0e063bf","type":"ACHIEVED","detail":"b01559bfe0e063bf","idempotency_key":"a name moved:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"8769e4041c63610f72b8952890d2f0200f09c944640732ad261f04f191ae3e71"}
+{"seq":450,"intent_seq":0,"intent_id":"c06141d18a86624c","type":"DECLARED","detail":"c06141d18a86624c"}
+{"seq":451,"intent_seq":1,"intent_id":"c06141d18a86624c","type":"RESOLVING"}
+{"seq":452,"intent_seq":2,"intent_id":"c06141d18a86624c","type":"ACTIVE"}
+{"seq":453,"intent_seq":3,"intent_id":"c06141d18a86624c","type":"VERIFYING"}
+{"seq":454,"intent_seq":4,"intent_id":"c06141d18a86624c","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":455,"intent_seq":5,"intent_id":"c06141d18a86624c","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":456,"intent_seq":6,"intent_id":"c06141d18a86624c","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":457,"intent_seq":7,"intent_id":"c06141d18a86624c","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":458,"intent_seq":8,"intent_id":"c06141d18a86624c","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":459,"intent_seq":9,"intent_id":"c06141d18a86624c","type":"IDEMPOTENCY_RESERVED","detail":"a second word where none belongs:abababababababababababababababababababababababababababababababab"}
+{"seq":460,"intent_seq":10,"intent_id":"c06141d18a86624c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"yes\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":461,"intent_seq":11,"intent_id":"c06141d18a86624c","type":"ACHIEVED","detail":"c06141d18a86624c","idempotency_key":"a second word where none belongs:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"9ad5367b9c9790117d3e5670776615cb54d782eab05310cd541f5648500c575b"}
+{"seq":462,"intent_seq":0,"intent_id":"554098d13bc567c0","type":"DECLARED","detail":"554098d13bc567c0"}
+{"seq":463,"intent_seq":1,"intent_id":"554098d13bc567c0","type":"RESOLVING"}
+{"seq":464,"intent_seq":2,"intent_id":"554098d13bc567c0","type":"ACTIVE"}
+{"seq":465,"intent_seq":3,"intent_id":"554098d13bc567c0","type":"VERIFYING"}
+{"seq":466,"intent_seq":4,"intent_id":"554098d13bc567c0","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":467,"intent_seq":5,"intent_id":"554098d13bc567c0","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":468,"intent_seq":6,"intent_id":"554098d13bc567c0","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":469,"intent_seq":7,"intent_id":"554098d13bc567c0","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":470,"intent_seq":8,"intent_id":"554098d13bc567c0","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":471,"intent_seq":9,"intent_id":"554098d13bc567c0","type":"IDEMPOTENCY_RESERVED","detail":"a second word left out:abababababababababababababababababababababababababababababababab"}
+{"seq":472,"intent_seq":10,"intent_id":"554098d13bc567c0","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"\"]]}"}
+{"seq":473,"intent_seq":11,"intent_id":"554098d13bc567c0","type":"ACHIEVED","detail":"554098d13bc567c0","idempotency_key":"a second word left out:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"7a751272cece8904e4ce43f5b4eae190445382d709d034df5ce5331fa470f5fa"}
+{"seq":474,"intent_seq":0,"intent_id":"ae86b19ff3395e57","type":"DECLARED","detail":"ae86b19ff3395e57"}
+{"seq":475,"intent_seq":1,"intent_id":"ae86b19ff3395e57","type":"RESOLVING"}
+{"seq":476,"intent_seq":2,"intent_id":"ae86b19ff3395e57","type":"ACTIVE"}
+{"seq":477,"intent_seq":3,"intent_id":"ae86b19ff3395e57","type":"VERIFYING"}
+{"seq":478,"intent_seq":4,"intent_id":"ae86b19ff3395e57","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":479,"intent_seq":5,"intent_id":"ae86b19ff3395e57","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":480,"intent_seq":6,"intent_id":"ae86b19ff3395e57","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":481,"intent_seq":7,"intent_id":"ae86b19ff3395e57","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":482,"intent_seq":8,"intent_id":"ae86b19ff3395e57","type":"IDEMPOTENCY_RESERVED","detail":"a SCORED record left out:abababababababababababababababababababababababababababababababab"}
+{"seq":483,"intent_seq":9,"intent_id":"ae86b19ff3395e57","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":484,"intent_seq":10,"intent_id":"ae86b19ff3395e57","type":"ACHIEVED","detail":"ae86b19ff3395e57","idempotency_key":"a SCORED record left out:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"895e575b996f2071231f2e95c53adcdae2d8b2c7442da6f61dd61e82e172b6b7"}
+{"seq":485,"intent_seq":0,"intent_id":"a7108bd6966e6abf","type":"DECLARED","detail":"a7108bd6966e6abf"}
+{"seq":486,"intent_seq":1,"intent_id":"a7108bd6966e6abf","type":"RESOLVING"}
+{"seq":487,"intent_seq":2,"intent_id":"a7108bd6966e6abf","type":"ACTIVE"}
+{"seq":488,"intent_seq":3,"intent_id":"a7108bd6966e6abf","type":"VERIFYING"}
+{"seq":489,"intent_seq":4,"intent_id":"a7108bd6966e6abf","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":490,"intent_seq":5,"intent_id":"a7108bd6966e6abf","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":491,"intent_seq":6,"intent_id":"a7108bd6966e6abf","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":492,"intent_seq":7,"intent_id":"a7108bd6966e6abf","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":493,"intent_seq":8,"intent_id":"a7108bd6966e6abf","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":494,"intent_seq":9,"intent_id":"a7108bd6966e6abf","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":495,"intent_seq":10,"intent_id":"a7108bd6966e6abf","type":"IDEMPOTENCY_RESERVED","detail":"a RECHECK record twice:abababababababababababababababababababababababababababababababab"}
+{"seq":496,"intent_seq":11,"intent_id":"a7108bd6966e6abf","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":497,"intent_seq":12,"intent_id":"a7108bd6966e6abf","type":"ACHIEVED","detail":"a7108bd6966e6abf","idempotency_key":"a RECHECK record twice:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"562f98108338485427fa20873b1d8eec746a42060a97ec13754969523d61cbd6"}
+{"seq":498,"intent_seq":0,"intent_id":"c4ce4920c7124994","type":"DECLARED","detail":"c4ce4920c7124994"}
+{"seq":499,"intent_seq":1,"intent_id":"c4ce4920c7124994","type":"RESOLVING"}
+{"seq":500,"intent_seq":2,"intent_id":"c4ce4920c7124994","type":"ACTIVE"}
+{"seq":501,"intent_seq":3,"intent_id":"c4ce4920c7124994","type":"VERIFYING"}
+{"seq":502,"intent_seq":4,"intent_id":"c4ce4920c7124994","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":503,"intent_seq":5,"intent_id":"c4ce4920c7124994","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":504,"intent_seq":6,"intent_id":"c4ce4920c7124994","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":505,"intent_seq":7,"intent_id":"c4ce4920c7124994","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":506,"intent_seq":8,"intent_id":"c4ce4920c7124994","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":507,"intent_seq":9,"intent_id":"c4ce4920c7124994","type":"IDEMPOTENCY_RESERVED","detail":"two RECHECK records change places:abababababababababababababababababababababababababababababababab"}
+{"seq":508,"intent_seq":10,"intent_id":"c4ce4920c7124994","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":509,"intent_seq":11,"intent_id":"c4ce4920c7124994","type":"ACHIEVED","detail":"c4ce4920c7124994","idempotency_key":"two RECHECK records change places:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"232d39f864e0cd1012c63e29807be2dd110952bbdaa2081ac57ba974f2ff291a"}
+{"seq":510,"intent_seq":0,"intent_id":"fa757fef9f53cdeb","type":"DECLARED","detail":"fa757fef9f53cdeb"}
+{"seq":511,"intent_seq":1,"intent_id":"fa757fef9f53cdeb","type":"RESOLVING"}
+{"seq":512,"intent_seq":2,"intent_id":"fa757fef9f53cdeb","type":"ACTIVE"}
+{"seq":513,"intent_seq":3,"intent_id":"fa757fef9f53cdeb","type":"VERIFYING"}
+{"seq":514,"intent_seq":4,"intent_id":"fa757fef9f53cdeb","type":"SCORED","detail":"alpha:FAIL","scorer_id":"live"}
+{"seq":515,"intent_seq":5,"intent_id":"fa757fef9f53cdeb","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":516,"intent_seq":6,"intent_id":"fa757fef9f53cdeb","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":517,"intent_seq":7,"intent_id":"fa757fef9f53cdeb","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":518,"intent_seq":8,"intent_id":"fa757fef9f53cdeb","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":519,"intent_seq":9,"intent_id":"fa757fef9f53cdeb","type":"IDEMPOTENCY_RESERVED","detail":"a criterion that did not pass:abababababababababababababababababababababababababababababababab"}
+{"seq":520,"intent_seq":10,"intent_id":"fa757fef9f53cdeb","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":521,"intent_seq":11,"intent_id":"fa757fef9f53cdeb","type":"ACHIEVED","detail":"fa757fef9f53cdeb","idempotency_key":"a criterion that did not pass:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"4fbce44723c0a5bc8839df10857ce972be65d1fd32a6a8bf6161aa5eced45b35"}
+{"seq":522,"intent_seq":0,"intent_id":"bfab41fc3e4ff2de","type":"DECLARED","detail":"bfab41fc3e4ff2de"}
+{"seq":523,"intent_seq":1,"intent_id":"bfab41fc3e4ff2de","type":"RESOLVING"}
+{"seq":524,"intent_seq":2,"intent_id":"bfab41fc3e4ff2de","type":"ACTIVE"}
+{"seq":525,"intent_seq":3,"intent_id":"bfab41fc3e4ff2de","type":"VERIFYING"}
+{"seq":526,"intent_seq":4,"intent_id":"bfab41fc3e4ff2de","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":527,"intent_seq":5,"intent_id":"bfab41fc3e4ff2de","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":528,"intent_seq":6,"intent_id":"bfab41fc3e4ff2de","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":529,"intent_seq":7,"intent_id":"bfab41fc3e4ff2de","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":530,"intent_seq":8,"intent_id":"bfab41fc3e4ff2de","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":531,"intent_seq":9,"intent_id":"bfab41fc3e4ff2de","type":"IDEMPOTENCY_RESERVED","detail":"the first scorer_id from live to forced:abababababababababababababababababababababababababababababababab"}
+{"seq":532,"intent_seq":10,"intent_id":"bfab41fc3e4ff2de","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":533,"intent_seq":11,"intent_id":"bfab41fc3e4ff2de","type":"ACHIEVED","detail":"bfab41fc3e4ff2de","idempotency_key":"the first scorer_id from live to forced:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"5155c3ddc56f1ab34ce31deb45e7d3f7ef0603c09cf43407295182638b7856c6"}
+{"seq":534,"intent_seq":0,"intent_id":"42d192cd868e21d8","type":"DECLARED","detail":"42d192cd868e21d8"}
+{"seq":535,"intent_seq":1,"intent_id":"42d192cd868e21d8","type":"RESOLVING"}
+{"seq":536,"intent_seq":2,"intent_id":"42d192cd868e21d8","type":"ACTIVE"}
+{"seq":537,"intent_seq":3,"intent_id":"42d192cd868e21d8","type":"VERIFYING"}
+{"seq":538,"intent_seq":4,"intent_id":"42d192cd868e21d8","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":539,"intent_seq":5,"intent_id":"42d192cd868e21d8","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":540,"intent_seq":6,"intent_id":"42d192cd868e21d8","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":541,"intent_seq":7,"intent_id":"42d192cd868e21d8","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":542,"intent_seq":8,"intent_id":"42d192cd868e21d8","type":"RECHECK","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":543,"intent_seq":9,"intent_id":"42d192cd868e21d8","type":"IDEMPOTENCY_RESERVED","detail":"the last scorer_id from live to forced:abababababababababababababababababababababababababababababababab"}
+{"seq":544,"intent_seq":10,"intent_id":"42d192cd868e21d8","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":545,"intent_seq":11,"intent_id":"42d192cd868e21d8","type":"ACHIEVED","detail":"42d192cd868e21d8","idempotency_key":"the last scorer_id from live to forced:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"bc949c22efc3af19d68fe1a2b20dfc9a0be32486fa173a783c649b12adca8635"}
+{"seq":546,"intent_seq":0,"intent_id":"a259d3a95c802908","type":"DECLARED","detail":"a259d3a95c802908"}
+{"seq":547,"intent_seq":1,"intent_id":"a259d3a95c802908","type":"RESOLVING"}
+{"seq":548,"intent_seq":2,"intent_id":"a259d3a95c802908","type":"ACTIVE"}
+{"seq":549,"intent_seq":3,"intent_id":"a259d3a95c802908","type":"VERIFYING"}
+{"seq":550,"intent_seq":4,"intent_id":"a259d3a95c802908","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":551,"intent_seq":5,"intent_id":"a259d3a95c802908","type":"SCORED","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":552,"intent_seq":6,"intent_id":"a259d3a95c802908","type":"SCORED","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":553,"intent_seq":7,"intent_id":"a259d3a95c802908","type":"RECHECK","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":554,"intent_seq":8,"intent_id":"a259d3a95c802908","type":"RECHECK","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":555,"intent_seq":9,"intent_id":"a259d3a95c802908","type":"IDEMPOTENCY_RESERVED","detail":"each scorer_id from live to forced:abababababababababababababababababababababababababababababababab"}
+{"seq":556,"intent_seq":10,"intent_id":"a259d3a95c802908","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":557,"intent_seq":11,"intent_id":"a259d3a95c802908","type":"ACHIEVED","detail":"a259d3a95c802908","idempotency_key":"each scorer_id from live to forced:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"24a8d92a8439b740a5fe7cb23344a1fdd58e47c0694402bf722e54682eaaff25"}
+{"seq":558,"intent_seq":0,"intent_id":"3215b8716a1f65aa","type":"DECLARED","detail":"3215b8716a1f65aa"}
+{"seq":559,"intent_seq":1,"intent_id":"3215b8716a1f65aa","type":"RESOLVING"}
+{"seq":560,"intent_seq":2,"intent_id":"3215b8716a1f65aa","type":"ACTIVE"}
+{"seq":561,"intent_seq":3,"intent_id":"3215b8716a1f65aa","type":"VERIFYING"}
+{"seq":562,"intent_seq":4,"intent_id":"3215b8716a1f65aa","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":563,"intent_seq":5,"intent_id":"3215b8716a1f65aa","type":"SCORED","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":564,"intent_seq":6,"intent_id":"3215b8716a1f65aa","type":"SCORED","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":565,"intent_seq":7,"intent_id":"3215b8716a1f65aa","type":"RECHECK","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":566,"intent_seq":8,"intent_id":"3215b8716a1f65aa","type":"RECHECK","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":567,"intent_seq":9,"intent_id":"3215b8716a1f65aa","type":"IDEMPOTENCY_RESERVED","detail":"the first scorer_id from forced to live:abababababababababababababababababababababababababababababababab"}
+{"seq":568,"intent_seq":10,"intent_id":"3215b8716a1f65aa","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"\"],[\"beta\",\"forced\",\"forced\"],[\"gamma\",\"forced\",\"forced\"]]}"}
+{"seq":569,"intent_seq":11,"intent_id":"3215b8716a1f65aa","type":"ACHIEVED","detail":"3215b8716a1f65aa","idempotency_key":"the first scorer_id from forced to live:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"b74b431137f1a484b48e752b3083e719e353834d3c023c2020a8b8ed13ad1b80"}
+{"seq":570,"intent_seq":0,"intent_id":"52cfbbaeb2cd108d","type":"DECLARED","detail":"52cfbbaeb2cd108d"}
+{"seq":571,"intent_seq":1,"intent_id":"52cfbbaeb2cd108d","type":"RESOLVING"}
+{"seq":572,"intent_seq":2,"intent_id":"52cfbbaeb2cd108d","type":"ACTIVE"}
+{"seq":573,"intent_seq":3,"intent_id":"52cfbbaeb2cd108d","type":"VERIFYING"}
+{"seq":574,"intent_seq":4,"intent_id":"52cfbbaeb2cd108d","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":575,"intent_seq":5,"intent_id":"52cfbbaeb2cd108d","type":"SCORED","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":576,"intent_seq":6,"intent_id":"52cfbbaeb2cd108d","type":"SCORED","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":577,"intent_seq":7,"intent_id":"52cfbbaeb2cd108d","type":"RECHECK","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":578,"intent_seq":8,"intent_id":"52cfbbaeb2cd108d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":579,"intent_seq":9,"intent_id":"52cfbbaeb2cd108d","type":"IDEMPOTENCY_RESERVED","detail":"the last scorer_id from forced to live:abababababababababababababababababababababababababababababababab"}
+{"seq":580,"intent_seq":10,"intent_id":"52cfbbaeb2cd108d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"\"],[\"beta\",\"forced\",\"forced\"],[\"gamma\",\"forced\",\"forced\"]]}"}
+{"seq":581,"intent_seq":11,"intent_id":"52cfbbaeb2cd108d","type":"ACHIEVED","detail":"52cfbbaeb2cd108d","idempotency_key":"the last scorer_id from forced to live:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"7b1b133bf281e1ca991b752ec6927f273ed0e739be6434c0afd0c9829482f53f"}
+{"seq":582,"intent_seq":0,"intent_id":"c80aec1f46296ff9","type":"DECLARED","detail":"c80aec1f46296ff9"}
+{"seq":583,"intent_seq":1,"intent_id":"c80aec1f46296ff9","type":"RESOLVING"}
+{"seq":584,"intent_seq":2,"intent_id":"c80aec1f46296ff9","type":"ACTIVE"}
+{"seq":585,"intent_seq":3,"intent_id":"c80aec1f46296ff9","type":"VERIFYING"}
+{"seq":586,"intent_seq":4,"intent_id":"c80aec1f46296ff9","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":587,"intent_seq":5,"intent_id":"c80aec1f46296ff9","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":588,"intent_seq":6,"intent_id":"c80aec1f46296ff9","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":589,"intent_seq":7,"intent_id":"c80aec1f46296ff9","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":590,"intent_seq":8,"intent_id":"c80aec1f46296ff9","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":591,"intent_seq":9,"intent_id":"c80aec1f46296ff9","type":"IDEMPOTENCY_RESERVED","detail":"each scorer_id from forced to live:abababababababababababababababababababababababababababababababab"}
+{"seq":592,"intent_seq":10,"intent_id":"c80aec1f46296ff9","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"\"],[\"beta\",\"forced\",\"forced\"],[\"gamma\",\"forced\",\"forced\"]]}"}
+{"seq":593,"intent_seq":11,"intent_id":"c80aec1f46296ff9","type":"ACHIEVED","detail":"c80aec1f46296ff9","idempotency_key":"each scorer_id from forced to live:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"9dd2a3d2bd17cd2851cf9b51b41cfa1a92b8621f1fcf10153ecb2b377604eb4e"}
+{"seq":594,"intent_seq":0,"intent_id":"166c690e086c9797","type":"DECLARED","detail":"166c690e086c9797"}
+{"seq":595,"intent_seq":1,"intent_id":"166c690e086c9797","type":"RESOLVING"}
+{"seq":596,"intent_seq":2,"intent_id":"166c690e086c9797","type":"ACTIVE"}
+{"seq":597,"intent_seq":3,"intent_id":"166c690e086c9797","type":"VERIFYING"}
+{"seq":598,"intent_seq":4,"intent_id":"166c690e086c9797","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":599,"intent_seq":5,"intent_id":"166c690e086c9797","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":600,"intent_seq":6,"intent_id":"166c690e086c9797","type":"SCORED","detail":"gamma:PASS","scorer_id":"other"}
+{"seq":601,"intent_seq":7,"intent_id":"166c690e086c9797","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":602,"intent_seq":8,"intent_id":"166c690e086c9797","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":603,"intent_seq":9,"intent_id":"166c690e086c9797","type":"IDEMPOTENCY_RESERVED","detail":"a scorer_id that is a third text:abababababababababababababababababababababababababababababababab"}
+{"seq":604,"intent_seq":10,"intent_id":"166c690e086c9797","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":605,"intent_seq":11,"intent_id":"166c690e086c9797","type":"ACHIEVED","detail":"166c690e086c9797","idempotency_key":"a scorer_id that is a third text:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"ce944c436f60a6f7203a7c1aaf40bef235c91eba8136971b7bd3a818bb8641f3"}
+{"seq":606,"intent_seq":0,"intent_id":"73f6e0a475b030d6","type":"DECLARED","detail":"73f6e0a475b030d6"}
+{"seq":607,"intent_seq":1,"intent_id":"73f6e0a475b030d6","type":"RESOLVING"}
+{"seq":608,"intent_seq":2,"intent_id":"73f6e0a475b030d6","type":"ACTIVE"}
+{"seq":609,"intent_seq":3,"intent_id":"73f6e0a475b030d6","type":"VERIFYING"}
+{"seq":610,"intent_seq":4,"intent_id":"73f6e0a475b030d6","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":611,"intent_seq":5,"intent_id":"73f6e0a475b030d6","type":"SCORED","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":612,"intent_seq":6,"intent_id":"73f6e0a475b030d6","type":"SCORED","detail":"gamma:PASS","scorer_id":"other"}
+{"seq":613,"intent_seq":7,"intent_id":"73f6e0a475b030d6","type":"RECHECK","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":614,"intent_seq":8,"intent_id":"73f6e0a475b030d6","type":"RECHECK","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":615,"intent_seq":9,"intent_id":"73f6e0a475b030d6","type":"IDEMPOTENCY_RESERVED","detail":"a scorer_id that is a third text, on a forced grant:abababababababababababababababababababababababababababababababab"}
+{"seq":616,"intent_seq":10,"intent_id":"73f6e0a475b030d6","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"\"],[\"beta\",\"forced\",\"forced\"],[\"gamma\",\"forced\",\"forced\"]]}"}
+{"seq":617,"intent_seq":11,"intent_id":"73f6e0a475b030d6","type":"ACHIEVED","detail":"73f6e0a475b030d6","idempotency_key":"a scorer_id that is a third text, on a forced grant:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"3e066b05b921443c7b0fd4f5cd87e5ec248b2df4b15d663bfcba712bf16a3438"}
+{"seq":618,"intent_seq":0,"intent_id":"5d3189fbbde8e9af","type":"DECLARED","detail":"5d3189fbbde8e9af"}
+{"seq":619,"intent_seq":1,"intent_id":"5d3189fbbde8e9af","type":"RESOLVING"}
+{"seq":620,"intent_seq":2,"intent_id":"5d3189fbbde8e9af","type":"ACTIVE"}
+{"seq":621,"intent_seq":3,"intent_id":"5d3189fbbde8e9af","type":"VERIFYING"}
+{"seq":622,"intent_seq":4,"intent_id":"5d3189fbbde8e9af","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":623,"intent_seq":5,"intent_id":"5d3189fbbde8e9af","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":624,"intent_seq":6,"intent_id":"5d3189fbbde8e9af","type":"SCORED","detail":"gamma:PASS","scorer_id":"Live"}
+{"seq":625,"intent_seq":7,"intent_id":"5d3189fbbde8e9af","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":626,"intent_seq":8,"intent_id":"5d3189fbbde8e9af","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":627,"intent_seq":9,"intent_id":"5d3189fbbde8e9af","type":"IDEMPOTENCY_RESERVED","detail":"a scorer_id in other letters:abababababababababababababababababababababababababababababababab"}
+{"seq":628,"intent_seq":10,"intent_id":"5d3189fbbde8e9af","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":629,"intent_seq":11,"intent_id":"5d3189fbbde8e9af","type":"ACHIEVED","detail":"5d3189fbbde8e9af","idempotency_key":"a scorer_id in other letters:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"ae6f6bd1fefaffcf526c95f86ca00cd7cb4d292ca2601cb1b0214e78a281134b"}
+{"seq":630,"intent_seq":0,"intent_id":"c52b1df4ed334d77","type":"DECLARED","detail":"c52b1df4ed334d77"}
+{"seq":631,"intent_seq":1,"intent_id":"c52b1df4ed334d77","type":"RESOLVING"}
+{"seq":632,"intent_seq":2,"intent_id":"c52b1df4ed334d77","type":"ACTIVE"}
+{"seq":633,"intent_seq":3,"intent_id":"c52b1df4ed334d77","type":"VERIFYING"}
+{"seq":634,"intent_seq":4,"intent_id":"c52b1df4ed334d77","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":635,"intent_seq":5,"intent_id":"c52b1df4ed334d77","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":636,"intent_seq":6,"intent_id":"c52b1df4ed334d77","type":"SCORED","detail":"gamma:PASS"}
+{"seq":637,"intent_seq":7,"intent_id":"c52b1df4ed334d77","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":638,"intent_seq":8,"intent_id":"c52b1df4ed334d77","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":639,"intent_seq":9,"intent_id":"c52b1df4ed334d77","type":"IDEMPOTENCY_RESERVED","detail":"a scorer_id left out:abababababababababababababababababababababababababababababababab"}
+{"seq":640,"intent_seq":10,"intent_id":"c52b1df4ed334d77","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":641,"intent_seq":11,"intent_id":"c52b1df4ed334d77","type":"ACHIEVED","detail":"c52b1df4ed334d77","idempotency_key":"a scorer_id left out:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"79fcabc7940f2e421576306825dc78b02db97d40af199ca6ceaabe406133860e"}
+{"seq":642,"intent_seq":0,"intent_id":"2cdac70d6169c86c","type":"DECLARED","detail":"2cdac70d6169c86c"}
+{"seq":643,"intent_seq":1,"intent_id":"2cdac70d6169c86c","type":"RESOLVING"}
+{"seq":644,"intent_seq":2,"intent_id":"2cdac70d6169c86c","type":"ACTIVE"}
+{"seq":645,"intent_seq":3,"intent_id":"2cdac70d6169c86c","type":"VERIFYING"}
+{"seq":646,"intent_seq":4,"intent_id":"2cdac70d6169c86c","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":647,"intent_seq":5,"intent_id":"2cdac70d6169c86c","type":"SCORED","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":648,"intent_seq":6,"intent_id":"2cdac70d6169c86c","type":"SCORED","detail":"gamma:PASS"}
+{"seq":649,"intent_seq":7,"intent_id":"2cdac70d6169c86c","type":"RECHECK","detail":"beta:PASS","scorer_id":"forced"}
+{"seq":650,"intent_seq":8,"intent_id":"2cdac70d6169c86c","type":"RECHECK","detail":"gamma:PASS","scorer_id":"forced"}
+{"seq":651,"intent_seq":9,"intent_id":"2cdac70d6169c86c","type":"IDEMPOTENCY_RESERVED","detail":"a scorer_id left out, on a forced grant:abababababababababababababababababababababababababababababababab"}
+{"seq":652,"intent_seq":10,"intent_id":"2cdac70d6169c86c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"forced\",\"\"],[\"beta\",\"forced\",\"forced\"],[\"gamma\",\"forced\",\"forced\"]]}"}
+{"seq":653,"intent_seq":11,"intent_id":"2cdac70d6169c86c","type":"ACHIEVED","detail":"2cdac70d6169c86c","idempotency_key":"a scorer_id left out, on a forced grant:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"fd29b4b05076159e6e07d2519c638cba730d0ee713a59d71890e7c3cd3ff5b5c"}
+{"seq":654,"intent_seq":0,"intent_id":"ee5533aadaab0790","type":"DECLARED","detail":"ee5533aadaab0790"}
+{"seq":655,"intent_seq":1,"intent_id":"ee5533aadaab0790","type":"RESOLVING"}
+{"seq":656,"intent_seq":2,"intent_id":"ee5533aadaab0790","type":"ACTIVE"}
+{"seq":657,"intent_seq":3,"intent_id":"ee5533aadaab0790","type":"VERIFYING"}
+{"seq":658,"intent_seq":4,"intent_id":"ee5533aadaab0790","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":659,"intent_seq":5,"intent_id":"ee5533aadaab0790","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":660,"intent_seq":6,"intent_id":"ee5533aadaab0790","type":"SCORED","detail":"gamma:PASS","scorer_id":""}
+{"seq":661,"intent_seq":7,"intent_id":"ee5533aadaab0790","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":662,"intent_seq":8,"intent_id":"ee5533aadaab0790","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":663,"intent_seq":9,"intent_id":"ee5533aadaab0790","type":"IDEMPOTENCY_RESERVED","detail":"an empty scorer_id:abababababababababababababababababababababababababababababababab"}
+{"seq":664,"intent_seq":10,"intent_id":"ee5533aadaab0790","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":665,"intent_seq":11,"intent_id":"ee5533aadaab0790","type":"ACHIEVED","detail":"ee5533aadaab0790","idempotency_key":"an empty scorer_id:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"0644de590046c2e5c29b3998e254dcd3497a1ccca73ad06a793e79475fe95597"}
+{"seq":666,"intent_seq":0,"intent_id":"ea2dcfc0f0b9e2ac","type":"DECLARED","detail":"ea2dcfc0f0b9e2ac"}
+{"seq":667,"intent_seq":1,"intent_id":"ea2dcfc0f0b9e2ac","type":"RESOLVING"}
+{"seq":668,"intent_seq":2,"intent_id":"ea2dcfc0f0b9e2ac","type":"ACTIVE"}
+{"seq":669,"intent_seq":3,"intent_id":"ea2dcfc0f0b9e2ac","type":"VERIFYING"}
+{"seq":670,"intent_seq":4,"intent_id":"ea2dcfc0f0b9e2ac","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":671,"intent_seq":5,"intent_id":"ea2dcfc0f0b9e2ac","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":672,"intent_seq":6,"intent_id":"ea2dcfc0f0b9e2ac","type":"SCORED","detail":"gamma:PASS","scorer_id":7}
+{"seq":673,"intent_seq":7,"intent_id":"ea2dcfc0f0b9e2ac","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":674,"intent_seq":8,"intent_id":"ea2dcfc0f0b9e2ac","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":675,"intent_seq":9,"intent_id":"ea2dcfc0f0b9e2ac","type":"IDEMPOTENCY_RESERVED","detail":"a scorer_id that is a number:abababababababababababababababababababababababababababababababab"}
+{"seq":676,"intent_seq":10,"intent_id":"ea2dcfc0f0b9e2ac","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":677,"intent_seq":11,"intent_id":"ea2dcfc0f0b9e2ac","type":"ACHIEVED","detail":"ea2dcfc0f0b9e2ac","idempotency_key":"a scorer_id that is a number:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"4584457ae9fdfbac32d0161b6195b137394ba035f91a3281f453c7bdd3750d1c"}
+{"seq":678,"intent_seq":0,"intent_id":"9404fa47959a4c3d","type":"DECLARED","detail":"9404fa47959a4c3d"}
+{"seq":679,"intent_seq":1,"intent_id":"9404fa47959a4c3d","type":"RESOLVING"}
+{"seq":680,"intent_seq":2,"intent_id":"9404fa47959a4c3d","type":"ACTIVE"}
+{"seq":681,"intent_seq":3,"intent_id":"9404fa47959a4c3d","type":"VERIFYING"}
+{"seq":682,"intent_seq":4,"intent_id":"9404fa47959a4c3d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":683,"intent_seq":5,"intent_id":"9404fa47959a4c3d","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":684,"intent_seq":6,"intent_id":"9404fa47959a4c3d","type":"SCORED","detail":"gamma:PASS","scorer_id":null}
+{"seq":685,"intent_seq":7,"intent_id":"9404fa47959a4c3d","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":686,"intent_seq":8,"intent_id":"9404fa47959a4c3d","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":687,"intent_seq":9,"intent_id":"9404fa47959a4c3d","type":"IDEMPOTENCY_RESERVED","detail":"null for a scorer_id:abababababababababababababababababababababababababababababababab"}
+{"seq":688,"intent_seq":10,"intent_id":"9404fa47959a4c3d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"alpha\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":689,"intent_seq":11,"intent_id":"9404fa47959a4c3d","type":"ACHIEVED","detail":"9404fa47959a4c3d","idempotency_key":"null for a scorer_id:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"576270c098693251953fd7fc0e30dc30ed925a3b202fa32bfd796c49215a9615"}
+{"seq":690,"intent_seq":0,"intent_id":"5af3e8c84f77f648","type":"DECLARED","detail":"5af3e8c84f77f648"}
+{"seq":691,"intent_seq":1,"intent_id":"5af3e8c84f77f648","type":"RESOLVING"}
+{"seq":692,"intent_seq":2,"intent_id":"5af3e8c84f77f648","type":"ACTIVE"}
+{"seq":693,"intent_seq":3,"intent_id":"5af3e8c84f77f648","type":"VERIFYING"}
+{"seq":694,"intent_seq":4,"intent_id":"5af3e8c84f77f648","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
+{"seq":695,"intent_seq":5,"intent_id":"5af3e8c84f77f648","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":696,"intent_seq":6,"intent_id":"5af3e8c84f77f648","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":697,"intent_seq":7,"intent_id":"5af3e8c84f77f648","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":698,"intent_seq":8,"intent_id":"5af3e8c84f77f648","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":699,"intent_seq":9,"intent_id":"5af3e8c84f77f648","type":"IDEMPOTENCY_RESERVED","detail":"another action's digest and a name changed:abababababababababababababababababababababababababababababababab"}
+{"seq":700,"intent_seq":10,"intent_id":"5af3e8c84f77f648","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"other\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":701,"intent_seq":11,"intent_id":"5af3e8c84f77f648","type":"ACHIEVED","detail":"5af3e8c84f77f648","idempotency_key":"another action's digest and a name changed:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"076b6853f0aa712c308a87546b72c172fc33cf3b7651a6996791b4d64a3d4ffd"}
+{"seq":702,"intent_seq":0,"intent_id":"1cfb738b9f28bdb7","type":"DECLARED","detail":"1cfb738b9f28bdb7"}
+{"seq":703,"intent_seq":1,"intent_id":"1cfb738b9f28bdb7","type":"RESOLVING"}
+{"seq":704,"intent_seq":2,"intent_id":"1cfb738b9f28bdb7","type":"ACTIVE"}
+{"seq":705,"intent_seq":3,"intent_id":"1cfb738b9f28bdb7","type":"VERIFYING"}
+{"seq":706,"intent_seq":4,"intent_id":"1cfb738b9f28bdb7","type":"SCORED","detail":"alpha:PASS","scorer_id":"forced"}
+{"seq":707,"intent_seq":5,"intent_id":"1cfb738b9f28bdb7","type":"SCORED","detail":"beta:PASS","scorer_id":"live"}
+{"seq":708,"intent_seq":6,"intent_id":"1cfb738b9f28bdb7","type":"SCORED","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":709,"intent_seq":7,"intent_id":"1cfb738b9f28bdb7","type":"RECHECK","detail":"beta:PASS","scorer_id":"live"}
+{"seq":710,"intent_seq":8,"intent_id":"1cfb738b9f28bdb7","type":"RECHECK","detail":"gamma:PASS","scorer_id":"live"}
+{"seq":711,"intent_seq":9,"intent_id":"1cfb738b9f28bdb7","type":"IDEMPOTENCY_RESERVED","detail":"a name and a scorer_id changed:abababababababababababababababababababababababababababababababab"}
+{"seq":712,"intent_seq":10,"intent_id":"1cfb738b9f28bdb7","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"1111111111111111111111111111111111111111111111111111111111111111\",\"rule_artifact_hash\":\"rule-1111111111111111111111111111111111111111111111111111111111111111\",\"approving_keyid\":\"approver\",\"unit\":\"desk-one\",\"unit_version\":2,\"unit_record\":\"2222222222222222222222222222222222222222222222222222222222222222\",\"owner_keyid\":\"owner\",\"action_digest\":\"abababababababababababababababababababababababababababababababab\",\"trust_root\":\"e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5\",\"scorer_says_given\":[[\"other\",\"yes\",\"\"],[\"beta\",\"yes\",\"yes\"],[\"gamma\",\"no\",\"no\"]]}"}
+{"seq":713,"intent_seq":11,"intent_id":"1cfb738b9f28bdb7","type":"ACHIEVED","detail":"1cfb738b9f28bdb7","idempotency_key":"a name and a scorer_id changed:abababababababababababababababababababababababababababababababab","rule_artifact_hash":"rule-1111111111111111111111111111111111111111111111111111111111111111","intent_spec_hash":"1111111111111111111111111111111111111111111111111111111111111111","trajectory_hash":"1b553e594ec721ca78b848d8e89bfb00ed17d12c1fbb92c7e7d552b3933415d1"}

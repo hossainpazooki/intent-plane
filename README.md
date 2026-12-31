@@ -36,14 +36,14 @@ intent 791d7be16122ae27 VERIFIED
 intent f40336d4a0dd3cb0 VERIFIED
 intent 79bd54475d38a50b VERIFIED
 intent 57f16447940b9311 VERIFIED
-intent 8ae053b840f2ce5e VERIFIED grant:bound
-intent 74fc7a3078b71c2a VERIFIED grant:bound-action
+intent 8ae053b840f2ce5e VERIFIED grant:bound scorer-says:nothing
+intent 74fc7a3078b71c2a VERIFIED grant:bound-action scorer-says:nothing
 RESULT: REFUTED intents=8 verified=7 refuted=1 unverifiable=0
 ```
 
 The unchanged file, `events-good.jsonl`, gives `RESULT: VERIFIED`.
 
-`grant:bound` marks an approval whose hash also covers the policy's hash, the id of the key that signed the policy, a rule hash if the declarant gave one and, for a policy in a [unit](#unit-records), the address of its unit record. `grant:bound-action` adds a digest of the action, as the declarant gave it. The gate does not check the rule hash or compare the digest with the action.
+`grant:bound` marks an approval whose hash also covers the policy's hash, the id of the key that signed the policy, a rule hash if the declarant gave one and, for a policy in a [unit](#unit-records), the address of its unit record. `grant:bound-action` adds a digest of the action, as the declarant gave it. The gate does not check the rule hash or compare the digest with the action. Where a `scorer-says` word stands behind it, the hash also covers a digest of the gate's trust root, and for each criterion what the scorer said of whether it gave the action's bytes to the code that answered. `scorer-says:given` stands where it said so for all of them; `CONTRACT.md` §9.1 lists the other words. This is the scorer's word, and `given` does not mean that the code read the bytes.
 
 ### Limits of verification
 
@@ -52,7 +52,7 @@ The verifier detects a changed event when its hash no longer matches. It also re
 - Someone rewrites the feed along with its hashes.
 - Someone removes decisions from the end of the feed.
 - Someone moves a whole decision, or removes one from the middle, and numbers the lines anew. No hash covers `seq`, a line's number.
-- Someone changes the text of `scorer_id`, the label that says whether scores were forced.
+- Someone changes the text of `scorer_id`, the label that says whether scores were forced, on a refusal, a shadow run or an approval without a `scorer-says` word. On an approval with one the verifier refutes it.
 - Someone changes the policy hash on an older approval, whose decision hash did not cover it. The verifier marks such approvals `grant:unbound`.
 
 ## When the gate refuses a request
@@ -92,7 +92,7 @@ The Python client and adapters are not published as a package. Copy the `declara
 ### Limits of the adapters
 
 - **Which LangChain tools work.** Only tools with a pydantic argument schema and a body that works, sync or async, and not all of those; `CONTRACT.md` §2.7 lists the exceptions. Tools from an MCP server through LangChain's MCP adapter and the tools that neuro-san makes itself do not work: `gate_tool` refuses them. A neuro-san tool that you write yourself can be [gated from inside](docs/integration.md#neuro-san-gate-a-coded-tool), if each request brings an ID for its operation. A tool whose body always fails can be approved, and then fails.
-- **What a criterion can check.** For LangChain tools, and neuro-san tools gated from inside, the code behind a criterion can read a call's arguments, if you [switch it on](docs/integration.md#rules-on-a-calls-arguments). Whether it checks them is up to that code and your policy. The same holds for [what a report or a CDM step says](docs/integration.md#rules-on-what-a-report-says); the gate does not know what was sent afterwards, and the receipt does not show that a rule could read it. With the Go or Python client you can hand the bytes over yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check) does.
+- **What a criterion can check.** For LangChain tools, and neuro-san tools gated from inside, the code behind a criterion can read a call's arguments, if you [switch it on](docs/integration.md#rules-on-a-calls-arguments). Whether it checks them is up to that code and your policy. The same holds for [what a report or a CDM step says](docs/integration.md#rules-on-what-a-report-says); the gate does not know what was sent afterwards, and the approval record shows only whether the scorer says that it gave the code a text. With the Go or Python client you can hand the bytes over yourself, as the [two-firm demo](https://github.com/hossainpazooki/cross-firm-mandate-check) does.
 - **Whoever can read the feed can test guesses.** The feed holds the keys of approved and shadow calls. The adapters end a key in a plain hash of the call's arguments or of the report's identifiers, so simple values can be found by trying. Reading the feed needs no authentication.
 
 ## Status

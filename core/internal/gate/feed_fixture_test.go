@@ -9,6 +9,9 @@ package gate
 //
 //	INTENT_FEED_FIXTURE_WRITE=1 go test ./core/internal/gate -run FeedFixture
 //
+// Three feeds are not made here and stay as they are: events-before-binding.jsonl
+// and events-binding-version-1.jsonl, from earlier gates, and events-odd-text.jsonl.
+//
 // Scenario names are NEUTRAL exemplars (§9.1: no neutrality exemption needed).
 
 import (
@@ -25,6 +28,7 @@ import (
 	"github.com/hossainpazooki/intent-plane/core/internal/idempotency"
 	"github.com/hossainpazooki/intent-plane/core/internal/intent"
 	"github.com/hossainpazooki/intent-plane/core/internal/scoring"
+	"github.com/hossainpazooki/intent-plane/plane"
 )
 
 // driveFixtureScenarios runs one intent per terminal class — ACHIEVED,
@@ -43,7 +47,7 @@ func driveFixtureScenarios(t *testing.T, dir string) {
 	fs := newScorer()
 	fs.Results[scoring.ScoreKey{Criterion: "fail-alpha", Phase: intent.Declaration}] = scoring.Fail
 	fs.Results[scoring.ScoreKey{Criterion: "drift-gamma", Phase: intent.Dispatch}] = scoring.Fail
-	g := New(fs, feed, idempotency.NewStore(), WithScorerID("live"))
+	g := New(fs, feed, idempotency.NewStore())
 
 	shadow := mkIntent("fixture-shadow", "key-shadow", "hash-shadow", crit("alpha", intent.Stable))
 	shadow.Spec.Posture = intent.PostureShadow
@@ -79,6 +83,18 @@ func TestFeedFixtureMatchesGate(t *testing.T) {
 	matchFixture(t, "events-tampered.jsonl", bytes.Replace(produced, []byte("alpha:PASS"), []byte("alpha:PAST"), 1))
 	matchFixture(t, "events-binding-faults.jsonl", faultyFeed(t))
 	matchFixture(t, "events-member-names.jsonl", memberNamesFeed(t))
+	matchFixture(t, "events-scorer-says.jsonl", saysFeed(t, saysGrants))
+	matchFixture(t, "events-scorer-says-faults.jsonl", saysFeed(t, saysFaults))
+}
+
+// The three feeds that are not made here have to be there too: the verifiers' tests
+// skip one that is missing.
+func TestFeedFixturesNotMadeHereAreThere(t *testing.T) {
+	for _, name := range []string{"before-binding", "binding-version-1", "odd-text"} {
+		if _, err := os.Stat(filepath.Join("..", "..", "contract", "feed", "events-"+name+".jsonl")); err != nil {
+			t.Error(err)
+		}
+	}
 }
 
 // matchFixture compares one frozen feed with what the gate gives now.
@@ -107,8 +123,9 @@ func matchFixture(t *testing.T, name string, produced []byte) {
 }
 
 // bindingFaults are the ways a grant's records can disagree with each other or
-// leave the form of §2.3, each done to a real grant of its own. The reports'
-// lines stand in this order.
+// leave the form of §2.3, each done to a real grant of its own, with BOUND in
+// version 1. The reports' lines stand in this order. What version 2 adds is in
+// saysFaults.
 var bindingFaults = []struct {
 	name string
 	do   func(recs []durable.Record) []durable.Record
@@ -184,8 +201,8 @@ var bindingFaults = []struct {
 		recs[len(recs)-2].Detail = ""
 		return recs
 	}},
-	{"another binding version", inBound(`"binding_version":1`, `"binding_version":2`)},
-	{"another version with a leading zero", inBound(`"binding_version":1`, `"binding_version":02`)},
+	{"another binding version", inBound(`"binding_version":1`, `"binding_version":3`)},
+	{"another version with a leading zero", inBound(`"binding_version":1`, `"binding_version":03`)},
 	{"version 0", inBound(`"binding_version":1`, `"binding_version":0`)},
 	{"BOUND before the reservation", func(recs []durable.Record) []durable.Record {
 		n := len(recs)
@@ -216,42 +233,238 @@ func inBound(old, new string) func([]durable.Record) []durable.Record {
 	}
 }
 
-// faultyFeed lets the gate make one grant for each fault, does the fault, and
-// numbers and hashes the records again: what is left to find is the fault.
+// asVersion1 writes a grant's BOUND as gates did before version 2.
+func asVersion1(recs []durable.Record) []durable.Record {
+	bound := &recs[len(recs)-2].Detail
+	b, err := plane.ParseBinding(*bound)
+	if err != nil {
+		panic(err)
+	}
+	b.Version = 1
+	*bound = b.Text()
+	return recs
+}
+
+// faultyFeed lets the gate make one grant for each fault and does the fault.
 func faultyFeed(t *testing.T) []byte {
 	t.Helper()
-	var out bytes.Buffer
-	seq := 0
+	var out changedFeed
 	for _, f := range bindingFaults {
-		feed, err := durable.Open(t.TempDir())
-		if err != nil {
-			t.Fatal(err)
-		}
 		i := unitIntent("fixture-fault: " + f.name)
 		i.IdempotencyKey = intent.IdempotencyKey(f.name + ":" + i.ActionDigest)
 		i.Resolution.KeyID, i.Resolution.OwnerKeyID, i.RuleArtifactHash = "Zoë \U0001F511", "owner ë", "a \"rule\\ é"
-		mustAuthorize(t, New(newScorer(), feed, idempotency.NewStore(), WithScorerID("live")), i)
-		recs := f.do(feed.ByIntent(i.ID()))
-		if err := feed.Close(); err != nil {
-			t.Fatal(err)
-		}
-
-		log := audit.NewEventLog()
-		for n := range recs {
-			seq++
-			recs[n].GlobalSeq, recs[n].IntentSeq, recs[n].TrajectoryHash = seq, n, ""
-			log.Append(recs[n].Type, recs[n].Detail)
-			if n == len(recs)-1 {
-				recs[n].TrajectoryHash = log.TrajectoryHash()
-			}
-			line, err := json.Marshal(recs[n])
-			if err != nil {
-				t.Fatal(err)
-			}
-			out.Write(append(line, '\n'))
-		}
+		out.add(t, f.do(asVersion1(recordsOf(t, newScorer(), i))))
 	}
 	return out.Bytes()
+}
+
+// recordsOf is what a gate of its own writes for i.
+func recordsOf(t *testing.T, s scoring.Scorer, i intent.Intent) []durable.Record {
+	t.Helper()
+	feed := openFeed(t)
+	mustAuthorize(t, New(s, feed, idempotency.NewStore()), i)
+	return feed.ByIntent(i.ID())
+}
+
+// changedFeed is a feed of runs that were changed. It numbers and hashes their
+// records again: what is left to find is the change.
+type changedFeed struct {
+	bytes.Buffer
+	seq int
+}
+
+func (f *changedFeed) add(t *testing.T, recs []durable.Record) {
+	t.Helper()
+	log := audit.NewEventLog()
+	for n := range recs {
+		f.seq++
+		recs[n].GlobalSeq, recs[n].IntentSeq, recs[n].TrajectoryHash = f.seq, n, ""
+		log.Append(recs[n].Type, recs[n].Detail)
+		if n == len(recs)-1 {
+			recs[n].TrajectoryHash = log.TrajectoryHash()
+		}
+		line, err := json.Marshal(recs[n])
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Write(append(line, '\n'))
+	}
+}
+
+// saysGrant is one grant by what the scorer said of the action's bytes. entries
+// are those of its BOUND: they make its policy too, and a criterion with a second
+// word is volatile.
+type saysGrant struct {
+	name    string
+	entries [][3]string
+	do      func(recs []durable.Record) []durable.Record
+}
+
+var (
+	partGiven = [][3]string{{"alpha", "yes", ""}, {"beta", "yes", "yes"}, {"gamma", "no", "no"}}
+	allForced = [][3]string{{"alpha", "forced", ""}, {"beta", "forced", "forced"}, {"gamma", "forced", "forced"}}
+)
+
+// saysGrants are grants of both versions, with each word that a report has for
+// what the scorer said.
+var saysGrants = []saysGrant{
+	{"version 1", partGiven, asVersion1},
+	{"each yes", [][3]string{{"alpha", "yes", ""}, {"beta", "yes", "yes"}, {"gamma", "yes", "yes"}}, asItIs},
+	{"no beside yes", partGiven, asItIs},
+	{"unsaid beside yes", [][3]string{{"alpha", "unsaid", ""}, {"beta", "yes", "yes"}}, asItIs},
+	{"yes, then no at dispatch", [][3]string{{"alpha", "yes", "no"}}, asItIs},
+	{"each no", [][3]string{{"alpha", "no", ""}, {"beta", "no", "no"}}, asItIs},
+	{"unsaid beside no", [][3]string{{"alpha", "no", ""}, {"beta", "unsaid", "unsaid"}}, asItIs},
+	{"each unsaid", [][3]string{{"alpha", "unsaid", ""}, {"beta", "unsaid", "unsaid"}}, asItIs},
+	{"forced", allForced, asItIs},
+	{"version 1, forced", allForced, asVersion1},
+	{"no digest, each yes", [][3]string{{"alpha", "yes", ""}}, withoutDigest},
+	{"no digest, each no", [][3]string{{"alpha", "no", ""}, {"beta", "no", "no"}}, withoutDigest},
+	{"names outside ASCII, or with the marks of an entry", [][3]string{{"Zoë \U0001F511", "yes", "yes"}, {`a","no",""],["b\`, "yes", ""}}, asItIs},
+}
+
+func asItIs(recs []durable.Record) []durable.Record { return recs }
+
+func withoutDigest(recs []durable.Record) []durable.Record {
+	return inBound(strings.Repeat("ab", 32), "")(recs)
+}
+
+// saysFaults are the ways the two members that version 2 adds, and scorer_id,
+// can leave the form of §2.3 or disagree with the grant's records. The reports'
+// lines stand in this order. The first ones, "none", are to stay without a finding.
+var saysFaults = []saysGrant{
+	{"none: version 2", partGiven, asItIs},
+	{"none: version 1 with a scorer_id changed", partGiven, func(recs []durable.Record) []durable.Record {
+		return label("forced", 0)(asVersion1(recs))
+	}},
+
+	{"an empty trust_root", partGiven, inBound(saysRoot, "")},
+	{"a short trust_root", partGiven, inBound(saysRoot, "e5e5")},
+	{"a trust_root of 65 digits", partGiven, inBound(saysRoot, saysRoot+"e")},
+	{"a trust_root in upper case", partGiven, inBound(saysRoot, strings.ToUpper(saysRoot))},
+	{"a trust_root with a letter that is no digit", partGiven, inBound(saysRoot, strings.Repeat("g5", 32))},
+	{"null for trust_root", partGiven, inBound(`"`+saysRoot+`"`, `null`)},
+	{"trust_root left out", partGiven, inBound(rootMember, "")},
+	{"trust_root twice", partGiven, inBound(rootMember, rootMember+rootMember)},
+	{"trust_root in other letters", partGiven, inBound(`"trust_root"`, `"Trust_Root"`)},
+	{"the two members change places", partGiven, inBound(rootMember+saysMember, saysMember+rootMember)},
+	{"both in version 1", partGiven, inBound(`"binding_version":2`, `"binding_version":1`)},
+	{"none of them in version 2", partGiven, inBound(rootMember+saysMember, "")},
+	{"both in a later version", partGiven, inBound(`"binding_version":2`, `"binding_version":3`)},
+	{"version 2 with a leading zero", partGiven, inBound(`"binding_version":2`, `"binding_version":02`)},
+
+	{"scorer_says_given left out", partGiven, inBound(saysMember, "")},
+	{"null for scorer_says_given", partGiven, inBound(partGivenText, `null`)},
+	{"no entry", partGiven, inBound(partGivenText, `[]`)},
+	{"a member behind the entries", partGiven, inBound(`]]}`, `]],"more":""}`)},
+	{"an entry with two texts", partGiven, inBound(`["alpha","yes",""]`, `["alpha","yes"]`)},
+	{"an entry with four texts", partGiven, inBound(`["alpha","yes",""]`, `["alpha","yes","",""]`)},
+	{"null for an entry", partGiven, inBound(`["alpha","yes",""]`, `null`)},
+	{"null for a second word", partGiven, inBound(`["alpha","yes",""]`, `["alpha","yes",null]`)},
+	{"a space between two entries", partGiven, inBound(`],["beta"`, `], ["beta"`)},
+	{"an empty name", [][3]string{{"", "yes", ""}}, asItIs},
+	{"a name with a colon", [][3]string{{"al:pha", "yes", ""}}, asItIs},
+	{"a name twice", [][3]string{{"alpha", "yes", ""}, {"alpha", "yes", ""}}, asItIs},
+	{"a printable character of a name escaped", partGiven, inBound(`"alpha"`, `"\u0061lpha"`)},
+	{"an empty first word", [][3]string{{"alpha", "", ""}}, asItIs},
+	{"a first word that is none", [][3]string{{"alpha", "maybe", ""}}, asItIs},
+	{"a second word that is none", [][3]string{{"alpha", "yes", "maybe"}}, asItIs},
+	{"a word in other letters", [][3]string{{"alpha", "Yes", ""}}, asItIs},
+	{"forced beside another word", [][3]string{{"alpha", "forced", ""}, {"beta", "yes", "yes"}}, asItIs},
+	{"forced, then another word at dispatch", [][3]string{{"alpha", "forced", "unsaid"}}, asItIs},
+
+	{"a name changed", partGiven, inBound(`"alpha"`, `"other"`)},
+	{"a name in another letter case", partGiven, inBound(`"alpha"`, `"Alpha"`)},
+	{"a name left out", partGiven, inBound(`["alpha","yes",""],`, "")},
+	{"a name added", partGiven, inBound(`["beta"`, `["other","yes",""],["beta"`)},
+	{"a name moved", partGiven, inBound(`["alpha","yes",""],["beta","yes","yes"]`, `["beta","yes","yes"],["alpha","yes",""]`)},
+	{"a second word where none belongs", partGiven, inBound(`["alpha","yes",""]`, `["alpha","yes","yes"]`)},
+	{"a second word left out", partGiven, inBound(`["gamma","no","no"]`, `["gamma","no",""]`)},
+	{"a SCORED record left out", partGiven, func(recs []durable.Record) []durable.Record {
+		return slices.Delete(recs, firstScore, firstScore+1)
+	}},
+	{"a RECHECK record twice", partGiven, func(recs []durable.Record) []durable.Record {
+		return slices.Insert(recs, lastScore, recs[lastScore])
+	}},
+	{"two RECHECK records change places", partGiven, func(recs []durable.Record) []durable.Record {
+		recs[lastScore-1], recs[lastScore] = recs[lastScore], recs[lastScore-1]
+		return recs
+	}},
+	{"a criterion that did not pass", partGiven, func(recs []durable.Record) []durable.Record {
+		recs[firstScore].Detail = "alpha:FAIL"
+		return recs
+	}},
+
+	{"the first scorer_id from live to forced", partGiven, label("forced", 0)},
+	{"the last scorer_id from live to forced", partGiven, label("forced", 4)},
+	{"each scorer_id from live to forced", partGiven, label("forced", 0, 1, 2, 3, 4)},
+	{"the first scorer_id from forced to live", allForced, label("live", 0)},
+	{"the last scorer_id from forced to live", allForced, label("live", 4)},
+	{"each scorer_id from forced to live", allForced, label("live", 0, 1, 2, 3, 4)},
+	{"a scorer_id that is a third text", partGiven, label("other", 2)},
+	{"a scorer_id that is a third text, on a forced grant", allForced, label("other", 2)},
+	{"a scorer_id in other letters", partGiven, label("Live", 2)},
+	{"a scorer_id left out", partGiven, label("", 2)},
+	{"a scorer_id left out, on a forced grant", allForced, label("", 2)},
+	{"an empty scorer_id", partGiven, label("@empty@", 2)},
+	{"a scorer_id that is a number", partGiven, label("@number@", 2)},
+	{"null for a scorer_id", partGiven, label("@null@", 2)},
+
+	// The report has the first of two faults.
+	{"another action's digest and a name changed", partGiven, func(recs []durable.Record) []durable.Record {
+		return inBound(`"alpha"`, `"other"`)(inBound(strings.Repeat("ab", 32), strings.Repeat("cd", 32))(recs))
+	}},
+	{"a name and a scorer_id changed", partGiven, func(recs []durable.Record) []durable.Record {
+		return inBound(`"alpha"`, `"other"`)(label("forced", 0)(recs))
+	}},
+}
+
+// Where a grant of partGiven or allForced has its scores: three SCORED records and
+// behind them two of RECHECK.
+const firstScore, lastScore = 4, 8
+
+// The two members as BOUND has them for partGiven. The digest has letters, for the
+// fault that changes their case.
+const partGivenText = `[["alpha","yes",""],["beta","yes","yes"],["gamma","no","no"]]`
+
+var (
+	saysRoot   = strings.Repeat("e5", 32)
+	rootMember = `,"trust_root":"` + saysRoot + `"`
+	saysMember = `,"scorer_says_given":` + partGivenText
+)
+
+// label changes the scorer_id of these scores, counted from 0; "" leaves it out.
+func label(scorerID string, scores ...int) func([]durable.Record) []durable.Record {
+	return func(recs []durable.Record) []durable.Record {
+		for _, n := range scores {
+			recs[firstScore+n].ScorerID = scorerID
+		}
+		return recs
+	}
+}
+
+// saysFeed lets the gate make each grant and does what its row says to it.
+func saysFeed(t *testing.T, grants []saysGrant) []byte {
+	t.Helper()
+	var out changedFeed
+	for _, g := range grants {
+		i := unitIntent("fixture-says: " + g.name)
+		i.IdempotencyKey = intent.IdempotencyKey(g.name + ":" + i.ActionDigest)
+		i.Resolution.TrustRoot = saysRoot
+		i.Spec.Criteria = nil
+		words := map[string][2]scoring.Given{}
+		for _, e := range g.entries {
+			asked := intent.Stable
+			if e[2] != "" {
+				asked = intent.Volatile
+			}
+			i.Spec.Criteria = append(i.Spec.Criteria, crit(e[0], asked))
+			words[e[0]] = [2]scoring.Given{scoring.Given(e[1]), scoring.Given(e[2])}
+		}
+		out.add(t, g.do(recordsOf(t, says(words), i)))
+	}
+	// A durable.Record leaves an empty scorer_id out and holds nothing but a text.
+	return []byte(strings.NewReplacer(`"@empty@"`, `""`, `"@number@"`, `7`, `"@null@"`, `null`).Replace(out.String()))
 }
 
 // memberNameFault is one way to give a line a second reading (§9.1), done to
@@ -371,7 +584,7 @@ func memberNamesFeed(t *testing.T) []byte {
 			i.Spec.Posture = intent.PostureShadow
 		}
 		feed := openFeed(t)
-		mustAuthorize(t, New(newScorer(), feed, idempotency.NewStore(), WithScorerID("live")), i)
+		mustAuthorize(t, New(newScorer(), feed, idempotency.NewStore()), i)
 
 		var run strings.Builder
 		log, done := audit.NewEventLog(), 0

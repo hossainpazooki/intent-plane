@@ -22,6 +22,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 )
 
 // PayloadType is the DSSE payloadType for an intent-plane spec payload.
@@ -86,6 +88,9 @@ func KeyIDFor(pub ed25519.PublicKey) string {
 // and ONLY this; it holds no signing keys.
 type TrustRoot struct {
 	Keys map[string]ed25519.PublicKey
+	// SHA256 is the digest of the bytes that ParseTrustRoot was given, in lowercase
+	// hex. Every grant names it (CONTRACT.md §2.3).
+	SHA256 string
 }
 
 // trustRootFile is the on-disk shape: {"keys": {"<keyid>": "<b64 pub>"}}.
@@ -93,13 +98,18 @@ type trustRootFile struct {
 	Keys map[string]string `json:"keys"`
 }
 
-// ParseTrustRoot parses the trust-root file bytes.
+// ParseTrustRoot parses the trust-root file bytes. It refuses a file with a
+// second reading (§2.5): a grant names the file by its digest, and whoever looks
+// up a key in it later has to find the one that the gate took.
 func ParseTrustRoot(b []byte) (TrustRoot, error) {
 	var f trustRootFile
 	if err := json.Unmarshal(b, &f); err != nil {
 		return TrustRoot{}, fmt.Errorf("plane: trust root: %w", err)
 	}
-	tr := TrustRoot{Keys: map[string]ed25519.PublicKey{}}
+	if err := oneTrustRoot(b); err != nil {
+		return TrustRoot{}, fmt.Errorf("plane: trust root: %w", err)
+	}
+	tr := TrustRoot{Keys: map[string]ed25519.PublicKey{}, SHA256: SpecHash(b)}
 	for id, b64 := range f.Keys {
 		raw, err := base64.StdEncoding.DecodeString(b64)
 		if err != nil {
@@ -111,6 +121,48 @@ func ParseTrustRoot(b []byte) (TrustRoot, error) {
 		tr.Keys[id] = ed25519.PublicKey(raw)
 	}
 	return tr, nil
+}
+
+// oneTrustRoot refuses a file that is no UTF-8, in which a member stands twice,
+// letter case aside, or "keys" is spelled otherwise: the decoder takes all of these. A key id is any
+// text (§2.6), so it is held to stand there once and to be the same text to another reader.
+func oneTrustRoot(b []byte) error {
+	if !utf8.Valid(b) {
+		return errors.New("not valid UTF-8")
+	}
+	members, _, err := objectMembers(b)
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, m := range members {
+		name := rightName(m.name)
+		if seen[name] {
+			return fmt.Errorf("%q stands twice", name)
+		}
+		seen[name] = true
+		if name != "keys" {
+			continue
+		}
+		if m.name != name {
+			return fmt.Errorf("%q is not %q", m.name, name)
+		}
+		keys, _, err := objectMembers(m.value)
+		if err != nil {
+			return err
+		}
+		ids := map[string]bool{}
+		for _, key := range keys {
+			if ids[key.name] {
+				return fmt.Errorf("the key id %q stands twice", key.name)
+			}
+			if strings.ContainsRune(key.name, utf8.RuneError) { // the decoder makes it of half a surrogate pair
+				return fmt.Errorf("the key id %q holds U+FFFD, or half of a surrogate pair", key.name)
+			}
+			ids[key.name] = true
+		}
+	}
+	return nil
 }
 
 // ErrUnverified is returned when no signature on an envelope verifies against

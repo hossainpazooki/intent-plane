@@ -8,15 +8,18 @@ against deletion is the Go generator test, which fails on absence).
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tracemalloc
+from itertools import zip_longest
 from pathlib import Path
 
 import pytest
 
 from verify import (
     REFUTED,
+    TRACE_TYPES,
     UNVERIFIABLE,
     VERIFIED,
     render,
@@ -61,6 +64,12 @@ def test_fixture_from_before_binding_verifies():
     assert render(rep).encode("utf-8") == _fixture("report-before-binding.txt")
 
 
+def test_fixture_from_before_version_2_verifies():
+    rep = verify(_fixture("events-binding-version-1.jsonl"))
+    assert rep["overall"] == VERIFIED
+    assert render(rep).encode("utf-8") == _fixture("report-binding-version-1.txt")
+
+
 def test_fixture_binding_faults_refute():
     rep = verify(_fixture("events-binding-faults.jsonl"))
     assert rep["overall"] == REFUTED
@@ -77,6 +86,110 @@ def test_fixture_member_names_refute():
     rep = verify(_fixture("events-member-names.jsonl"))
     assert rep["overall"] == REFUTED
     assert render(rep).encode("utf-8") == _fixture("report-member-names.txt")
+
+
+def test_fixture_scorer_says_verifies():
+    rep = verify(_fixture("events-scorer-says.jsonl"))
+    assert rep["overall"] == VERIFIED
+    assert render(rep).encode("utf-8") == _fixture("report-scorer-says.txt")
+
+
+def test_fixture_scorer_says_faults_refute():
+    rep = verify(_fixture("events-scorer-says-faults.jsonl"))
+    assert rep["overall"] == REFUTED
+    assert render(rep).encode("utf-8") == _fixture("report-scorer-says-faults.txt")
+
+
+# The rows that the Go tests have, read out of their file: binding_test.go says what
+# each member is. The runs, the feed and the report are made here a second time.
+GRANT_ROWS = [
+    json.loads(line)
+    for line in (Path(__file__).resolve().parent.parent / "binding_test.go").read_text(encoding="utf-8").split("\n")
+    if line.startswith('{"name":')
+]
+
+
+def _in_full(text: str) -> str:
+    return re.sub("<(..)>", lambda m: m[1] * 32, text.replace("'", '"'))
+
+
+def _run(row: dict, version: int) -> tuple[str, str, list[bytes]]:
+    """One intent: its id, what the report says of it, and its lines without
+    their seq."""
+    assert row.keys() <= GRANT_ROWS[0].keys()
+    row = GRANT_ROWS[0] | row
+    intent_id = f"{row['name']} v{version}"
+    recs = [{"type": "DECLARED", "detail": intent_id}]
+    for kind, details in (("SCORED", row["scored"]), ("RECHECK", row["recheck"])):
+        for detail in details:
+            label = row["but"].get(str(len(recs)), row["label"])
+            recs.append({"type": kind} | ({"detail": detail} if detail else {}) | ({} if label is None else {"scorer_id": label}))
+    key = intent_id + ":" + _in_full(row["digest"])
+    if row["end"] == "ACHIEVED":
+        recs.append({"type": "IDEMPOTENCY_RESERVED", "detail": key})
+    if version > 0:
+        old, new = row["change"]
+        assert old in row["bound"][version], intent_id
+        text = row["bound"][version].replace(old, new, 1)
+        recs.append({"type": "BOUND", "detail": _in_full(text.replace("DIGEST", row["digest"]).replace("SAYS", row["says"]))})
+    recs.append({"type": row["end"], "detail": intent_id})
+    if row["end"] in TRACE_TYPES:
+        recs[-1] |= {"idempotency_key": key, "intent_spec_hash": _in_full("<11>"), "rule_artifact_hash": _in_full("<33>")}
+    recs = [{"intent_id": intent_id, "intent_seq": n} | r for n, r in enumerate(recs)]
+    recs[-1]["trajectory_hash"] = trajectory_hash(recs)
+    lines = [json.dumps(r, ensure_ascii=False).encode() for r in recs]
+    read, stands = row["odd"]
+    if read:
+        lines = [line.replace(read.encode(), bytes.fromhex(stands)) for line in lines]
+    return intent_id, row["want"], lines
+
+
+GRANT_RUNS = [_run(row, version) for row in GRANT_ROWS for version in (GRANT_ROWS[0] | row)["versions"]]
+
+
+def _check_runs(overall: str, runs: list[tuple[str, str, list[bytes]]]) -> None:
+    """The runs in one feed, a record of each in turn, and the report line for
+    line."""
+    lines = [line for turn in zip_longest(*(run[2] for run in runs)) for line in turn if line is not None]
+    feed = b"".join(b'{"seq":%d,%s\n' % (n + 1, line[1:]) for n, line in enumerate(lines))
+    *got, result, behind = render(verify(feed)).split("\n")
+    assert got == ["intent " + intent_id.replace(" ", r"\u0020") + " " + want for intent_id, want, _ in runs]
+    assert result.startswith(f"RESULT: {overall} ") and behind == ""
+
+
+@pytest.mark.parametrize("run", GRANT_RUNS, ids=[run[0] for run in GRANT_RUNS])
+def test_each_grant_by_itself(run):
+    _check_runs(run[1].split(" ")[0], [run])
+
+
+def test_every_grant_in_one_feed():
+    _check_runs(REFUTED, GRANT_RUNS)
+
+
+def test_both_versions_in_one_feed():
+    # Each grant is read by its own version, and one of a later version leaves
+    # the others their lines.
+    by_id = {run[0]: run for run in GRANT_RUNS}
+    known = [by_id[i] for i in (
+        "an old grant v1", "each answer is yes v2", "no beside yes v2", "each answer is no v2", "each answer is unsaid v2",
+        "forced v2", "a shadow run v0", "an old grant, forced v1", "an old grant, a label left out v1",
+    )]
+    _check_runs(VERIFIED, known)
+    _check_runs(UNVERIFIABLE, known + [by_id["version 3 v2"], by_id["an old grant with no digest v1"]])
+    _check_runs(REFUTED, known + [by_id["the last label from live to forced v2"], by_id["an old grant, one label changed v1"]])
+
+
+@pytest.mark.parametrize("last, want", [
+    ("yes", "VERIFIED grant:bound-action scorer-says:given"),
+    ("no", "VERIFIED grant:bound-action scorer-says:part-given"),
+    ("maybe", "REFUTED bound-form"),
+])
+def test_five_hundred_criteria(last, want):
+    # Nothing sets a limit to a policy's criteria.
+    details = [f"criterion {n}:PASS" for n in range(500)]
+    says = ",".join(f"['criterion {n}','yes','{'yes' if n < 499 else last}']" for n in range(500))
+    row = {"name": "five hundred", "says": f"[{says}]", "scored": details, "recheck": details, "want": want}
+    _check_runs(want.split(" ")[0], [_run(row, 2)])
 
 
 def test_member_name_on_a_last_line_without_its_end():
@@ -124,17 +237,23 @@ def test_brackets_in_a_text_are_no_nesting():
     assert behind["feed"][0] == ("feed", UNVERIFIABLE, "unparseable-line:1")
 
 
-@pytest.mark.parametrize("long", ["spec", "rule", "approver", "owner"])
-def test_a_long_text_costs_a_few_copies_of_itself(long):
+@pytest.mark.parametrize("version, long", [
+    *((version, long) for version in (1, 2) for long in ("spec", "rule", "approver", "owner")),
+    (2, "criterion"),
+])
+def test_a_long_text_costs_a_few_copies_of_itself(version, long):
     # The gate sets no limit to a text, and one that it granted has to verify.
-    text, key = {"spec": "s", "rule": "r", "approver": "a", "owner": "o"} | {long: 'a"' * 300_000}, "k"
+    text, key = {"spec": "s", "rule": "r", "approver": "a", "owner": "o", "criterion": "c"} | {long: 'a"' * 300_000}, "k"
     bound = (
-        '{"binding_version":1,"intent_spec_hash":%s,"rule_artifact_hash":%s,"approving_keyid":%s,"unit":"u",'
-        '"unit_version":1,"unit_record":"%s","owner_keyid":%s,"action_digest":""}'
-        % (*(json.dumps(text[k]) for k in ("spec", "rule", "approver")), "22" * 32, json.dumps(text["owner"]))
+        '{"binding_version":%d,"intent_spec_hash":%s,"rule_artifact_hash":%s,"approving_keyid":%s,"unit":"u",'
+        '"unit_version":1,"unit_record":"%s","owner_keyid":%s,"action_digest":""'
+        % (version, *(json.dumps(text[k]) for k in ("spec", "rule", "approver")), "22" * 32, json.dumps(text["owner"]))
     )
-    steps = [("DECLARED", "i"), ("IDEMPOTENCY_RESERVED", key), ("BOUND", bound), ("ACHIEVED", "i")]
+    if version == 2:
+        bound += ',"trust_root":"%s","scorer_says_given":[[%s,"yes",""]]' % ("55" * 32, json.dumps(text["criterion"]))
+    steps = [("DECLARED", "i"), ("SCORED", text["criterion"] + ":PASS"), ("IDEMPOTENCY_RESERVED", key), ("BOUND", bound + "}"), ("ACHIEVED", "i")]
     recs = [{"seq": n + 1, "intent_seq": n, "intent_id": "i", "type": t, "detail": d} for n, (t, d) in enumerate(steps)]
+    recs[1]["scorer_id"] = "live"
     recs[-1] |= {"idempotency_key": key, "intent_spec_hash": text["spec"], "rule_artifact_hash": text["rule"], "trajectory_hash": trajectory_hash(recs)}
     raw = "".join(json.dumps(r) + "\n" for r in recs).encode()
     tracemalloc.start()

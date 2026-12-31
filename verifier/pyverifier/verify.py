@@ -37,25 +37,31 @@ TERMINAL_TYPES = {
 TRACE_TYPES = {"ACHIEVED", "SHADOW_RECORDED"}
 
 # The one form of a BOUND record's detail (CONTRACT.md section 2.3), character
-# by character: the same text as in the Go twin's binding.go, but for (?!). A repeat
-# here is possessive (*+, ++), which matches the same and keeps no state for each
-# character: a text can be some megabytes long. Before Python 3.11.5 such a repeat ends
-# where its last try broke off, inside an escape too; (?!), a last choice that never
-# matches, brings it back to where that try began.
+# by character: the same text as in the Go twin's binding.go, but for (?!). The
+# repeat of a character is possessive (*+, ++), which matches the same and keeps no
+# state for each one: a text can be some megabytes long. Before Python 3.11.5 such a
+# repeat ends where its last try broke off, inside an escape too; (?!), a last choice
+# that never matches, brings it back to where that try began.
 _CHAR = (
     r'(?:[ !#-\[\]-~]|\\["\\]|\\u(?:00(?:[01][0-9a-f]|7f|[89a-f][0-9a-f])|0[1-9a-f][0-9a-f]{2}|'
     r"[1-9abcef][0-9a-f]{3}|d[0-7][0-9a-f]{2}|d[89ab][0-9a-f]{2}\\ud[c-f][0-9a-f]{2})|(?!))"
 )
+# One entry of scorer_says_given: a name, and the words of the two phases.
+_ENTRY_FORM = r'\["(' + _CHAR + r'++)","(yes|no|unsaid|forced)","((?:yes|no|unsaid|forced)?)"\]'
+_ENTRY = re.compile(_ENTRY_FORM)
 _BOUND_FORM = re.compile(
-    r'\{"binding_version":1'
+    r'\{"binding_version":([12])'
     r',"intent_spec_hash":"(' + _CHAR + r'*+)"'
     r',"rule_artifact_hash":"(' + _CHAR + r'*+)"'
     r',"approving_keyid":"' + _CHAR + r'*+"'
     r',(?:"unit":"","unit_version":0,"unit_record":"","owner_keyid":""'
     r'|"unit":"[a-z0-9][a-z0-9-]{0,62}","unit_version":([1-9][0-9]{0,9}),"unit_record":"[0-9a-f]{64}","owner_keyid":"' + _CHAR + r'++")'
-    r',"action_digest":"((?:[0-9a-f]{64})?)"\}'
+    r',"action_digest":"((?:[0-9a-f]{64})?)"'
+    # Version 1 ends here.
+    r'(?:,"trust_root":"[0-9a-f]{64}","scorer_says_given":(\[' + _ENTRY_FORM + "(?:," + _ENTRY_FORM + r')*\]))?\}'
 )
-_BOUND_VERSION = re.compile(r'\{"binding_version":([1-9][0-9]*),')
+# A version above 2, told by its digits: the Go twin's numbers have an end.
+_LATER_VERSION = re.compile(r'\{"binding_version":(?:[3-9]|[1-9][0-9]+),')
 MAX_UNIT_VERSION = 2147483647  # section 2.6
 
 
@@ -207,10 +213,48 @@ def _quoted(s: str) -> str:
     return "".join(out)
 
 
+def _words(entries: list[tuple[str, str, str]]) -> set[str]:
+    return {word for _, *both in entries for word in both if word}
+
+
+def _entries_ok(entries: list[tuple[str, str, str]]) -> bool:
+    """What the form of an entry does not show: a name with a colon or twice,
+    and forced beside another word."""
+    names = {name for name, _, _ in entries}
+    words = _words(entries)
+    return (
+        len(names) == len(entries)
+        and not any(":" in name for name in names)
+        and ("forced" not in words or len(words) == 1)
+    )
+
+
+def _entries_fault(entries: list[tuple[str, str, str]], srt: list[dict]) -> str:
+    """Why the intent's records contradict the entries, or ""."""
+    dispatched = [e for e in entries if e[2]]
+    for kind, asked in (("SCORED", entries), ("RECHECK", dispatched)):
+        details = [_quoted(r.get("detail", "")) for r in srt if r["type"] == kind]
+        if details != [name + ":PASS" for name, _, _ in asked]:
+            return "bound-criteria-mismatch"
+    label = "forced" if "forced" in _words(entries) else "live"
+    if any(r["type"] in ("SCORED", "RECHECK") and r.get("scorer_id") != label for r in srt):
+        return "bound-scorer-id"
+    return ""
+
+
+def _scorer_says(words: set[str]) -> str:
+    """What the scorer said of the action's bytes, for the grant's line."""
+    if "forced" in words:
+        return "scorer-says:forced"
+    if "yes" in words:
+        return "scorer-says:given" if len(words) == 1 else "scorer-says:part-given"
+    return "scorer-says:not-given" if "no" in words else "scorer-says:nothing"
+
+
 def check_binding(intent_id: str, srt: list[dict]) -> tuple[str, str, str]:
     """What an intent's records say of each other (section 9.1), once its hash
-    recomputed. A verified grant's line ends in the word that says how much of
-    it its BOUND record covers."""
+    recomputed. A verified grant's line has a word that says how much of it its
+    BOUND record covers, and for version 2 one on what the scorer said."""
     last = srt[-1]
     for i, r in enumerate(srt):
         if r["type"] == "BOUND" and (last["type"] != "ACHIEVED" or i != len(srt) - 2):
@@ -226,21 +270,27 @@ def check_binding(intent_id: str, srt: list[dict]) -> tuple[str, str, str]:
         return (intent_id, VERIFIED, "grant:unbound")
 
     text = srt[-2].get("detail", "")
-    version = _BOUND_VERSION.match(text)
-    if version and version[1] != "1":
+    if _LATER_VERSION.match(text):
         return (intent_id, UNVERIFIABLE, "bound-version")
     m = _BOUND_FORM.fullmatch(text)
-    if not m or int(m[3] or 0) > MAX_UNIT_VERSION:
+    if not m or int(m[4] or 0) > MAX_UNIT_VERSION or (m[1] == "2") != (m[6] is not None):
         return (intent_id, REFUTED, "bound-form")
-    if m[1] != _quoted(last["intent_spec_hash"]):
+    entries = _ENTRY.findall(m[6] or "")
+    if not _entries_ok(entries):
+        return (intent_id, REFUTED, "bound-form")
+    if m[2] != _quoted(last["intent_spec_hash"]):
         return (intent_id, REFUTED, "bound-spec-mismatch")
-    if m[2] != _quoted(last.get("rule_artifact_hash", "")):
+    if m[3] != _quoted(last.get("rule_artifact_hash", "")):
         return (intent_id, REFUTED, "bound-rule-mismatch")
-    if m[4] == "":
-        return (intent_id, VERIFIED, "grant:bound")
-    if not key.endswith(":" + m[4]):
+    if m[5] and not key.endswith(":" + m[5]):
         return (intent_id, REFUTED, "bound-digest-mismatch")
-    return (intent_id, VERIFIED, "grant:bound-action")
+    covers = "grant:bound-action" if m[5] else "grant:bound"
+    if not entries:
+        return (intent_id, VERIFIED, covers)
+    fault = _entries_fault(entries, srt)
+    if fault:
+        return (intent_id, REFUTED, fault)
+    return (intent_id, VERIFIED, f"{covers} {_scorer_says(_words(entries))}")
 
 
 def verify_intent(intent_id: str, recs: list[dict]) -> tuple[str, str, str]:

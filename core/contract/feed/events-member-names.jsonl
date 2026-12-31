@@ -4,8 +4,8 @@
 {"seq":4,"intent_seq":3,"intent_id":"20d53bb2f7c885ae","type":"VERIFYING"}
 {"seq":5,"intent_seq":4,"intent_id":"20d53bb2f7c885ae","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":6,"intent_seq":5,"intent_id":"20d53bb2f7c885ae","type":"IDEMPOTENCY_RESERVED","detail":"none: a grant"}
-{"seq":7,"intent_seq":6,"intent_id":"20d53bb2f7c885ae","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":8,"intent_seq":7,"intent_id":"20d53bb2f7c885ae","type":"ACHIEVED","detail":"20d53bb2f7c885ae","idempotency_key":"none: a grant","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"0db9981aaf267f04786bf0c780f90bf1f0d51f70e5791cd404764cfc1593a02e"}
+{"seq":7,"intent_seq":6,"intent_id":"20d53bb2f7c885ae","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":8,"intent_seq":7,"intent_id":"20d53bb2f7c885ae","type":"ACHIEVED","detail":"20d53bb2f7c885ae","idempotency_key":"none: a grant","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"02de8ca6468712d3ff50dd3c6ce900dab96d48f31778cea406fc13fa751fc8a7"}
 {"seq":9,"intent_seq":0,"intent_id":"d3de0fa16cc58ef2","type":"DECLARED","detail":"d3de0fa16cc58ef2"}
 {"seq":10,"intent_seq":1,"intent_id":"d3de0fa16cc58ef2","type":"RESOLVING"}
 {"seq":11,"intent_seq":2,"intent_id":"d3de0fa16cc58ef2","type":"ACTIVE"}
@@ -18,8 +18,8 @@
 {"seq":18,"intent_seq":3,"intent_id":"c37c00a1f240ec57","type":"VERIFYING"}
 {"seq":19,"intent_seq":4,"intent_id":"c37c00a1f240ec57","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":20,"intent_seq":5,"intent_id":"c37c00a1f240ec57","type":"IDEMPOTENCY_RESERVED","detail":"none: unknown names once, in any letters"}
-{"seq":21,"intent_seq":6,"intent_id":"c37c00a1f240ec57","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":22,"intent_seq":7,"intent_id":"c37c00a1f240ec57","type":"ACHIEVED","detail":"c37c00a1f240ec57","idempotency_key":"none: unknown names once, in any letters","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"4b28de774685e2a5d48323ad7f8c3e9f52078295a6bf4859890f7e79c089b3f7","MORE":1,"ſtep":2,"Kind":3}
+{"seq":21,"intent_seq":6,"intent_id":"c37c00a1f240ec57","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":22,"intent_seq":7,"intent_id":"c37c00a1f240ec57","type":"ACHIEVED","detail":"c37c00a1f240ec57","idempotency_key":"none: unknown names once, in any letters","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"37df94965879ad916f86bdbd5f18b494ebe771ae81bdf4e2faffb3f79da1938d","MORE":1,"ſtep":2,"Kind":3}
 {"seq":23,"intent_seq":0,"intent_id":"6070f3d8199b14db","type":"DECLARED","detail":"6070f3d8199b14db"}
 {"seq":24,"intent_seq":1,"intent_id":"6070f3d8199b14db","type":"RESOLVING"}
 {"seq":25,"intent_seq":2,"intent_id":"6070f3d8199b14db","type":"ACTIVE"}
@@ -38,64 +38,64 @@
 {"seq":38,"intent_seq":3,"intent_id":"03b27b6b07e34e46","type":"VERIFYING"}
 {"seq":39,"intent_seq":4,"intent_id":"03b27b6b07e34e46","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":40,"intent_seq":5,"intent_id":"03b27b6b07e34e46","type":"IDEMPOTENCY_RESERVED","detail":"none: a name once through an escape"}
-{"seq":41,"intent_seq":6,"intent_id":"03b27b6b07e34e46","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":42,"intent_seq":7,"intent_id":"03b27b6b07e34e46","\u0074ype":"ACHIEVED","detail":"03b27b6b07e34e46","idempotency_key":"none: a name once through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"b72aed8c01e68d53346bbba6b6e919a399065fc0030f90e2a28628bc42ea49a8"}
+{"seq":41,"intent_seq":6,"intent_id":"03b27b6b07e34e46","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":42,"intent_seq":7,"intent_id":"03b27b6b07e34e46","\u0074ype":"ACHIEVED","detail":"03b27b6b07e34e46","idempotency_key":"none: a name once through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"54b14509a77c69a3a1fda00f0173c4ff60cd5ef4f852eca1bc572937c5cf198c"}
 {"seq":43,"intent_seq":0,"intent_id":"973fc20eed197bfb","type":"DECLARED","detail":"973fc20eed197bfb"}
 {"seq":44,"intent_seq":1,"intent_id":"973fc20eed197bfb","type":"RESOLVING"}
 {"seq":45,"intent_seq":2,"intent_id":"973fc20eed197bfb","type":"ACTIVE"}
 {"seq":46,"intent_seq":3,"intent_id":"973fc20eed197bfb","type":"VERIFYING"}
 {"seq":47,"intent_seq":4,"intent_id":"973fc20eed197bfb","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":48,"intent_seq":5,"intent_id":"973fc20eed197bfb","type":"IDEMPOTENCY_RESERVED","detail":"none: a dotless i and a capital I with a dot"}
-{"seq":49,"intent_seq":6,"intent_id":"973fc20eed197bfb","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":50,"intent_seq":7,"intent_id":"973fc20eed197bfb","type":"ACHIEVED","detail":"973fc20eed197bfb","idempotency_key":"none: a dotless i and a capital I with a dot","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"6c392dcf694489af172cb859b44a639e0ed1e396d7ba9a674a7ce36ca925d90b","ıntent_id":"other","İntent_id":"other"}
+{"seq":49,"intent_seq":6,"intent_id":"973fc20eed197bfb","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":50,"intent_seq":7,"intent_id":"973fc20eed197bfb","type":"ACHIEVED","detail":"973fc20eed197bfb","idempotency_key":"none: a dotless i and a capital I with a dot","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"280f663f0a89e31f12db88c46c9adbd119579399bfea38628d50526835417ff9","ıntent_id":"other","İntent_id":"other"}
 {"seq":51,"intent_seq":0,"intent_id":"e9ecad37d3617320","type":"DECLARED","detail":"e9ecad37d3617320"}
 {"seq":52,"intent_seq":1,"intent_id":"e9ecad37d3617320","type":"RESOLVING"}
 {"seq":53,"intent_seq":2,"intent_id":"e9ecad37d3617320","type":"ACTIVE"}
 {"seq":54,"intent_seq":3,"intent_id":"e9ecad37d3617320","type":"VERIFYING"}
 {"seq":55,"intent_seq":4,"intent_id":"e9ecad37d3617320","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":56,"intent_seq":5,"intent_id":"e9ecad37d3617320","type":"IDEMPOTENCY_RESERVED","detail":"none: a ligature and a letter with an accent"}
-{"seq":57,"intent_seq":6,"intent_id":"e9ecad37d3617320","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":58,"intent_seq":7,"intent_id":"e9ecad37d3617320","type":"ACHIEVED","detail":"e9ecad37d3617320","idempotency_key":"none: a ligature and a letter with an accent","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"294a88064e144741df0579edeaa08137cd6292c092ff4535ce9dbb0f5eec4d75","ﬆep":1,"step":2,"Ét":3,"ét":4}
+{"seq":57,"intent_seq":6,"intent_id":"e9ecad37d3617320","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":58,"intent_seq":7,"intent_id":"e9ecad37d3617320","type":"ACHIEVED","detail":"e9ecad37d3617320","idempotency_key":"none: a ligature and a letter with an accent","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"c18b8b8b5f8972c61f0ae3b3eaa6e58e4d2231c831101719a67af679d900e2c9","ﬆep":1,"step":2,"Ét":3,"ét":4}
 {"seq":59,"intent_seq":0,"intent_id":"11c0fbc18b7018b8","type":"DECLARED","detail":"11c0fbc18b7018b8"}
 {"seq":60,"intent_seq":1,"intent_id":"11c0fbc18b7018b8","type":"RESOLVING"}
 {"seq":61,"intent_seq":2,"intent_id":"11c0fbc18b7018b8","type":"ACTIVE"}
 {"seq":62,"intent_seq":3,"intent_id":"11c0fbc18b7018b8","type":"VERIFYING"}
 {"seq":63,"intent_seq":4,"intent_id":"11c0fbc18b7018b8","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":64,"intent_seq":5,"intent_id":"11c0fbc18b7018b8","type":"IDEMPOTENCY_RESERVED","detail":"none: a sigma and an å in two letter cases"}
-{"seq":65,"intent_seq":6,"intent_id":"11c0fbc18b7018b8","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":66,"intent_seq":7,"intent_id":"11c0fbc18b7018b8","type":"ACHIEVED","detail":"11c0fbc18b7018b8","idempotency_key":"none: a sigma and an å in two letter cases","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"436a9b2c1de9f4500a07651ce64e8a75335d34dfd9eda68cea446ecb95213092","Σ":1,"σ":2,"Å":3,"å":4}
+{"seq":65,"intent_seq":6,"intent_id":"11c0fbc18b7018b8","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":66,"intent_seq":7,"intent_id":"11c0fbc18b7018b8","type":"ACHIEVED","detail":"11c0fbc18b7018b8","idempotency_key":"none: a sigma and an å in two letter cases","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"63401b7be387efad291fba3971e89cd7573a9e5ce54de0623d6aa5e26b79932a","Σ":1,"σ":2,"Å":3,"å":4}
 {"seq":67,"intent_seq":0,"intent_id":"ce8c2849a40d6168","type":"DECLARED","detail":"ce8c2849a40d6168"}
 {"seq":68,"intent_seq":1,"intent_id":"ce8c2849a40d6168","type":"RESOLVING"}
 {"seq":69,"intent_seq":2,"intent_id":"ce8c2849a40d6168","type":"ACTIVE"}
 {"seq":70,"intent_seq":3,"intent_id":"ce8c2849a40d6168","type":"VERIFYING"}
 {"seq":71,"intent_seq":4,"intent_id":"ce8c2849a40d6168","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":72,"intent_seq":5,"intent_id":"ce8c2849a40d6168","type":"IDEMPOTENCY_RESERVED","detail":"none: an empty name beside half of a surrogate pair"}
-{"seq":73,"intent_seq":6,"intent_id":"ce8c2849a40d6168","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":74,"intent_seq":7,"intent_id":"ce8c2849a40d6168","type":"ACHIEVED","detail":"ce8c2849a40d6168","idempotency_key":"none: an empty name beside half of a surrogate pair","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"eae499d5a1bd3f9f12c06c386a1f864330cab6888e4ba2c0b5a1cd7ad9606c75","":1,"\ud800":2}
+{"seq":73,"intent_seq":6,"intent_id":"ce8c2849a40d6168","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":74,"intent_seq":7,"intent_id":"ce8c2849a40d6168","type":"ACHIEVED","detail":"ce8c2849a40d6168","idempotency_key":"none: an empty name beside half of a surrogate pair","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"3026a0ee992f231166789ca0bd2f7392480182adca88b3dcffa09c7593b87f46","":1,"\ud800":2}
 {"seq":75,"intent_seq":0,"intent_id":"1108c13f92294df7","type":"DECLARED","detail":"1108c13f92294df7"}
 {"seq":76,"intent_seq":1,"intent_id":"1108c13f92294df7","type":"RESOLVING"}
 {"seq":77,"intent_seq":2,"intent_id":"1108c13f92294df7","type":"ACTIVE"}
 {"seq":78,"intent_seq":3,"intent_id":"1108c13f92294df7","type":"VERIFYING"}
 {"seq":79,"intent_seq":4,"intent_id":"1108c13f92294df7","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":80,"intent_seq":5,"intent_id":"1108c13f92294df7","type":"IDEMPOTENCY_RESERVED","detail":"seq in capitals"}
-{"seq":81,"intent_seq":6,"intent_id":"1108c13f92294df7","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":82,"intent_seq":7,"intent_id":"1108c13f92294df7","type":"ACHIEVED","detail":"1108c13f92294df7","idempotency_key":"seq in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ffa0fb2a7aaae4cdb4e4a96c976cf3048d31678e6c6eca53a2cdc403d991e2e6","SEQ":1000}
+{"seq":81,"intent_seq":6,"intent_id":"1108c13f92294df7","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":82,"intent_seq":7,"intent_id":"1108c13f92294df7","type":"ACHIEVED","detail":"1108c13f92294df7","idempotency_key":"seq in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"8a2940e52caa43025d66c063524c2446ad456320f53df3b6eadc9f97146aa79c","SEQ":1000}
 {"seq":83,"intent_seq":0,"intent_id":"b62626f5a8953e9f","type":"DECLARED","detail":"b62626f5a8953e9f","INTENT_SEQ":7}
 {"seq":84,"intent_seq":1,"intent_id":"b62626f5a8953e9f","type":"RESOLVING"}
 {"seq":85,"intent_seq":2,"intent_id":"b62626f5a8953e9f","type":"ACTIVE"}
 {"seq":86,"intent_seq":3,"intent_id":"b62626f5a8953e9f","type":"VERIFYING"}
 {"seq":87,"intent_seq":4,"intent_id":"b62626f5a8953e9f","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":88,"intent_seq":5,"intent_id":"b62626f5a8953e9f","type":"IDEMPOTENCY_RESERVED","detail":"intent_seq in capitals"}
-{"seq":89,"intent_seq":6,"intent_id":"b62626f5a8953e9f","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":90,"intent_seq":7,"intent_id":"b62626f5a8953e9f","type":"ACHIEVED","detail":"b62626f5a8953e9f","idempotency_key":"intent_seq in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"2351473c16b4a3decf19e7fbe5ae1b54549c88df039003877b8a532dc99199ff"}
+{"seq":89,"intent_seq":6,"intent_id":"b62626f5a8953e9f","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":90,"intent_seq":7,"intent_id":"b62626f5a8953e9f","type":"ACHIEVED","detail":"b62626f5a8953e9f","idempotency_key":"intent_seq in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"252a2621cc579566836c0260d5441d2d0172f5ff5025d05b82ade620ca0a128d"}
 {"seq":91,"intent_seq":0,"intent_id":"d90b424676792fbc","type":"DECLARED","detail":"d90b424676792fbc"}
 {"seq":92,"intent_seq":1,"intent_id":"d90b424676792fbc","type":"RESOLVING"}
 {"seq":93,"intent_seq":2,"intent_id":"d90b424676792fbc","type":"ACTIVE"}
 {"seq":94,"intent_seq":3,"intent_id":"d90b424676792fbc","type":"VERIFYING"}
 {"seq":95,"intent_seq":4,"intent_id":"d90b424676792fbc","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":96,"intent_seq":5,"intent_id":"d90b424676792fbc","type":"IDEMPOTENCY_RESERVED","detail":"intent_id in capitals"}
-{"seq":97,"intent_seq":6,"intent_id":"d90b424676792fbc","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":98,"intent_seq":7,"intent_id":"d90b424676792fbc","type":"ACHIEVED","detail":"d90b424676792fbc","idempotency_key":"intent_id in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ef4dea027331713a256fab26d94854c27b968975ee3aee47708dcbde36c653b7","INTENT_ID":"other"}
+{"seq":97,"intent_seq":6,"intent_id":"d90b424676792fbc","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":98,"intent_seq":7,"intent_id":"d90b424676792fbc","type":"ACHIEVED","detail":"d90b424676792fbc","idempotency_key":"intent_id in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"f503a20da06079ac93e78635752521aec94f7062870bb5017b7b544cffd7acca","INTENT_ID":"other"}
 {"seq":99,"intent_seq":0,"intent_id":"0f218ff301e8bf0d","type":"DECLARED","detail":"0f218ff301e8bf0d"}
 {"seq":100,"intent_seq":1,"intent_id":"0f218ff301e8bf0d","type":"RESOLVING"}
 {"seq":101,"intent_seq":2,"intent_id":"0f218ff301e8bf0d","type":"ACTIVE"}
@@ -108,216 +108,216 @@
 {"seq":108,"intent_seq":3,"intent_id":"9338e0cd4099049a","type":"VERIFYING"}
 {"seq":109,"intent_seq":4,"intent_id":"9338e0cd4099049a","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":110,"intent_seq":5,"intent_id":"9338e0cd4099049a","type":"IDEMPOTENCY_RESERVED","detail":"type in capitals, on a grant"}
-{"seq":111,"intent_seq":6,"intent_id":"9338e0cd4099049a","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":112,"intent_seq":7,"intent_id":"9338e0cd4099049a","type":"ACHIEVED","detail":"9338e0cd4099049a","idempotency_key":"type in capitals, on a grant","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"e65bdca5128203ef669ab74be0c9d20e396af43a61d5b5e991eb77a14f4b40c3","TYPE":"SHADOW_RECORDED"}
+{"seq":111,"intent_seq":6,"intent_id":"9338e0cd4099049a","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":112,"intent_seq":7,"intent_id":"9338e0cd4099049a","type":"ACHIEVED","detail":"9338e0cd4099049a","idempotency_key":"type in capitals, on a grant","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"1f3de58b2c4ce66228af6997f55d3962e429e6f3cbd11cd9f79b5017b459664a","TYPE":"SHADOW_RECORDED"}
 {"seq":113,"intent_seq":0,"intent_id":"94205c894dfedba6","type":"DECLARED","detail":"94205c894dfedba6"}
 {"seq":114,"intent_seq":1,"intent_id":"94205c894dfedba6","type":"RESOLVING"}
 {"seq":115,"intent_seq":2,"intent_id":"94205c894dfedba6","type":"ACTIVE"}
 {"seq":116,"intent_seq":3,"intent_id":"94205c894dfedba6","type":"VERIFYING"}
 {"seq":117,"intent_seq":4,"intent_id":"94205c894dfedba6","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":118,"intent_seq":5,"intent_id":"94205c894dfedba6","type":"IDEMPOTENCY_RESERVED","detail":"detail in capitals"}
-{"seq":119,"intent_seq":6,"intent_id":"94205c894dfedba6","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}","DETAIL":"other"}
-{"seq":120,"intent_seq":7,"intent_id":"94205c894dfedba6","type":"ACHIEVED","detail":"94205c894dfedba6","idempotency_key":"detail in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"abd647a6618d8d45b7f3ac91c1c10360f6e06ac688382cb0d98eead27750a3cc"}
+{"seq":119,"intent_seq":6,"intent_id":"94205c894dfedba6","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}","DETAIL":"other"}
+{"seq":120,"intent_seq":7,"intent_id":"94205c894dfedba6","type":"ACHIEVED","detail":"94205c894dfedba6","idempotency_key":"detail in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ae155f09d45d37f4d3458443e11e9458c8725a4d50550494e1893ea80cec987d"}
 {"seq":121,"intent_seq":0,"intent_id":"1acebcf7bf236a5d","type":"DECLARED","detail":"1acebcf7bf236a5d"}
 {"seq":122,"intent_seq":1,"intent_id":"1acebcf7bf236a5d","type":"RESOLVING"}
 {"seq":123,"intent_seq":2,"intent_id":"1acebcf7bf236a5d","type":"ACTIVE"}
 {"seq":124,"intent_seq":3,"intent_id":"1acebcf7bf236a5d","type":"VERIFYING"}
 {"seq":125,"intent_seq":4,"intent_id":"1acebcf7bf236a5d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live","SCORER_ID":"forced"}
 {"seq":126,"intent_seq":5,"intent_id":"1acebcf7bf236a5d","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id in capitals"}
-{"seq":127,"intent_seq":6,"intent_id":"1acebcf7bf236a5d","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":128,"intent_seq":7,"intent_id":"1acebcf7bf236a5d","type":"ACHIEVED","detail":"1acebcf7bf236a5d","idempotency_key":"scorer_id in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"9d191022221a126cdb7bcfb6270b74c5e93d4da6a96fff1fc2441e9a317de90f"}
+{"seq":127,"intent_seq":6,"intent_id":"1acebcf7bf236a5d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":128,"intent_seq":7,"intent_id":"1acebcf7bf236a5d","type":"ACHIEVED","detail":"1acebcf7bf236a5d","idempotency_key":"scorer_id in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ccb88f977bb2d20f792cf8a63b9cbaedfaf8d29287554f86a00355ce6c7a49ee"}
 {"seq":129,"intent_seq":0,"intent_id":"10b6de300c15f5c6","type":"DECLARED","detail":"10b6de300c15f5c6"}
 {"seq":130,"intent_seq":1,"intent_id":"10b6de300c15f5c6","type":"RESOLVING"}
 {"seq":131,"intent_seq":2,"intent_id":"10b6de300c15f5c6","type":"ACTIVE"}
 {"seq":132,"intent_seq":3,"intent_id":"10b6de300c15f5c6","type":"VERIFYING"}
 {"seq":133,"intent_seq":4,"intent_id":"10b6de300c15f5c6","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":134,"intent_seq":5,"intent_id":"10b6de300c15f5c6","type":"IDEMPOTENCY_RESERVED","detail":"idempotency_key in capitals"}
-{"seq":135,"intent_seq":6,"intent_id":"10b6de300c15f5c6","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":136,"intent_seq":7,"intent_id":"10b6de300c15f5c6","type":"ACHIEVED","detail":"10b6de300c15f5c6","idempotency_key":"idempotency_key in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"d9f42d1b91c03225fecb19621cb031c81debac209322e2daa894bf6f069ecd04","IDEMPOTENCY_KEY":"other"}
+{"seq":135,"intent_seq":6,"intent_id":"10b6de300c15f5c6","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":136,"intent_seq":7,"intent_id":"10b6de300c15f5c6","type":"ACHIEVED","detail":"10b6de300c15f5c6","idempotency_key":"idempotency_key in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"5e679804a73a5b35741ea0306b6912bffef2d7dc198e455d14cda3389f4c9a37","IDEMPOTENCY_KEY":"other"}
 {"seq":137,"intent_seq":0,"intent_id":"447517e65868cacb","type":"DECLARED","detail":"447517e65868cacb"}
 {"seq":138,"intent_seq":1,"intent_id":"447517e65868cacb","type":"RESOLVING"}
 {"seq":139,"intent_seq":2,"intent_id":"447517e65868cacb","type":"ACTIVE"}
 {"seq":140,"intent_seq":3,"intent_id":"447517e65868cacb","type":"VERIFYING"}
 {"seq":141,"intent_seq":4,"intent_id":"447517e65868cacb","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":142,"intent_seq":5,"intent_id":"447517e65868cacb","type":"IDEMPOTENCY_RESERVED","detail":"rule_artifact_hash in capitals"}
-{"seq":143,"intent_seq":6,"intent_id":"447517e65868cacb","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":144,"intent_seq":7,"intent_id":"447517e65868cacb","type":"ACHIEVED","detail":"447517e65868cacb","idempotency_key":"rule_artifact_hash in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"b6f4c20ffcddf28a2811506175ac60c7c3eb2c8dc9b48ffd00d41426addb01b9","RULE_ARTIFACT_HASH":"other"}
+{"seq":143,"intent_seq":6,"intent_id":"447517e65868cacb","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":144,"intent_seq":7,"intent_id":"447517e65868cacb","type":"ACHIEVED","detail":"447517e65868cacb","idempotency_key":"rule_artifact_hash in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"0d33fc19b7f1b0443f42cbd7d2638b1f6a38985fe11c50c255dc87796d67558c","RULE_ARTIFACT_HASH":"other"}
 {"seq":145,"intent_seq":0,"intent_id":"76db663818f153c1","type":"DECLARED","detail":"76db663818f153c1"}
 {"seq":146,"intent_seq":1,"intent_id":"76db663818f153c1","type":"RESOLVING"}
 {"seq":147,"intent_seq":2,"intent_id":"76db663818f153c1","type":"ACTIVE"}
 {"seq":148,"intent_seq":3,"intent_id":"76db663818f153c1","type":"VERIFYING"}
 {"seq":149,"intent_seq":4,"intent_id":"76db663818f153c1","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":150,"intent_seq":5,"intent_id":"76db663818f153c1","type":"IDEMPOTENCY_RESERVED","detail":"intent_spec_hash in capitals"}
-{"seq":151,"intent_seq":6,"intent_id":"76db663818f153c1","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":152,"intent_seq":7,"intent_id":"76db663818f153c1","type":"ACHIEVED","detail":"76db663818f153c1","idempotency_key":"intent_spec_hash in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"f475c8518b9981ece64738a48981c523b3826b146daacbc6b3295238f7becd08","INTENT_SPEC_HASH":"other"}
+{"seq":151,"intent_seq":6,"intent_id":"76db663818f153c1","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":152,"intent_seq":7,"intent_id":"76db663818f153c1","type":"ACHIEVED","detail":"76db663818f153c1","idempotency_key":"intent_spec_hash in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"c2d4eab9ca2f2161105d46914d1ffcb03c25b889cb7dd502b3cfb7f806cd9a41","INTENT_SPEC_HASH":"other"}
 {"seq":153,"intent_seq":0,"intent_id":"60814df095305ca7","type":"DECLARED","detail":"60814df095305ca7"}
 {"seq":154,"intent_seq":1,"intent_id":"60814df095305ca7","type":"RESOLVING"}
 {"seq":155,"intent_seq":2,"intent_id":"60814df095305ca7","type":"ACTIVE"}
 {"seq":156,"intent_seq":3,"intent_id":"60814df095305ca7","type":"VERIFYING"}
 {"seq":157,"intent_seq":4,"intent_id":"60814df095305ca7","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":158,"intent_seq":5,"intent_id":"60814df095305ca7","type":"IDEMPOTENCY_RESERVED","detail":"trajectory_hash in capitals"}
-{"seq":159,"intent_seq":6,"intent_id":"60814df095305ca7","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":160,"intent_seq":7,"intent_id":"60814df095305ca7","type":"ACHIEVED","detail":"60814df095305ca7","idempotency_key":"trajectory_hash in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"9b13735ad797fae691a89597eb5a8b3554d6dc2b30e37c94bcd16beacbc876e4","TRAJECTORY_HASH":"other"}
+{"seq":159,"intent_seq":6,"intent_id":"60814df095305ca7","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":160,"intent_seq":7,"intent_id":"60814df095305ca7","type":"ACHIEVED","detail":"60814df095305ca7","idempotency_key":"trajectory_hash in capitals","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"04f2e5c13723e312edeeb9b67f9bec169bcd09c34512312d82e55fc62c9de0b3","TRAJECTORY_HASH":"other"}
 {"seq":161,"intent_seq":0,"intent_id":"36196c4cb869353c","type":"DECLARED","detail":"36196c4cb869353c"}
 {"seq":162,"intent_seq":1,"intent_id":"36196c4cb869353c","type":"RESOLVING"}
 {"seq":163,"intent_seq":2,"intent_id":"36196c4cb869353c","type":"ACTIVE"}
 {"seq":164,"intent_seq":3,"intent_id":"36196c4cb869353c","type":"VERIFYING"}
 {"seq":165,"intent_seq":4,"intent_id":"36196c4cb869353c","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":166,"intent_seq":5,"intent_id":"36196c4cb869353c","type":"IDEMPOTENCY_RESERVED","detail":"seq with U+017F through an escape"}
-{"seq":167,"intent_seq":6,"intent_id":"36196c4cb869353c","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":168,"intent_seq":7,"intent_id":"36196c4cb869353c","type":"ACHIEVED","detail":"36196c4cb869353c","idempotency_key":"seq with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"dfbb701a7894e63779db623d6842aae0e3a52d9a78475e43f41ba0f8f488e9e0","\u017feq":1000}
+{"seq":167,"intent_seq":6,"intent_id":"36196c4cb869353c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":168,"intent_seq":7,"intent_id":"36196c4cb869353c","type":"ACHIEVED","detail":"36196c4cb869353c","idempotency_key":"seq with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"affe30ad0070cae05b4fc2a25c3df2663d687006b13cafd67377d2c3fa1b4e2e","\u017feq":1000}
 {"seq":169,"intent_seq":0,"intent_id":"9a8584375532758c","type":"DECLARED","detail":"9a8584375532758c"}
 {"seq":170,"intent_seq":1,"intent_id":"9a8584375532758c","type":"RESOLVING"}
 {"seq":171,"intent_seq":2,"intent_id":"9a8584375532758c","type":"ACTIVE"}
 {"seq":172,"intent_seq":3,"intent_id":"9a8584375532758c","type":"VERIFYING"}
 {"seq":173,"intent_seq":4,"intent_id":"9a8584375532758c","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":174,"intent_seq":5,"intent_id":"9a8584375532758c","type":"IDEMPOTENCY_RESERVED","detail":"seq with U+017F"}
-{"seq":175,"intent_seq":6,"intent_id":"9a8584375532758c","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":176,"intent_seq":7,"intent_id":"9a8584375532758c","type":"ACHIEVED","detail":"9a8584375532758c","idempotency_key":"seq with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"77a7b84f396f05cab9c150be867fd3f426c79ea64a514629260cd0529c074e8a","ſeq":1000}
+{"seq":175,"intent_seq":6,"intent_id":"9a8584375532758c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":176,"intent_seq":7,"intent_id":"9a8584375532758c","type":"ACHIEVED","detail":"9a8584375532758c","idempotency_key":"seq with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"9ade3f3f19af54db2042f2d3fa7380a1eb642a347b7e448d5a801b157d747b7a","ſeq":1000}
 {"seq":177,"intent_seq":0,"intent_id":"b9e192625f7a3829","type":"DECLARED","detail":"b9e192625f7a3829","intent_\u017feq":7}
 {"seq":178,"intent_seq":1,"intent_id":"b9e192625f7a3829","type":"RESOLVING"}
 {"seq":179,"intent_seq":2,"intent_id":"b9e192625f7a3829","type":"ACTIVE"}
 {"seq":180,"intent_seq":3,"intent_id":"b9e192625f7a3829","type":"VERIFYING"}
 {"seq":181,"intent_seq":4,"intent_id":"b9e192625f7a3829","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":182,"intent_seq":5,"intent_id":"b9e192625f7a3829","type":"IDEMPOTENCY_RESERVED","detail":"intent_seq with U+017F through an escape"}
-{"seq":183,"intent_seq":6,"intent_id":"b9e192625f7a3829","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":184,"intent_seq":7,"intent_id":"b9e192625f7a3829","type":"ACHIEVED","detail":"b9e192625f7a3829","idempotency_key":"intent_seq with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"7c4fe8b2e3f914f02bc6bba321cfe095cb82c7541b69b61dea9349e4feae45f8"}
+{"seq":183,"intent_seq":6,"intent_id":"b9e192625f7a3829","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":184,"intent_seq":7,"intent_id":"b9e192625f7a3829","type":"ACHIEVED","detail":"b9e192625f7a3829","idempotency_key":"intent_seq with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"4a25bce14ae0443074c8d46364fe5b62b6a92763c217fbb42944c2638d587882"}
 {"seq":185,"intent_seq":0,"intent_id":"a2889413533ecde8","type":"DECLARED","detail":"a2889413533ecde8","intent_ſeq":7}
 {"seq":186,"intent_seq":1,"intent_id":"a2889413533ecde8","type":"RESOLVING"}
 {"seq":187,"intent_seq":2,"intent_id":"a2889413533ecde8","type":"ACTIVE"}
 {"seq":188,"intent_seq":3,"intent_id":"a2889413533ecde8","type":"VERIFYING"}
 {"seq":189,"intent_seq":4,"intent_id":"a2889413533ecde8","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":190,"intent_seq":5,"intent_id":"a2889413533ecde8","type":"IDEMPOTENCY_RESERVED","detail":"intent_seq with U+017F"}
-{"seq":191,"intent_seq":6,"intent_id":"a2889413533ecde8","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":192,"intent_seq":7,"intent_id":"a2889413533ecde8","type":"ACHIEVED","detail":"a2889413533ecde8","idempotency_key":"intent_seq with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"fd7e455a206d69e4111b2097125a9bb7b56b4ca7916b8a477423435bf2bd320c"}
+{"seq":191,"intent_seq":6,"intent_id":"a2889413533ecde8","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":192,"intent_seq":7,"intent_id":"a2889413533ecde8","type":"ACHIEVED","detail":"a2889413533ecde8","idempotency_key":"intent_seq with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"39e7925e2aff8adec8f8dfd32239890cccffae1638211355b93451631eee7310"}
 {"seq":193,"intent_seq":0,"intent_id":"1662fba61727dc6e","type":"DECLARED","detail":"1662fba61727dc6e"}
 {"seq":194,"intent_seq":1,"intent_id":"1662fba61727dc6e","type":"RESOLVING"}
 {"seq":195,"intent_seq":2,"intent_id":"1662fba61727dc6e","type":"ACTIVE"}
 {"seq":196,"intent_seq":3,"intent_id":"1662fba61727dc6e","type":"VERIFYING"}
 {"seq":197,"intent_seq":4,"intent_id":"1662fba61727dc6e","type":"SCORED","detail":"alpha:PASS","scorer_id":"live","\u017fcorer_id":"forced"}
 {"seq":198,"intent_seq":5,"intent_id":"1662fba61727dc6e","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id with U+017F through an escape"}
-{"seq":199,"intent_seq":6,"intent_id":"1662fba61727dc6e","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":200,"intent_seq":7,"intent_id":"1662fba61727dc6e","type":"ACHIEVED","detail":"1662fba61727dc6e","idempotency_key":"scorer_id with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"39e60552d885d2fbcd9f5dc6397d740ee9e062c8342f2bc8ffe047682c60c189"}
+{"seq":199,"intent_seq":6,"intent_id":"1662fba61727dc6e","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":200,"intent_seq":7,"intent_id":"1662fba61727dc6e","type":"ACHIEVED","detail":"1662fba61727dc6e","idempotency_key":"scorer_id with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"2dbd6e29c48d3e9b44cd81a229192fedb757a39a1b04dbc2346bf550b796941c"}
 {"seq":201,"intent_seq":0,"intent_id":"b37278c6017a5985","type":"DECLARED","detail":"b37278c6017a5985"}
 {"seq":202,"intent_seq":1,"intent_id":"b37278c6017a5985","type":"RESOLVING"}
 {"seq":203,"intent_seq":2,"intent_id":"b37278c6017a5985","type":"ACTIVE"}
 {"seq":204,"intent_seq":3,"intent_id":"b37278c6017a5985","type":"VERIFYING"}
 {"seq":205,"intent_seq":4,"intent_id":"b37278c6017a5985","type":"SCORED","detail":"alpha:PASS","scorer_id":"live","ſcorer_id":"forced"}
 {"seq":206,"intent_seq":5,"intent_id":"b37278c6017a5985","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id with U+017F"}
-{"seq":207,"intent_seq":6,"intent_id":"b37278c6017a5985","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":208,"intent_seq":7,"intent_id":"b37278c6017a5985","type":"ACHIEVED","detail":"b37278c6017a5985","idempotency_key":"scorer_id with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"4258129a017b44f0389ba66cd24d5ac143d4883d92b299dbcdbbed28cd41db6e"}
+{"seq":207,"intent_seq":6,"intent_id":"b37278c6017a5985","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":208,"intent_seq":7,"intent_id":"b37278c6017a5985","type":"ACHIEVED","detail":"b37278c6017a5985","idempotency_key":"scorer_id with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ed6d69abca6c2607bed717dfd8be04e33c6088d538f5f1b4fccb91f1b11eb283"}
 {"seq":209,"intent_seq":0,"intent_id":"3f2d09fc94d6b035","type":"DECLARED","detail":"3f2d09fc94d6b035"}
 {"seq":210,"intent_seq":1,"intent_id":"3f2d09fc94d6b035","type":"RESOLVING"}
 {"seq":211,"intent_seq":2,"intent_id":"3f2d09fc94d6b035","type":"ACTIVE"}
 {"seq":212,"intent_seq":3,"intent_id":"3f2d09fc94d6b035","type":"VERIFYING"}
 {"seq":213,"intent_seq":4,"intent_id":"3f2d09fc94d6b035","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":214,"intent_seq":5,"intent_id":"3f2d09fc94d6b035","type":"IDEMPOTENCY_RESERVED","detail":"rule_artifact_hash with U+017F through an escape"}
-{"seq":215,"intent_seq":6,"intent_id":"3f2d09fc94d6b035","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":216,"intent_seq":7,"intent_id":"3f2d09fc94d6b035","type":"ACHIEVED","detail":"3f2d09fc94d6b035","idempotency_key":"rule_artifact_hash with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"cd119a264a464dcaa6277421d37912ffe5678cb878382be540bc84d76255801a","rule_artifact_ha\u017fh":"other"}
+{"seq":215,"intent_seq":6,"intent_id":"3f2d09fc94d6b035","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":216,"intent_seq":7,"intent_id":"3f2d09fc94d6b035","type":"ACHIEVED","detail":"3f2d09fc94d6b035","idempotency_key":"rule_artifact_hash with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"691e9178f19369e3eca28efba20e07538a6a238ad7b50a3b50db4eec33e446f9","rule_artifact_ha\u017fh":"other"}
 {"seq":217,"intent_seq":0,"intent_id":"002e06722d2feb98","type":"DECLARED","detail":"002e06722d2feb98"}
 {"seq":218,"intent_seq":1,"intent_id":"002e06722d2feb98","type":"RESOLVING"}
 {"seq":219,"intent_seq":2,"intent_id":"002e06722d2feb98","type":"ACTIVE"}
 {"seq":220,"intent_seq":3,"intent_id":"002e06722d2feb98","type":"VERIFYING"}
 {"seq":221,"intent_seq":4,"intent_id":"002e06722d2feb98","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":222,"intent_seq":5,"intent_id":"002e06722d2feb98","type":"IDEMPOTENCY_RESERVED","detail":"rule_artifact_hash with U+017F"}
-{"seq":223,"intent_seq":6,"intent_id":"002e06722d2feb98","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":224,"intent_seq":7,"intent_id":"002e06722d2feb98","type":"ACHIEVED","detail":"002e06722d2feb98","idempotency_key":"rule_artifact_hash with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"390602a141835f03d84c7c1938f5897c16c60b6f3696f91cacdf6a5a075085c2","rule_artifact_haſh":"other"}
+{"seq":223,"intent_seq":6,"intent_id":"002e06722d2feb98","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":224,"intent_seq":7,"intent_id":"002e06722d2feb98","type":"ACHIEVED","detail":"002e06722d2feb98","idempotency_key":"rule_artifact_hash with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"d4d4b801d5199111c1c55c628f7e7c99429cd34bfbba6e98f3f6ed0bdb5a5851","rule_artifact_haſh":"other"}
 {"seq":225,"intent_seq":0,"intent_id":"4cc9de15a5018059","type":"DECLARED","detail":"4cc9de15a5018059"}
 {"seq":226,"intent_seq":1,"intent_id":"4cc9de15a5018059","type":"RESOLVING"}
 {"seq":227,"intent_seq":2,"intent_id":"4cc9de15a5018059","type":"ACTIVE"}
 {"seq":228,"intent_seq":3,"intent_id":"4cc9de15a5018059","type":"VERIFYING"}
 {"seq":229,"intent_seq":4,"intent_id":"4cc9de15a5018059","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":230,"intent_seq":5,"intent_id":"4cc9de15a5018059","type":"IDEMPOTENCY_RESERVED","detail":"intent_spec_hash with U+017F through an escape"}
-{"seq":231,"intent_seq":6,"intent_id":"4cc9de15a5018059","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":232,"intent_seq":7,"intent_id":"4cc9de15a5018059","type":"ACHIEVED","detail":"4cc9de15a5018059","idempotency_key":"intent_spec_hash with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"f2c81ea7d0d9801b92b85614f92e9d3babafaa9ef226f319dcabfb625c3db45c","intent_\u017fpec_hash":"other"}
+{"seq":231,"intent_seq":6,"intent_id":"4cc9de15a5018059","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":232,"intent_seq":7,"intent_id":"4cc9de15a5018059","type":"ACHIEVED","detail":"4cc9de15a5018059","idempotency_key":"intent_spec_hash with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"2d91769e718bd2d075887cf0fc3ddd5fbb11baecfafd4b9b301d2589c5ee41dc","intent_\u017fpec_hash":"other"}
 {"seq":233,"intent_seq":0,"intent_id":"a4d3a16a5e541f5e","type":"DECLARED","detail":"a4d3a16a5e541f5e"}
 {"seq":234,"intent_seq":1,"intent_id":"a4d3a16a5e541f5e","type":"RESOLVING"}
 {"seq":235,"intent_seq":2,"intent_id":"a4d3a16a5e541f5e","type":"ACTIVE"}
 {"seq":236,"intent_seq":3,"intent_id":"a4d3a16a5e541f5e","type":"VERIFYING"}
 {"seq":237,"intent_seq":4,"intent_id":"a4d3a16a5e541f5e","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":238,"intent_seq":5,"intent_id":"a4d3a16a5e541f5e","type":"IDEMPOTENCY_RESERVED","detail":"intent_spec_hash with U+017F"}
-{"seq":239,"intent_seq":6,"intent_id":"a4d3a16a5e541f5e","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":240,"intent_seq":7,"intent_id":"a4d3a16a5e541f5e","type":"ACHIEVED","detail":"a4d3a16a5e541f5e","idempotency_key":"intent_spec_hash with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"0100be3875d5b971d946e9d93fa2100f50b0532368b2816fb8b7f70a3052b2ae","intent_ſpec_hash":"other"}
+{"seq":239,"intent_seq":6,"intent_id":"a4d3a16a5e541f5e","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":240,"intent_seq":7,"intent_id":"a4d3a16a5e541f5e","type":"ACHIEVED","detail":"a4d3a16a5e541f5e","idempotency_key":"intent_spec_hash with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"8225c5b00743d02d056153cafc2e1954c12e897ca8f396cd7a3e412daa31773d","intent_ſpec_hash":"other"}
 {"seq":241,"intent_seq":0,"intent_id":"3ae821576e663139","type":"DECLARED","detail":"3ae821576e663139"}
 {"seq":242,"intent_seq":1,"intent_id":"3ae821576e663139","type":"RESOLVING"}
 {"seq":243,"intent_seq":2,"intent_id":"3ae821576e663139","type":"ACTIVE"}
 {"seq":244,"intent_seq":3,"intent_id":"3ae821576e663139","type":"VERIFYING"}
 {"seq":245,"intent_seq":4,"intent_id":"3ae821576e663139","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":246,"intent_seq":5,"intent_id":"3ae821576e663139","type":"IDEMPOTENCY_RESERVED","detail":"trajectory_hash with U+017F through an escape"}
-{"seq":247,"intent_seq":6,"intent_id":"3ae821576e663139","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":248,"intent_seq":7,"intent_id":"3ae821576e663139","type":"ACHIEVED","detail":"3ae821576e663139","idempotency_key":"trajectory_hash with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"58f9bd91d9fcf3e365f80330759bbe543ccf7e4beeaa7347b2bdcbf15e4d9efd","trajectory_ha\u017fh":"other"}
+{"seq":247,"intent_seq":6,"intent_id":"3ae821576e663139","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":248,"intent_seq":7,"intent_id":"3ae821576e663139","type":"ACHIEVED","detail":"3ae821576e663139","idempotency_key":"trajectory_hash with U+017F through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"4132bc6b456666f118c678e1da51091222c062c07a28964901a5165c238f9e56","trajectory_ha\u017fh":"other"}
 {"seq":249,"intent_seq":0,"intent_id":"a2ab9799a90990e8","type":"DECLARED","detail":"a2ab9799a90990e8"}
 {"seq":250,"intent_seq":1,"intent_id":"a2ab9799a90990e8","type":"RESOLVING"}
 {"seq":251,"intent_seq":2,"intent_id":"a2ab9799a90990e8","type":"ACTIVE"}
 {"seq":252,"intent_seq":3,"intent_id":"a2ab9799a90990e8","type":"VERIFYING"}
 {"seq":253,"intent_seq":4,"intent_id":"a2ab9799a90990e8","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":254,"intent_seq":5,"intent_id":"a2ab9799a90990e8","type":"IDEMPOTENCY_RESERVED","detail":"trajectory_hash with U+017F"}
-{"seq":255,"intent_seq":6,"intent_id":"a2ab9799a90990e8","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":256,"intent_seq":7,"intent_id":"a2ab9799a90990e8","type":"ACHIEVED","detail":"a2ab9799a90990e8","idempotency_key":"trajectory_hash with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"52a4c540932b1546788097155313cbd240bb7f53414b4778ea714d9042a91597","trajectory_haſh":"other"}
+{"seq":255,"intent_seq":6,"intent_id":"a2ab9799a90990e8","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":256,"intent_seq":7,"intent_id":"a2ab9799a90990e8","type":"ACHIEVED","detail":"a2ab9799a90990e8","idempotency_key":"trajectory_hash with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"aa8bcf225257619f2458007db4ed858030bd43f8439dc0bc09d3b0a52a553f38","trajectory_haſh":"other"}
 {"seq":257,"intent_seq":0,"intent_id":"6ebdfaa4789f2d8b","type":"DECLARED","detail":"6ebdfaa4789f2d8b"}
 {"seq":258,"intent_seq":1,"intent_id":"6ebdfaa4789f2d8b","type":"RESOLVING"}
 {"seq":259,"intent_seq":2,"intent_id":"6ebdfaa4789f2d8b","type":"ACTIVE"}
 {"seq":260,"intent_seq":3,"intent_id":"6ebdfaa4789f2d8b","type":"VERIFYING"}
 {"seq":261,"intent_seq":4,"intent_id":"6ebdfaa4789f2d8b","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":262,"intent_seq":5,"intent_id":"6ebdfaa4789f2d8b","type":"IDEMPOTENCY_RESERVED","detail":"idempotency_key with U+212A through an escape"}
-{"seq":263,"intent_seq":6,"intent_id":"6ebdfaa4789f2d8b","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":264,"intent_seq":7,"intent_id":"6ebdfaa4789f2d8b","type":"ACHIEVED","detail":"6ebdfaa4789f2d8b","idempotency_key":"idempotency_key with U+212A through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ebed2adfe8e2e12e8872bd63519d79c638b9dd885febd094e32105949395e103","idempotency_\u212Aey":"other"}
+{"seq":263,"intent_seq":6,"intent_id":"6ebdfaa4789f2d8b","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":264,"intent_seq":7,"intent_id":"6ebdfaa4789f2d8b","type":"ACHIEVED","detail":"6ebdfaa4789f2d8b","idempotency_key":"idempotency_key with U+212A through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"a190878f8f50d7842248e7627674c528b650ba5117c71d59cdfd76228e183240","idempotency_\u212Aey":"other"}
 {"seq":265,"intent_seq":0,"intent_id":"31024bf7ffe973b2","type":"DECLARED","detail":"31024bf7ffe973b2"}
 {"seq":266,"intent_seq":1,"intent_id":"31024bf7ffe973b2","type":"RESOLVING"}
 {"seq":267,"intent_seq":2,"intent_id":"31024bf7ffe973b2","type":"ACTIVE"}
 {"seq":268,"intent_seq":3,"intent_id":"31024bf7ffe973b2","type":"VERIFYING"}
 {"seq":269,"intent_seq":4,"intent_id":"31024bf7ffe973b2","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":270,"intent_seq":5,"intent_id":"31024bf7ffe973b2","type":"IDEMPOTENCY_RESERVED","detail":"idempotency_key with U+212A"}
-{"seq":271,"intent_seq":6,"intent_id":"31024bf7ffe973b2","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":272,"intent_seq":7,"intent_id":"31024bf7ffe973b2","type":"ACHIEVED","detail":"31024bf7ffe973b2","idempotency_key":"idempotency_key with U+212A","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"c973964e3647f324042da8ccc6d72dcb6db4a38bd12fd1be03de687efb1cdefd","idempotency_Key":"other"}
+{"seq":271,"intent_seq":6,"intent_id":"31024bf7ffe973b2","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":272,"intent_seq":7,"intent_id":"31024bf7ffe973b2","type":"ACHIEVED","detail":"31024bf7ffe973b2","idempotency_key":"idempotency_key with U+212A","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"79cd9b9590fa761d691a15bc580bbae0c3488dffd77c5aaa29109a0129df4f21","idempotency_Key":"other"}
 {"seq":273,"intent_seq":0,"intent_id":"ed19f8cb0a13930e","type":"DECLARED","detail":"ed19f8cb0a13930e"}
 {"seq":274,"intent_seq":1,"intent_id":"ed19f8cb0a13930e","type":"RESOLVING"}
 {"seq":275,"intent_seq":2,"intent_id":"ed19f8cb0a13930e","type":"ACTIVE"}
 {"seq":276,"intent_seq":3,"intent_id":"ed19f8cb0a13930e","type":"VERIFYING"}
 {"seq":277,"intent_seq":4,"intent_id":"ed19f8cb0a13930e","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":278,"intent_seq":5,"intent_id":"ed19f8cb0a13930e","type":"IDEMPOTENCY_RESERVED","detail":"the exact name twice with one value"}
-{"seq":279,"intent_seq":6,"intent_id":"ed19f8cb0a13930e","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":280,"intent_seq":7,"intent_id":"ed19f8cb0a13930e","type":"ACHIEVED","detail":"ed19f8cb0a13930e","idempotency_key":"the exact name twice with one value","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"3f4eefcdb1d02861d545b664ceebe9cd3502188ccc04858b908def4d4f176c76","type":"ACHIEVED"}
+{"seq":279,"intent_seq":6,"intent_id":"ed19f8cb0a13930e","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":280,"intent_seq":7,"intent_id":"ed19f8cb0a13930e","type":"ACHIEVED","detail":"ed19f8cb0a13930e","idempotency_key":"the exact name twice with one value","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"1b0f64d65a78760a8444a1d23af39c38b5c70dc619e0aa207a02ab1689397756","type":"ACHIEVED"}
 {"seq":281,"intent_seq":0,"intent_id":"cef971f42a6fd998","type":"DECLARED","detail":"cef971f42a6fd998"}
 {"seq":282,"intent_seq":1,"intent_id":"cef971f42a6fd998","type":"RESOLVING"}
 {"seq":283,"intent_seq":2,"intent_id":"cef971f42a6fd998","type":"ACTIVE"}
 {"seq":284,"intent_seq":3,"intent_id":"cef971f42a6fd998","type":"VERIFYING"}
 {"seq":285,"intent_seq":4,"intent_id":"cef971f42a6fd998","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":286,"intent_seq":5,"intent_id":"cef971f42a6fd998","type":"IDEMPOTENCY_RESERVED","detail":"the exact name twice, another value first"}
-{"seq":287,"intent_seq":6,"intent_id":"cef971f42a6fd998","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"idempotency_key":"other","seq":288,"intent_seq":7,"intent_id":"cef971f42a6fd998","type":"ACHIEVED","detail":"cef971f42a6fd998","idempotency_key":"the exact name twice, another value first","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"20222e58cfb80cbbae945b6e5d1533d8ce7f7cc746452eef1e07707a6f4d8750"}
+{"seq":287,"intent_seq":6,"intent_id":"cef971f42a6fd998","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"idempotency_key":"other","seq":288,"intent_seq":7,"intent_id":"cef971f42a6fd998","type":"ACHIEVED","detail":"cef971f42a6fd998","idempotency_key":"the exact name twice, another value first","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"b6d1afceafb10ac6215d0316ffcfed498be7e0eed0eced0758e4425322b92042"}
 {"seq":289,"intent_seq":0,"intent_id":"5ae676d16cd73931","type":"DECLARED","detail":"5ae676d16cd73931"}
 {"seq":290,"intent_seq":1,"intent_id":"5ae676d16cd73931","type":"RESOLVING"}
 {"seq":291,"intent_seq":2,"intent_id":"5ae676d16cd73931","type":"ACTIVE"}
 {"seq":292,"intent_seq":3,"intent_id":"5ae676d16cd73931","type":"VERIFYING"}
 {"seq":293,"intent_seq":4,"intent_id":"5ae676d16cd73931","type":"SCORED","detail":"alpha:PASS","scorer_id":"live","detail":"alpha:FAIL"}
 {"seq":294,"intent_seq":5,"intent_id":"5ae676d16cd73931","type":"IDEMPOTENCY_RESERVED","detail":"the exact name twice, another value last"}
-{"seq":295,"intent_seq":6,"intent_id":"5ae676d16cd73931","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":296,"intent_seq":7,"intent_id":"5ae676d16cd73931","type":"ACHIEVED","detail":"5ae676d16cd73931","idempotency_key":"the exact name twice, another value last","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"643b4bf23d617a8c45f977335cfdbb7206edd04a8391e78fbd93b5b16e48b1c0"}
+{"seq":295,"intent_seq":6,"intent_id":"5ae676d16cd73931","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":296,"intent_seq":7,"intent_id":"5ae676d16cd73931","type":"ACHIEVED","detail":"5ae676d16cd73931","idempotency_key":"the exact name twice, another value last","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"186ea17f62ce3bcc52aadd97d93546ad90d319bf2cafc649e59069a3e62289dc"}
 {"seq":297,"intent_seq":0,"intent_id":"d5b3342590e5b68d","type":"DECLARED","detail":"d5b3342590e5b68d"}
 {"seq":298,"intent_seq":1,"intent_id":"d5b3342590e5b68d","type":"RESOLVING"}
 {"seq":299,"intent_seq":2,"intent_id":"d5b3342590e5b68d","type":"ACTIVE"}
 {"seq":300,"intent_seq":3,"intent_id":"d5b3342590e5b68d","type":"VERIFYING"}
 {"seq":301,"intent_seq":4,"intent_id":"d5b3342590e5b68d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live","scorer_id":"forced"}
 {"seq":302,"intent_seq":5,"intent_id":"d5b3342590e5b68d","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id twice"}
-{"seq":303,"intent_seq":6,"intent_id":"d5b3342590e5b68d","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":304,"intent_seq":7,"intent_id":"d5b3342590e5b68d","type":"ACHIEVED","detail":"d5b3342590e5b68d","idempotency_key":"scorer_id twice","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"c1930a6da9665686d991c7a1d7ad7c3c7202ab76da466f35c85565883d41c5d3"}
+{"seq":303,"intent_seq":6,"intent_id":"d5b3342590e5b68d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":304,"intent_seq":7,"intent_id":"d5b3342590e5b68d","type":"ACHIEVED","detail":"d5b3342590e5b68d","idempotency_key":"scorer_id twice","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"e9547ddd887d681729e898a5f7263f2e42391eaab52a2b850440efd21db644d6"}
 {"seq":305,"intent_seq":0,"intent_id":"bf38755e44f71c05","type":"DECLARED","detail":"bf38755e44f71c05"}
 {"seq":306,"intent_seq":1,"intent_id":"bf38755e44f71c05","type":"RESOLVING"}
 {"seq":307,"intent_seq":2,"intent_id":"bf38755e44f71c05","type":"ACTIVE"}
 {"seq":308,"intent_seq":3,"intent_id":"bf38755e44f71c05","type":"VERIFYING"}
 {"seq":309,"intent_seq":4,"intent_id":"bf38755e44f71c05","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":310,"intent_seq":5,"intent_id":"bf38755e44f71c05","type":"IDEMPOTENCY_RESERVED","detail":"the exact name twice, a number last"}
-{"seq":311,"intent_seq":6,"intent_id":"bf38755e44f71c05","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":312,"intent_seq":7,"intent_id":"bf38755e44f71c05","type":"ACHIEVED","detail":"bf38755e44f71c05","idempotency_key":"the exact name twice, a number last","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"0ef02b9ace57e061f44d87b37bc2ea3da9a1825ec3d24e9fe1d9909d108d6e5e","intent_spec_hash":7}
+{"seq":311,"intent_seq":6,"intent_id":"bf38755e44f71c05","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":312,"intent_seq":7,"intent_id":"bf38755e44f71c05","type":"ACHIEVED","detail":"bf38755e44f71c05","idempotency_key":"the exact name twice, a number last","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"ca12544926fbeff3e9592e81574afd5d4d141ab9cec9d92415bb83b93276ab9b","intent_spec_hash":7}
 {"seq":313,"intent_seq":0,"intent_id":"e5250bda89a975eb","type":"DECLARED","detail":"e5250bda89a975eb"}
 {"seq":314,"intent_seq":1,"intent_id":"e5250bda89a975eb","type":"RESOLVING"}
 {"seq":315,"intent_seq":2,"intent_id":"e5250bda89a975eb","type":"ACTIVE"}
 {"seq":316,"intent_seq":3,"intent_id":"e5250bda89a975eb","type":"VERIFYING"}
 {"seq":317,"intent_seq":4,"intent_id":"e5250bda89a975eb","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":318,"intent_seq":5,"intent_id":"e5250bda89a975eb","type":"IDEMPOTENCY_RESERVED","detail":"the exact name again through an escape"}
-{"seq":319,"intent_seq":6,"intent_id":"e5250bda89a975eb","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"\u0074ype":"SHADOW_RECORDED","seq":320,"intent_seq":7,"intent_id":"e5250bda89a975eb","type":"ACHIEVED","detail":"e5250bda89a975eb","idempotency_key":"the exact name again through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"6684c27af5117657dd6f81daad1a923183246c6f5363cffc52d9ac70308698a3"}
+{"seq":319,"intent_seq":6,"intent_id":"e5250bda89a975eb","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"\u0074ype":"SHADOW_RECORDED","seq":320,"intent_seq":7,"intent_id":"e5250bda89a975eb","type":"ACHIEVED","detail":"e5250bda89a975eb","idempotency_key":"the exact name again through an escape","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"5d96a2496d5f2c90f96a63f86ac2f10e9410b0666f621d9a23cbdd4ace026a88"}
 {"seq":321,"intent_seq":0,"intent_id":"8d07783102cc0db9","type":"DECLARED","detail":"8d07783102cc0db9"}
 {"seq":322,"intent_seq":1,"intent_id":"8d07783102cc0db9","type":"RESOLVING"}
 {"seq":323,"intent_seq":2,"intent_id":"8d07783102cc0db9","type":"ACTIVE"}
@@ -336,125 +336,125 @@
 {"seq":336,"intent_seq":3,"intent_id":"ed748b0adecc6168","type":"VERIFYING"}
 {"seq":337,"intent_seq":4,"intent_id":"ed748b0adecc6168","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":338,"intent_seq":5,"intent_id":"ed748b0adecc6168","type":"IDEMPOTENCY_RESERVED","detail":"in capitals with null"}
-{"seq":339,"intent_seq":6,"intent_id":"ed748b0adecc6168","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":340,"intent_seq":7,"intent_id":"ed748b0adecc6168","type":"ACHIEVED","detail":"ed748b0adecc6168","idempotency_key":"in capitals with null","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"f260dc7a6346f4ba47c758bf2a7c68c57b23ac183b53729fe3b576728190c329","TYPE":null}
+{"seq":339,"intent_seq":6,"intent_id":"ed748b0adecc6168","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":340,"intent_seq":7,"intent_id":"ed748b0adecc6168","type":"ACHIEVED","detail":"ed748b0adecc6168","idempotency_key":"in capitals with null","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"4c5d3e870a98aec9f98bc06acc92ca8a0512568bb1234e971ea1566fa3b84676","TYPE":null}
 {"seq":341,"intent_seq":0,"intent_id":"f96547a6b9ee046d","type":"DECLARED","detail":"f96547a6b9ee046d"}
 {"seq":342,"intent_seq":1,"intent_id":"f96547a6b9ee046d","type":"RESOLVING"}
 {"seq":343,"intent_seq":2,"intent_id":"f96547a6b9ee046d","type":"ACTIVE"}
 {"seq":344,"intent_seq":3,"intent_id":"f96547a6b9ee046d","type":"VERIFYING"}
 {"seq":345,"intent_seq":4,"intent_id":"f96547a6b9ee046d","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":346,"intent_seq":5,"intent_id":"f96547a6b9ee046d","type":"IDEMPOTENCY_RESERVED","detail":"type in other letters alone"}
-{"seq":347,"intent_seq":6,"intent_id":"f96547a6b9ee046d","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":348,"intent_seq":7,"intent_id":"f96547a6b9ee046d","Type":"ACHIEVED","detail":"f96547a6b9ee046d","idempotency_key":"type in other letters alone","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"3190ef4ee4794bd2dbaa020b3bdde0408fdca714b68230f6a00b37f3af948a88"}
+{"seq":347,"intent_seq":6,"intent_id":"f96547a6b9ee046d","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":348,"intent_seq":7,"intent_id":"f96547a6b9ee046d","Type":"ACHIEVED","detail":"f96547a6b9ee046d","idempotency_key":"type in other letters alone","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"5874cf4903d9ae13468cc7ee22920f43991bebb1866ca92fe226a092e9a9da8a"}
 {"seq":349,"intent_seq":0,"intent_id":"c46ab52014f129cd","type":"DECLARED","detail":"c46ab52014f129cd"}
 {"seq":350,"intent_seq":1,"intent_id":"c46ab52014f129cd","type":"RESOLVING"}
 {"seq":351,"intent_seq":2,"intent_id":"c46ab52014f129cd","type":"ACTIVE"}
 {"seq":352,"intent_seq":3,"intent_id":"c46ab52014f129cd","type":"VERIFYING"}
 {"seq":353,"intent_seq":4,"intent_id":"c46ab52014f129cd","type":"SCORED","detail":"alpha:PASS","scorer_ID":"live"}
 {"seq":354,"intent_seq":5,"intent_id":"c46ab52014f129cd","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id in other letters alone"}
-{"seq":355,"intent_seq":6,"intent_id":"c46ab52014f129cd","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":356,"intent_seq":7,"intent_id":"c46ab52014f129cd","type":"ACHIEVED","detail":"c46ab52014f129cd","idempotency_key":"scorer_id in other letters alone","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"2ed07bb5627e507e1ed592496fb569dd50df9dfe7960237f27d729182c347bd2"}
+{"seq":355,"intent_seq":6,"intent_id":"c46ab52014f129cd","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":356,"intent_seq":7,"intent_id":"c46ab52014f129cd","type":"ACHIEVED","detail":"c46ab52014f129cd","idempotency_key":"scorer_id in other letters alone","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"2de0a7e1db06e3f05c768fa6d526e0c5cfe281a5bf2e6f73adeb527316e411f6"}
 {"seq":357,"intent_seq":0,"intent_id":"ec2da056aaa2d7b5","type":"DECLARED","detail":"ec2da056aaa2d7b5"}
 {"seq":358,"intent_seq":1,"intent_id":"ec2da056aaa2d7b5","type":"RESOLVING"}
 {"seq":359,"intent_seq":2,"intent_id":"ec2da056aaa2d7b5","type":"ACTIVE"}
 {"seq":360,"intent_seq":3,"intent_id":"ec2da056aaa2d7b5","type":"VERIFYING"}
 {"seq":361,"intent_seq":4,"intent_id":"ec2da056aaa2d7b5","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":362,"intent_seq":5,"intent_id":"ec2da056aaa2d7b5","type":"IDEMPOTENCY_RESERVED","detail":"idempotency_key with U+212A alone"}
-{"seq":363,"intent_seq":6,"intent_id":"ec2da056aaa2d7b5","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":364,"intent_seq":7,"intent_id":"ec2da056aaa2d7b5","type":"ACHIEVED","detail":"ec2da056aaa2d7b5","idempotency_Key":"idempotency_key with U+212A alone","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"6bc40f96db107407f737d5ad6fc3161a7184953a4afb1c27cc195de72083156d"}
+{"seq":363,"intent_seq":6,"intent_id":"ec2da056aaa2d7b5","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":364,"intent_seq":7,"intent_id":"ec2da056aaa2d7b5","type":"ACHIEVED","detail":"ec2da056aaa2d7b5","idempotency_Key":"idempotency_key with U+212A alone","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"7259be543507485401e3d8e73953d58a0b61ffd4773e4dc81063eb6b06d67d6b"}
 {"seq":365,"intent_seq":0,"intent_id":"93b2fceb7e3691e7","type":"DECLARED","detail":"93b2fceb7e3691e7"}
 {"seq":366,"intent_seq":1,"intent_id":"93b2fceb7e3691e7","type":"RESOLVING"}
 {"seq":367,"intent_seq":2,"intent_id":"93b2fceb7e3691e7","type":"ACTIVE"}
 {"seq":368,"intent_seq":3,"intent_id":"93b2fceb7e3691e7","type":"VERIFYING"}
 {"seq":369,"intent_seq":4,"intent_id":"93b2fceb7e3691e7","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":370,"intent_seq":5,"intent_id":"93b2fceb7e3691e7","type":"IDEMPOTENCY_RESERVED","detail":"two names in capitals on one line"}
-{"seq":371,"intent_seq":6,"intent_id":"93b2fceb7e3691e7","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":372,"intent_seq":7,"intent_id":"93b2fceb7e3691e7","type":"ACHIEVED","detail":"93b2fceb7e3691e7","idempotency_key":"two names in capitals on one line","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"122689b8d9e94a7ff82bc3e9bbf7d13078216cb68c216393a50a8ae34252c808","TYPE":"SHADOW_RECORDED","INTENT_ID":"other"}
+{"seq":371,"intent_seq":6,"intent_id":"93b2fceb7e3691e7","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":372,"intent_seq":7,"intent_id":"93b2fceb7e3691e7","type":"ACHIEVED","detail":"93b2fceb7e3691e7","idempotency_key":"two names in capitals on one line","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"308219a8088382b52c6c6a5f2d082725e23fd6819264b776880da86b50610d5d","TYPE":"SHADOW_RECORDED","INTENT_ID":"other"}
 {"seq":373,"intent_seq":0,"intent_id":"b7fbc6af6afd02af","type":"DECLARED","detail":"b7fbc6af6afd02af"}
 {"seq":374,"intent_seq":1,"intent_id":"b7fbc6af6afd02af","type":"RESOLVING"}
 {"seq":375,"intent_seq":2,"intent_id":"b7fbc6af6afd02af","type":"ACTIVE"}
 {"seq":376,"intent_seq":3,"intent_id":"b7fbc6af6afd02af","type":"VERIFYING"}
 {"seq":377,"intent_seq":4,"intent_id":"b7fbc6af6afd02af","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":378,"intent_seq":5,"intent_id":"b7fbc6af6afd02af","type":"IDEMPOTENCY_RESERVED","detail":"an unknown name twice"}
-{"seq":379,"intent_seq":6,"intent_id":"b7fbc6af6afd02af","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":380,"intent_seq":7,"intent_id":"b7fbc6af6afd02af","type":"ACHIEVED","detail":"b7fbc6af6afd02af","idempotency_key":"an unknown name twice","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"e79c99561b2f5f105ea730315d8f8460a94bc75d9a1491297f86e2aa2abcf174","more":1,"more":2}
+{"seq":379,"intent_seq":6,"intent_id":"b7fbc6af6afd02af","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":380,"intent_seq":7,"intent_id":"b7fbc6af6afd02af","type":"ACHIEVED","detail":"b7fbc6af6afd02af","idempotency_key":"an unknown name twice","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"c8c33e2f2f0ca61257e5c557b5b0ab1421fb4f18e8ac2ec41a55be6e6eefcd17","more":1,"more":2}
 {"seq":381,"intent_seq":0,"intent_id":"a72b172ab33f99b3","type":"DECLARED","detail":"a72b172ab33f99b3"}
 {"seq":382,"intent_seq":1,"intent_id":"a72b172ab33f99b3","type":"RESOLVING"}
 {"seq":383,"intent_seq":2,"intent_id":"a72b172ab33f99b3","type":"ACTIVE"}
 {"seq":384,"intent_seq":3,"intent_id":"a72b172ab33f99b3","type":"VERIFYING"}
 {"seq":385,"intent_seq":4,"intent_id":"a72b172ab33f99b3","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":386,"intent_seq":5,"intent_id":"a72b172ab33f99b3","type":"IDEMPOTENCY_RESERVED","detail":"an unknown name in two letter cases"}
-{"seq":387,"intent_seq":6,"intent_id":"a72b172ab33f99b3","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":388,"intent_seq":7,"intent_id":"a72b172ab33f99b3","type":"ACHIEVED","detail":"a72b172ab33f99b3","idempotency_key":"an unknown name in two letter cases","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"c6014adb218e4084f366d452182eb054b3da5bd0962fd70187a0ebc2179e4a6d","more":1,"MORE":2}
+{"seq":387,"intent_seq":6,"intent_id":"a72b172ab33f99b3","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":388,"intent_seq":7,"intent_id":"a72b172ab33f99b3","type":"ACHIEVED","detail":"a72b172ab33f99b3","idempotency_key":"an unknown name in two letter cases","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"9e2cf31e661e42115467bbd0bf9192f287c1877c0bd88396cc40f97d987b9e94","more":1,"MORE":2}
 {"seq":389,"intent_seq":0,"intent_id":"9e130b8f9a407563","type":"DECLARED","detail":"9e130b8f9a407563"}
 {"seq":390,"intent_seq":1,"intent_id":"9e130b8f9a407563","type":"RESOLVING"}
 {"seq":391,"intent_seq":2,"intent_id":"9e130b8f9a407563","type":"ACTIVE"}
 {"seq":392,"intent_seq":3,"intent_id":"9e130b8f9a407563","type":"VERIFYING"}
 {"seq":393,"intent_seq":4,"intent_id":"9e130b8f9a407563","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":394,"intent_seq":5,"intent_id":"9e130b8f9a407563","type":"IDEMPOTENCY_RESERVED","detail":"the same, in the letters that no known name has"}
-{"seq":395,"intent_seq":6,"intent_id":"9e130b8f9a407563","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":396,"intent_seq":7,"intent_id":"9e130b8f9a407563","type":"ACHIEVED","detail":"9e130b8f9a407563","idempotency_key":"the same, in the letters that no known name has","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"e293c3737d7e98e7bfa13831977ff09eb7dacb26e3f0c10c2e5d01d5007453c0","bgvwxz":1,"BGVWXZ":2}
+{"seq":395,"intent_seq":6,"intent_id":"9e130b8f9a407563","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":396,"intent_seq":7,"intent_id":"9e130b8f9a407563","type":"ACHIEVED","detail":"9e130b8f9a407563","idempotency_key":"the same, in the letters that no known name has","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"cb1dad22b05976f516c2e7589672bf345a82f164d2a5eff215531ff061d7b095","bgvwxz":1,"BGVWXZ":2}
 {"seq":397,"intent_seq":0,"intent_id":"80a173030c6a7e0c","type":"DECLARED","detail":"80a173030c6a7e0c"}
 {"seq":398,"intent_seq":1,"intent_id":"80a173030c6a7e0c","type":"RESOLVING"}
 {"seq":399,"intent_seq":2,"intent_id":"80a173030c6a7e0c","type":"ACTIVE"}
 {"seq":400,"intent_seq":3,"intent_id":"80a173030c6a7e0c","type":"VERIFYING"}
 {"seq":401,"intent_seq":4,"intent_id":"80a173030c6a7e0c","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":402,"intent_seq":5,"intent_id":"80a173030c6a7e0c","type":"IDEMPOTENCY_RESERVED","detail":"an empty name twice"}
-{"seq":403,"intent_seq":6,"intent_id":"80a173030c6a7e0c","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":404,"intent_seq":7,"intent_id":"80a173030c6a7e0c","type":"ACHIEVED","detail":"80a173030c6a7e0c","idempotency_key":"an empty name twice","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"9b09621c3717a2abef9746e4c0ae029c167071da6b9b080069916403659f7f82","":1,"":2}
+{"seq":403,"intent_seq":6,"intent_id":"80a173030c6a7e0c","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":404,"intent_seq":7,"intent_id":"80a173030c6a7e0c","type":"ACHIEVED","detail":"80a173030c6a7e0c","idempotency_key":"an empty name twice","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"008b0a6f1f3b571a303af8a2d61763dc37fdc3db4f6c2e7f7def9fe476ec888a","":1,"":2}
 {"seq":405,"intent_seq":0,"intent_id":"7d9f5dc4cb79e652","type":"DECLARED","detail":"7d9f5dc4cb79e652"}
 {"seq":406,"intent_seq":1,"intent_id":"7d9f5dc4cb79e652","type":"RESOLVING"}
 {"seq":407,"intent_seq":2,"intent_id":"7d9f5dc4cb79e652","type":"ACTIVE"}
 {"seq":408,"intent_seq":3,"intent_id":"7d9f5dc4cb79e652","type":"VERIFYING"}
 {"seq":409,"intent_seq":4,"intent_id":"7d9f5dc4cb79e652","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":410,"intent_seq":5,"intent_id":"7d9f5dc4cb79e652","type":"IDEMPOTENCY_RESERVED","detail":"an unknown name twice, once with U+017F"}
-{"seq":411,"intent_seq":6,"intent_id":"7d9f5dc4cb79e652","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":412,"intent_seq":7,"intent_id":"7d9f5dc4cb79e652","type":"ACHIEVED","detail":"7d9f5dc4cb79e652","idempotency_key":"an unknown name twice, once with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"12533d45b8d35fc03464e64e13893a3b627eb8ab1c288d6c0a8214616888861e","ſtep":1,"step":2}
+{"seq":411,"intent_seq":6,"intent_id":"7d9f5dc4cb79e652","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":412,"intent_seq":7,"intent_id":"7d9f5dc4cb79e652","type":"ACHIEVED","detail":"7d9f5dc4cb79e652","idempotency_key":"an unknown name twice, once with U+017F","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"bfd58ec6550146e0c9c9fae13365be2c3d706b0ccf23f036410f3c96140a4314","ſtep":1,"step":2}
 {"seq":413,"intent_seq":0,"intent_id":"d4bf1839e2b90cf0","type":"DECLARED","detail":"d4bf1839e2b90cf0"}
 {"seq":414,"intent_seq":1,"intent_id":"d4bf1839e2b90cf0","type":"RESOLVING"}
 {"seq":415,"intent_seq":2,"intent_id":"d4bf1839e2b90cf0","type":"ACTIVE"}
 {"seq":416,"intent_seq":3,"intent_id":"d4bf1839e2b90cf0","type":"VERIFYING"}
 {"seq":417,"intent_seq":4,"intent_id":"d4bf1839e2b90cf0","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":418,"intent_seq":5,"intent_id":"d4bf1839e2b90cf0","type":"IDEMPOTENCY_RESERVED","detail":"an unknown name twice, once with U+212A"}
-{"seq":419,"intent_seq":6,"intent_id":"d4bf1839e2b90cf0","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":420,"intent_seq":7,"intent_id":"d4bf1839e2b90cf0","type":"ACHIEVED","detail":"d4bf1839e2b90cf0","idempotency_key":"an unknown name twice, once with U+212A","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"2391ac557c60149e27c55720c00478688caf2db8f2fd84c506742fc1d5730828","Kind":1,"kind":2}
+{"seq":419,"intent_seq":6,"intent_id":"d4bf1839e2b90cf0","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":420,"intent_seq":7,"intent_id":"d4bf1839e2b90cf0","type":"ACHIEVED","detail":"d4bf1839e2b90cf0","idempotency_key":"an unknown name twice, once with U+212A","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"9e53b46a92165741bf036563bf6098297ff4486a44c6da5d0778008d7674ae1a","Kind":1,"kind":2}
 {"seq":421,"intent_seq":0,"intent_id":"aa68a68ceb886738","type":"DECLARED","detail":"aa68a68ceb886738"}
 {"seq":422,"intent_seq":1,"intent_id":"aa68a68ceb886738","type":"RESOLVING"}
 {"seq":423,"intent_seq":2,"intent_id":"aa68a68ceb886738","type":"ACTIVE"}
 {"seq":424,"intent_seq":3,"intent_id":"aa68a68ceb886738","type":"VERIFYING"}
 {"seq":425,"intent_seq":4,"intent_id":"aa68a68ceb886738","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":426,"intent_seq":5,"intent_id":"aa68a68ceb886738","type":"IDEMPOTENCY_RESERVED","detail":"two halves of surrogate pairs, each read as U+FFFD"}
-{"seq":427,"intent_seq":6,"intent_id":"aa68a68ceb886738","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":428,"intent_seq":7,"intent_id":"aa68a68ceb886738","type":"ACHIEVED","detail":"aa68a68ceb886738","idempotency_key":"two halves of surrogate pairs, each read as U+FFFD","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"abfda2c7875d64f71232b32676aca1531cd034d80e195ba3f72980b6f28a21f3","\ud800":1,"\udc00":2}
+{"seq":427,"intent_seq":6,"intent_id":"aa68a68ceb886738","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":428,"intent_seq":7,"intent_id":"aa68a68ceb886738","type":"ACHIEVED","detail":"aa68a68ceb886738","idempotency_key":"two halves of surrogate pairs, each read as U+FFFD","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"bf16e38382934b54cb05c6ad154c73003c63452233a07a55d29bf3bdc6387bf1","\ud800":1,"\udc00":2}
 {"seq":429,"intent_seq":0,"intent_id":"6dfb927642f65ba5","type":"DECLARED","detail":"6dfb927642f65ba5"}
 {"seq":430,"intent_seq":1,"intent_id":"6dfb927642f65ba5","type":"RESOLVING"}
 {"seq":431,"intent_seq":2,"intent_id":"6dfb927642f65ba5","type":"ACTIVE"}
 {"seq":432,"intent_seq":3,"intent_id":"6dfb927642f65ba5","type":"VERIFYING"}
 {"seq":433,"intent_seq":4,"intent_id":"6dfb927642f65ba5","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":434,"intent_seq":5,"intent_id":"6dfb927642f65ba5","type":"IDEMPOTENCY_RESERVED","detail":"half of a surrogate pair and U+FFFD"}
-{"seq":435,"intent_seq":6,"intent_id":"6dfb927642f65ba5","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":436,"intent_seq":7,"intent_id":"6dfb927642f65ba5","type":"ACHIEVED","detail":"6dfb927642f65ba5","idempotency_key":"half of a surrogate pair and U+FFFD","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"cefc4516c0d7bae9e1408798223f14416b7d13a4e0f71b0a298165e3370ae0a2","\ud800":1,"�":2}
+{"seq":435,"intent_seq":6,"intent_id":"6dfb927642f65ba5","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":436,"intent_seq":7,"intent_id":"6dfb927642f65ba5","type":"ACHIEVED","detail":"6dfb927642f65ba5","idempotency_key":"half of a surrogate pair and U+FFFD","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"615d26b4016cb0961d9bea5141db43ba0cbe812961082b454645c5801acb567f","\ud800":1,"�":2}
 {"seq":437,"intent_seq":0,"intent_id":"b77baf4daf5dd5ac","type":"DECLARED","detail":"b77baf4daf5dd5ac"}
 {"seq":438,"intent_seq":1,"intent_id":"b77baf4daf5dd5ac","type":"RESOLVING"}
 {"seq":439,"intent_seq":2,"intent_id":"b77baf4daf5dd5ac","type":"ACTIVE"}
 {"seq":440,"intent_seq":3,"intent_id":"b77baf4daf5dd5ac","type":"VERIFYING"}
 {"seq":441,"intent_seq":4,"intent_id":"b77baf4daf5dd5ac","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":442,"intent_seq":5,"intent_id":"b77baf4daf5dd5ac","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id with a number"}
-{"seq":443,"intent_seq":6,"intent_id":"b77baf4daf5dd5ac","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":444,"intent_seq":7,"intent_id":"b77baf4daf5dd5ac","type":"ACHIEVED","detail":"b77baf4daf5dd5ac","idempotency_key":"scorer_id with a number","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"8db6e2d0119dd389eb00dc8779d6ae04f3c61baa777cd8b8fa95f3c58ad255b8","scorer_id":7}
+{"seq":443,"intent_seq":6,"intent_id":"b77baf4daf5dd5ac","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":444,"intent_seq":7,"intent_id":"b77baf4daf5dd5ac","type":"ACHIEVED","detail":"b77baf4daf5dd5ac","idempotency_key":"scorer_id with a number","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"f33de71e591a00c3a1c56af33d79bbf2b4818a8a700cc08bf5f64e92605909f5","scorer_id":7}
 {"seq":445,"intent_seq":0,"intent_id":"67f28d7f69a994a8","type":"DECLARED","detail":"67f28d7f69a994a8"}
 {"seq":446,"intent_seq":1,"intent_id":"67f28d7f69a994a8","type":"RESOLVING"}
 {"seq":447,"intent_seq":2,"intent_id":"67f28d7f69a994a8","type":"ACTIVE"}
 {"seq":448,"intent_seq":3,"intent_id":"67f28d7f69a994a8","type":"VERIFYING"}
 {"seq":449,"intent_seq":4,"intent_id":"67f28d7f69a994a8","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":450,"intent_seq":5,"intent_id":"67f28d7f69a994a8","type":"IDEMPOTENCY_RESERVED","detail":"scorer_id with null"}
-{"seq":451,"intent_seq":6,"intent_id":"67f28d7f69a994a8","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
-{"seq":452,"intent_seq":7,"intent_id":"67f28d7f69a994a8","type":"ACHIEVED","detail":"67f28d7f69a994a8","idempotency_key":"scorer_id with null","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"a7bafd7ed9d298f386282352fa31107bd22cef147a289bab29637656316e62b5","scorer_id":null}
+{"seq":451,"intent_seq":6,"intent_id":"67f28d7f69a994a8","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
+{"seq":452,"intent_seq":7,"intent_id":"67f28d7f69a994a8","type":"ACHIEVED","detail":"67f28d7f69a994a8","idempotency_key":"scorer_id with null","rule_artifact_hash":"rule-hash","intent_spec_hash":"hash","trajectory_hash":"d7e237b3ae7f9e0a6818e05f256af8a14c7660e94c2234880c8aa8c0454103be","scorer_id":null}
 {"seq":453,"intent_seq":0,"intent_id":"ee255e1718e8f7d7","type":"DECLARED","detail":"ee255e1718e8f7d7"}
 {"seq":454,"intent_seq":1,"intent_id":"ee255e1718e8f7d7","type":"RESOLVING"}
 {"seq":455,"intent_seq":2,"intent_id":"ee255e1718e8f7d7","type":"ACTIVE"}
 {"seq":456,"intent_seq":3,"intent_id":"ee255e1718e8f7d7","type":"VERIFYING"}
 {"seq":457,"intent_seq":4,"intent_id":"ee255e1718e8f7d7","type":"SCORED","detail":"alpha:PASS","scorer_id":"live"}
 {"seq":458,"intent_seq":5,"intent_id":"ee255e1718e8f7d7","type":"IDEMPOTENCY_RESERVED","detail":"a line cut off behind a name that stood twice"}
-{"seq":459,"intent_seq":6,"intent_id":"ee255e1718e8f7d7","type":"BOUND","detail":"{\"binding_version\":1,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\"}"}
+{"seq":459,"intent_seq":6,"intent_id":"ee255e1718e8f7d7","type":"BOUND","detail":"{\"binding_version\":2,\"intent_spec_hash\":\"hash\",\"rule_artifact_hash\":\"rule-hash\",\"approving_keyid\":\"test-key\",\"unit\":\"\",\"unit_version\":0,\"unit_record\":\"\",\"owner_keyid\":\"\",\"action_digest\":\"\",\"trust_root\":\"3333333333333333333333333333333333333333333333333333333333333333\",\"scorer_says_given\":[[\"alpha\",\"unsaid\",\"\"]]}"}
 {"type":"ACHIEVED","seq":460,"intent_seq":7,"intent_id":"ee255e1718e8f7d7","type":"ACHIEVED",

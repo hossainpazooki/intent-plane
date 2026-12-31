@@ -82,8 +82,8 @@ var terminalTypes = map[string]bool{
 var traceTypes = map[string]bool{"ACHIEVED": true, "SHADOW_RECORDED": true}
 
 // Finding is one reported line: a scope ("feed" or an intent id), a verdict,
-// and a closed-vocabulary reason. For VERIFIED it is "", or on a grant the word
-// that says how much of it is bound (binding.go).
+// and a closed-vocabulary reason. For VERIFIED it is "", or on a grant the words
+// that say how much of it is bound and what the scorer said (binding.go).
 type Finding struct {
 	Scope   string
 	Verdict Verdict

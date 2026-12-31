@@ -176,12 +176,14 @@ func (s *Store) firstTombstone(hash string) (ref, keyid string, state TombstoneS
 // Resolution is what the gate receives for a declared intent: the verified
 // payload, where it came from, and which key attested it. Record is the unit
 // record that a unit specification resolved under, as it was read for that, and
-// nil for a specification of no unit.
+// nil for a specification of no unit. TrustRoot is the digest of the trust root
+// that the store was opened with.
 type Resolution struct {
-	Payload SpecPayload
-	Source  string // "store" | "wire"
-	KeyID   string
-	Record  *RecordView
+	Payload   SpecPayload
+	Source    string // "store" | "wire"
+	KeyID     string
+	Record    *RecordView
+	TrustRoot string
 }
 
 // ErrUnattested means no verified, pinned spec exists for the claimed hash:
@@ -239,7 +241,7 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			}
 			record = &rec
 		}
-		return Resolution{Payload: p, Source: "store", KeyID: keyid, Record: record}, nil
+		return Resolution{Payload: p, Source: "store", KeyID: keyid, Record: record, TrustRoot: s.root.SHA256}, nil
 	}
 	// Wire path (hybrid): verified AND pinned, else unattested.
 	if len(wireEnv) > 0 && s.Pinned(hash) {
@@ -259,7 +261,7 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			// Row C4 (§2.6): a unit specification never resolves from the wire.
 			return Resolution{}, ErrUnattested
 		}
-		return Resolution{Payload: p, Source: "wire", KeyID: keyid}, nil
+		return Resolution{Payload: p, Source: "wire", KeyID: keyid, TrustRoot: s.root.SHA256}, nil
 	}
 	return Resolution{}, ErrUnattested
 }

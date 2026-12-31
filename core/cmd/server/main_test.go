@@ -23,6 +23,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -666,74 +667,107 @@ func TestForceScoresStillWins(t *testing.T) {
 }
 
 // TestDeterminismConditionalOnScores (CONTRACT.md §5.4 claim 10): given the
-// same score per (criterion, phase), the gate's events and TrajectoryHash are
-// byte-identical whether the forced scorer or the live HTTPScorer produced
-// them — and the scorer's free-text basis appears NOWHERE in the durable feed.
+// same score per (criterion, phase), and for a grant the same words on the
+// action's bytes under a trust root of the same bytes, the gate's events and
+// TrajectoryHash are byte-identical — and the scorer's free-text basis appears
+// NOWHERE in the durable feed. A grant with forced scores differs from a live
+// one in BOUND and in the hash, and in no other event; a refusal does not.
 func TestDeterminismConditionalOnScores(t *testing.T) {
 	const poison = "POISON-BASIS-MARKER-must-never-be-durable"
 
-	// Run A: forced scorer, PASS at both phases.
-	t.Setenv("INTENT_SCORER_URL", "")
-	dirA, dirB := t.TempDir(), t.TempDir()
-	tsA := boot(t, dirA)
-	respA := tsA.postIntent(intentBody("seed-det", "key-det", tsA.attestVolatileAlpha(), "PASS", "PASS"))
-	eventsA := tsA.getEvents("?since=0").Events
-	tsA.close()
-
-	// Run B: live httptest scorer answering the SAME scores, with a poisoned
-	// basis that must stay observability-only.
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"result":"PASS","basis":"` + poison + `"}`))
-	}))
-	defer srv.Close()
-	t.Setenv("INTENT_SCORER_URL", srv.URL)
-	// The same approver: a grant names the key that approved its policy (§2.3).
-	key, err := os.ReadFile(filepath.Join(dirA, "attester.key.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dirB, "attester.key.json"), key, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	tsB := boot(t, dirB)
-	respB := tsB.postIntent(intentBodyNoForce("seed-det", "key-det", tsB.attestVolatileAlpha()))
-	eventsB := tsB.getEvents("?since=0").Events
-
-	if respA.Terminal != respB.Terminal || respA.TrajectoryHash != respB.TrajectoryHash {
-		t.Fatalf("terminal/hash diverged across scorers:\n forced: %+v\n live:   %+v", respA, respB)
-	}
-	if len(eventsA) != len(eventsB) {
-		t.Fatalf("event counts diverged: forced %d, live %d", len(eventsA), len(eventsB))
-	}
-	for i := range eventsA {
-		a, b := eventsA[i], eventsB[i]
-		// scorer_id is the ONE field whose purpose is to differ across
-		// scorers: it witnesses WHICH authority answered, so a forced grant
-		// is never byte-indistinguishable from a live-scored one. Like
-		// GlobalSeq it is feed-level and hash-exempt; determinism-conditional-
-		// on-scores holds over everything else, byte for byte.
-		//
-		// The witness must be POSITIVELY present on every scoring event
-		// (CONTRACT.md §5.3 row (h)): a skeptic pass proved the whole suite
-		// stayed green with the stamping deleted, because empty==empty
-		// satisfied the equality below. Assert presence BEFORE zeroing.
-		if a.Type == "SCORED" || a.Type == "RECHECK" {
-			if a.ScorerID != "forced" {
-				t.Fatalf("event %d (%s): forced-run scorer_id = %q, want \"forced\" — the witness is missing", i, a.Type, a.ScorerID)
+	// Each run has a server and a feed of its own, and the same approver and so
+	// the same trust root: a grant names both (§2.3).
+	first := t.TempDir()
+	run := func(dir, scorer, body string) (intentResponse, []durable.Record) {
+		t.Helper()
+		t.Setenv("INTENT_SCORER_URL", scorer)
+		if dir != first {
+			key, err := os.ReadFile(filepath.Join(first, "attester.key.json"))
+			if err != nil {
+				t.Fatal(err)
 			}
-			if b.ScorerID != "live" {
-				t.Fatalf("event %d (%s): live-run scorer_id = %q, want \"live\" — the witness is missing", i, b.Type, b.ScorerID)
+			if err := os.WriteFile(filepath.Join(dir, "attester.key.json"), key, 0o600); err != nil {
+				t.Fatal(err)
 			}
-			a.ScorerID, b.ScorerID = "", ""
 		}
-		if a != b {
-			t.Fatalf("event %d diverged across scorers:\n forced: %+v\n live:   %+v", i, eventsA[i], eventsB[i])
+		ts := boot(t, dir)
+		defer ts.close()
+		resp := ts.postIntent(strings.Replace(body, "SPEC", ts.attestVolatileAlpha(), 1))
+		return resp, ts.getEvents("?since=0").Events
+	}
+	// A live scorer that answers result, with a poisoned basis that must stay
+	// observability-only, and says more.
+	answers := func(result, more string) string {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"result":"` + result + `","basis":"` + poison + `"` + more + `}`))
+		}))
+		t.Cleanup(srv.Close)
+		return srv.URL
+	}
+	live := intentBodyNoForce("seed-det", "key-det", "SPEC")
+	respA, eventsA := run(first, answers("PASS", `,"action_given":"no"`), live)
+	if respA.Terminal != string(lifecycle.Achieved) {
+		t.Fatalf("the first live run: %+v", respA)
+	}
+
+	// Live against live, by two scorers that say the same.
+	respB, eventsB := run(t.TempDir(), answers("PASS", `,"more":1,"action_given":"no"`), live)
+	if respA != respB || !reflect.DeepEqual(eventsA, eventsB) {
+		t.Errorf("the same scores and words diverged:\n %+v\n %+v\n %+v\n %+v", respA, eventsA, respB, eventsB)
+	}
+
+	// Forced against live. scorer_id witnesses WHICH authority answered, so a
+	// forced grant is never byte-indistinguishable from a live-scored one. Like
+	// GlobalSeq it is feed-level and hash-exempt.
+	//
+	// The witness must be POSITIVELY present on every scoring event (CONTRACT.md
+	// §5.3 row (h)): a skeptic pass proved the whole suite stayed green with the
+	// stamping deleted, because empty==empty satisfied the equality below.
+	// Assert presence BEFORE zeroing.
+	differ := func(forced, live []durable.Record) (types []string) {
+		t.Helper()
+		if len(forced) != len(live) {
+			t.Fatalf("event counts diverged: forced %d, live %d", len(forced), len(live))
 		}
+		for i, f := range forced {
+			l := live[i]
+			if f.Type == "SCORED" || f.Type == "RECHECK" {
+				if f.ScorerID != "forced" || l.ScorerID != "live" {
+					t.Fatalf("event %d (%s): scorer_id %q and %q, want \"forced\" and \"live\" — the witness is missing", i, f.Type, f.ScorerID, l.ScorerID)
+				}
+				f.ScorerID, l.ScorerID = "", ""
+			}
+			if f != l {
+				types = append(types, f.Type)
+				f.TrajectoryHash, l.TrajectoryHash = "", ""
+				if f != l && f.Type != "BOUND" {
+					t.Errorf("event %d diverged in more than the hash:\n forced: %+v\n live:   %+v", i, forced[i], live[i])
+				}
+			}
+		}
+		return types
+	}
+	respF, eventsF := run(t.TempDir(), "", intentBody("seed-det", "key-det", "SPEC", "PASS", "PASS"))
+	if respF.Terminal != respA.Terminal || respF.TrajectoryHash == respA.TrajectoryHash {
+		t.Errorf("a forced and a live grant: %+v and %+v, want one terminal and two hashes", respF, respA)
+	}
+	if got := differ(eventsF, eventsA); !reflect.DeepEqual(got, []string{"BOUND", "ACHIEVED"}) {
+		t.Errorf("a forced and a live grant differ in %q, want BOUND and, for the hash, ACHIEVED", got)
+	}
+
+	// A refusal holds none of the words.
+	refusedLive, eventsRL := run(t.TempDir(), answers("FAIL", `,"action_given":"yes"`), live)
+	refusedForced, eventsRF := run(t.TempDir(), "", intentBody("seed-det", "key-det", "SPEC", "FAIL", ""))
+	if refusedLive.Terminal != string(lifecycle.Failed) || refusedLive != refusedForced {
+		t.Errorf("a forced and a live refusal: %+v and %+v, want them the same", refusedForced, refusedLive)
+	}
+	if got := differ(eventsRF, eventsRL); got != nil {
+		t.Errorf("a forced and a live refusal differ in %q", got)
 	}
 
 	// basis must be nowhere in the durable feed — not as a field, not as text.
-	raw, err := json.Marshal(eventsB)
+	raw, err := json.Marshal([][]durable.Record{eventsA, eventsB, eventsRL})
 	if err != nil {
 		t.Fatalf("marshal events: %v", err)
 	}

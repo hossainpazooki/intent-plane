@@ -94,8 +94,8 @@ var ofALine = regexp.MustCompile(`(?m)^feed [A-Z]+ (unparseable-line|bad-record|
 func TestRecoveryReadsWhatTheVerifiersRead(t *testing.T) {
 	folder := filepath.Join("..", "..", "contract", "feed")
 	feeds, err := filepath.Glob(filepath.Join(folder, "events-*.jsonl"))
-	if err != nil || len(feeds) < 6 {
-		t.Fatalf("%d frozen feeds (%v), want 6 or more", len(feeds), err)
+	if err != nil || len(feeds) < 9 {
+		t.Fatalf("%d frozen feeds (%v), want 9 or more", len(feeds), err)
 	}
 	for _, feed := range feeds {
 		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(feed), "events-"), ".jsonl")

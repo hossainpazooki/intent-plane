@@ -43,10 +43,19 @@ says nothing of what it was made under, as gates wrote it before 2026-12-29. `gr
 declared it. A key is named by the id that the gate's own list of trusted keys
 gives it.
 
+A grant of version 2, as gates write it since 2026-12-31, has a second word. It sums up
+what the scorer said, for each criterion, of whether it gave the action's bytes to the rule
+code that answered: `scorer-says:given` (each time), `part-given`, `not-given`, `nothing`
+(it did not say) or `forced` (no scorer was asked). The entries stand in the `BOUND`
+record. This is the scorer's word: the verifier cannot tell whether it is true, and `given`
+does not mean that the code read the bytes. `trust_root` in that record is the digest of the
+gate's list of trusted keys, as a file: keep yours to know later whose key an id was.
+
 Two things to look at in the feed yourself, since neither changes the verdict. An
-unbound grant after a bound one: a gate that binds its grants binds each. And
-`scorer_id` on the `SCORED` and `RECHECK` records: `forced` is a test setting, and
-no hash covers the field.
+unbound grant after a bound one, or one without a second word after one that has it: a gate
+that writes these writes them on each, so ask whether an older gate ran in between. And `scorer_id` on the `SCORED` and `RECHECK` records:
+`forced` is a test setting, and no hash covers the field. On a grant of version 2 the verifier
+holds it against the entries, and refutes one that does not fit (`bound-scorer-id`).
 
 Not yet provable, stated rather than hidden (`docs/assurance.md`, stage
 table): that the log was **never rewritten** (record signing is staged, R1)

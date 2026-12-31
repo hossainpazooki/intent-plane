@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"time"
 
@@ -42,9 +43,20 @@ func (s Score) String() string {
 	}
 }
 
+// Given is what a scorer says, with a score, of whether it gave the action's
+// bytes to the rule code that answered (CONTRACT.md §2.3).
+type Given string
+
+const (
+	GivenYes    Given = "yes"
+	GivenNo     Given = "no"
+	GivenUnsaid Given = "unsaid" // the answer does not say; never sent by a scorer
+	GivenForced Given = "forced" // no scorer was asked; never sent by a scorer
+)
+
 // Scorer scores ONE named criterion for an intent in a given phase.
 type Scorer interface {
-	Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) Score
+	Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) (Score, Given)
 }
 
 // HTTPScorer calls the Python "/ml/evaluate" endpoint. On any error it returns
@@ -79,8 +91,9 @@ func noRedirect(*http.Request, []*http.Request) error {
 
 // Score POSTs an EvalRequest to the configured endpoint and maps the response
 // result to a Score. ANY transport error, non-2xx status, or decode failure maps
-// to Unevaluable (fail-closed) — never a silent pass.
-func (h *HTTPScorer) Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) Score {
+// to Unevaluable (fail-closed) — never a silent pass. So does an action_given
+// that is neither "yes" nor "no": the other words are the gate's own.
+func (h *HTTPScorer) Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) (Score, Given) {
 	body, err := json.Marshal(EvalRequest{
 		IntentID:         i.ID(),
 		Criterion:        c.Name,
@@ -92,12 +105,12 @@ func (h *HTTPScorer) Score(ctx context.Context, i intent.Intent, c intent.Criter
 		ActionDigest:     i.ActionDigest,
 	})
 	if err != nil {
-		return Unevaluable
+		return Unevaluable, GivenUnsaid
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.Endpoint, bytes.NewReader(body))
 	if err != nil {
-		return Unevaluable
+		return Unevaluable, GivenUnsaid
 	}
 	req.Header.Set("Content-Type", "application/json")
 
@@ -110,27 +123,63 @@ func (h *HTTPScorer) Score(ctx context.Context, i intent.Intent, c intent.Criter
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return Unevaluable
+		return Unevaluable, GivenUnsaid
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return Unevaluable
+		return Unevaluable, GivenUnsaid
 	}
 
-	var out EvalResponse
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return Unevaluable
+	out, err := readAnswer(resp.Body)
+	if err != nil {
+		return Unevaluable, GivenUnsaid
+	}
+
+	said := GivenUnsaid
+	if out.ActionGiven != nil {
+		said = Given(*out.ActionGiven)
+		if said != GivenYes && said != GivenNo {
+			return Unevaluable, GivenUnsaid
+		}
 	}
 
 	switch out.Result {
 	case "PASS":
-		return Pass
+		return Pass, said
 	case "FAIL":
-		return Fail
+		return Fail, said
 	default:
-		return Unevaluable
+		return Unevaluable, said
 	}
+}
+
+// readAnswer reads the service's answer, action_given by its exact name: the
+// decoder alone would take "Action_Given" for it too, and a service can send a
+// member of that name for a purpose of its own.
+func readAnswer(body io.Reader) (EvalResponse, error) {
+	var raw json.RawMessage
+	if err := json.NewDecoder(body).Decode(&raw); err != nil {
+		return EvalResponse{}, err
+	}
+	var rest struct {
+		Result string `json:"result"`
+		Basis  string `json:"basis"`
+	}
+	if err := json.Unmarshal(raw, &rest); err != nil {
+		return EvalResponse{}, err
+	}
+	out := EvalResponse{Result: rest.Result, Basis: rest.Basis}
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &members); err != nil {
+		return EvalResponse{}, err
+	}
+	if said, there := members["action_given"]; there {
+		if err := json.Unmarshal(said, &out.ActionGiven); err != nil {
+			return EvalResponse{}, err
+		}
+	}
+	return out, nil
 }
 
 // EvalRequest is the /ml/evaluate request JSON contract (CONTRACT.md §2.4;
@@ -148,10 +197,12 @@ type EvalRequest struct {
 
 // EvalResponse is the /ml/evaluate response JSON contract. Basis is
 // observability only: it MUST NEVER enter the audit log, the durable feed, or
-// any hash (CONTRACT.md §2.4).
+// any hash (CONTRACT.md §2.4). ActionGiven is "yes", "no", or nil where the
+// answer does not say.
 type EvalResponse struct {
-	Result string `json:"result"`
-	Basis  string `json:"basis,omitempty"`
+	Result      string  `json:"result"`
+	Basis       string  `json:"basis,omitempty"`
+	ActionGiven *string `json:"action_given,omitempty"`
 }
 
 // ScoreKey identifies a (criterion name, phase) pair.
@@ -163,19 +214,25 @@ type ScoreKey struct {
 // FakeScorer is the in-package test double used by the gate acceptance tests.
 // Results is keyed by (criterion name, phase); a key absent from Results defaults
 // to Pass (documented ergonomic default; tests set only the failing/unevaluable
-// ones). Every call is appended to Calls in order for call-count assertions.
+// ones). Says is keyed the same way; a key absent from it says GivenUnsaid. Every
+// call is appended to Calls in order for call-count assertions.
 type FakeScorer struct {
 	Results map[ScoreKey]Score
+	Says    map[ScoreKey]Given
 	Calls   []ScoreKey
 }
 
-// Score records the call and returns the configured Score for (c.Name, phase),
-// defaulting to Pass when the key is absent.
-func (f *FakeScorer) Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) Score {
+// Score records the call and returns the configured Score and Given for (c.Name,
+// phase), defaulting to Pass and GivenUnsaid when the key is absent.
+func (f *FakeScorer) Score(ctx context.Context, i intent.Intent, c intent.Criterion, phase intent.Phase) (Score, Given) {
 	key := ScoreKey{Criterion: c.Name, Phase: phase}
 	f.Calls = append(f.Calls, key)
-	if s, ok := f.Results[key]; ok {
-		return s
+	said, ok := f.Says[key]
+	if !ok {
+		said = GivenUnsaid
 	}
-	return Pass
+	if s, ok := f.Results[key]; ok {
+		return s, said
+	}
+	return Pass, said
 }
