@@ -48,7 +48,7 @@ the core verifies what applications sign. The seats live in the APPLICATION
 built on the core, and since the 2026-09-15 fold that application tree — the
 plane table — ships here: the author chassis is `planetable/authoring`; the
 attester's seat — the only production importer of `planetable/authority`'s
-key operations — is `planetable/control` (attest, publish, revoke, promote;
+key operations — is `planetable/control` (attest, publish, revoke, promote, show;
 for unit records, §2.6, attest-record, publish-record, stop);
 `planetable/authority` holds every private-key operation, still under test-grade
 key authority (§2.6). Declarants are external agents on the wire. The core structurally
@@ -700,7 +700,7 @@ the **stores are never per-request**).
 The signed artifact and its stores live in the top-level `plane` package
 (core-side, verification only); the application seats operate on it from
 outside the SDK packages — in this repository, the plane table:
-`planetable/control` (attest, publish, revoke, promote, and for unit records
+`planetable/control` (attest, publish, revoke, promote, show, and for unit records
 attest-record, publish-record, stop; the ONLY production
 importer of `planetable/authority`) and `planetable/authoring`, which holds no
 keys by import graph. `TestKeyPossessionBoundary` pins that separation here and
@@ -758,6 +758,46 @@ read, so the rule does not find it.
 A tombstone whose payload `ParseRevocationPayload` refuses does not revoke. And `stop`
 writes nothing for a policy whose unit it cannot read, while a gate from before this rule
 still resolves it: so `Store.PayloadUnit` reads the unit as before.
+
+**What an attester is shown (2026-12-30).** `control show` prints a policy as
+`ParseSpecPayload` reads it, which is what the gate holds to. It takes no key,
+writes nothing and makes no folder. Before, `attest` and `promote` showed a hash
+alone, and nobody saw the text that `promote` writes. Three forms:
+
+- `-draft <file>`: the policy of a draft.
+- `-root <file> -env <file>`: the policy of an envelope that a key of that root
+  signed. It says that it looked into no store.
+- `-root <file> -store <folder>`: each policy of which the store has an envelope or a
+  pin, once, by its hash. Where there is none, it says so.
+
+`attest` and `promote` print the policy that they sign in the same form, before
+their last line, which is as it was.
+
+For a store, `show` also says what `Store.Resolve` answers for the hash now, by one word
+that stands nowhere else outside quotation marks: `resolves`; `revoked`, with the
+reason or with the words that a tombstone cannot be read; `refused`, with the reason;
+or `pinned`, where the store has the pin and no envelope that can be read, so that a
+caller can still bring that policy (step 3 below), unless it is one of a unit (row C4).
+It ends with exit 0 whatever these answers are. A policy that is refused is not shown, and
+neither is what stands under a revoked hash and is no policy of it. A unit's policy whose
+record is not filed is refused too: `-env` shows it.
+
+```text
+policy 332f0373e107d621a4e2a8e84d47b255c05ee9fe937123cc932d18e11a5f4746
+  posture       enforce
+  action class  "release"
+  unit          none
+  criterion     "loose" threshold 0 stable
+  spec version  1
+```
+
+Every member that the payload has is printed, and each entry of a list on lines of its
+own that begin with what it is. An empty list is as one that is not there, for the gate too. An empty text is `""`, and where there is no unit or no
+criterion it says `none`. Texts stand in quotation marks in plain ASCII, with the escapes
+of JSON for any other character; only a posture and a volatility that §2.6 has may stand
+without the marks. Numbers stand as the gate holds them, without an exponent. The reason
+of a revocation is such a text, and that of a refusal is plain ASCII too. This form is for
+people: a script takes the last line of `attest` and `promote`, and nothing else.
 
 **Spec store** (`INTENT_SPEC_DIR`): `<hash>.env.json` (published envelope),
 `<hash>.pin` (pin marker), `<hash>.revoked.<key>.json` (a SIGNED revocation
@@ -2221,6 +2261,7 @@ first made, not a re-run.
 | 26 | A specification's payload has one reading (§2.6, 2026-12-30): a payload that something other than white space follows, or in which any member, at any depth, stands twice in its object or is spelled otherwise than §2.6 has it, or whose criterion lacks one of its three members or has it `null`, or whose bytes are no UTF-8, is refused by `ParseSpecPayload`, with the reason, and therefore by `control attest` and `promote`, which then write no file, by `Store.Publish` and `control publish`, which then write no file either, by `Store.PublishRecord` for a record that lists it, and by `Store.Resolve` from the store and from the wire, so that the gate asks no scorer, and where the payload's signature and hash are good and it is not revoked, refuses `unevaluable:unattested-spec` and names the reason in the server's own log; a revocation with a member spelled otherwise still revokes, and `stop` still revokes a unit's specification in each such form that the parser took before this rule. Not claimed: that an attester looked at the draft, that another reader takes each number as the gate does, that two names in a policy which look alike are the same name, that a `\u` escape which is half of a surrogate pair is read alike by every reader (Go reads U+FFFD), or anything of a policy that was promoted before this rule. | `go test -count=1 ./plane`: `TestASpecPayloadHasOneReading` (every member of every object, taken from the Go types), `TestASpecificationWithTwoReadingsNeverResolves`, `TestARevocationSpelledOtherwiseStillRevokes`. `./planetable/control`: `TestNoCommandSignsADraftWithTwoReadings`, `TestStopRevokesASpecificationFromBeforeTheRule`, `TestStopSignsNothingForWhatNoGateRead`. `./core/cmd/server`: `TestASpecificationWithTwoReadingsAsksNoScorer`, `TestTheServerSaysWhyAPolicyIsRefused`. |
 | 27 | A line of the feed has one reading (§2.3, §9.1, 2026-12-30): both verifiers refute a line in which a member of §2.3 stands in another letter case or any name stands twice, letter case aside (§9.1), as `member-name`, and one whose `scorer_id` is no text, as `bad-record`, with the same report; they pass over a name that is not known and stands once; and on each line for which a verifier reports nothing of the line itself, a gate that starts on the feed reads the members of §2.3 as the verifiers do, and it gives out nothing from a line that they report as `unparseable-line`; a gate built for 32 bits passes over a line with a number above 2³¹−1 (§2.3). Not claimed: that a gate notices an edited line. A gate checks no hash of its feed when it starts: a line whose `type` was plainly changed to `ACHIEVED` is given to consumers as an approval after the next start; a verifier refutes it, or answers `UNVERIFIABLE no-terminal-hash` where its `trajectory_hash` was taken out too. A gate of v0.1.1 or earlier also reads the names in any letter case. | `go test -count=1 ./verifier` (`TestFixtureMemberNamesRefute`, `TestMemberNameOnALastLineWithoutItsEnd`, `TestBadRecordOnALastLineWithoutItsEnd`, `TestALineIsReadToAHundredLevels`) and `verifier/pyverifier/test_verify.py` (`test_fixture_member_names_refute`, `test_member_name_on_a_last_line_without_its_end`, `test_bad_record_on_a_last_line_without_its_end`, `test_a_line_is_read_to_a_hundred_levels`), on the frozen `events-member-names.jsonl`; `./core/internal/durable` (`TestALineTooDeepIsPassedOver`; `TestRecoveryReadsWhatTheVerifiersRead`: with one odd member more on a line, for each name of §2.3, and on every line of the frozen feeds that its report does not name); `./core/cmd/server` (`TestAnEditedLineGivesNoApproval`: an approval under another key and a shadow run, before and after a restart; `TestTheServerSaysWhichLinesItDidNotRead`). |
 | 28 | A used key stays used across a restart where `idempotency.jsonl` or the feed is damaged, cut or lost, one of them and not both at the same key (§7.2, 2026-12-30): the key is refused, or the gate does not start and says why; a stop stands until its line is taken out, also where the gate is started again by itself; where one more byte of that line is damaged, the stop stands or the key is taken; losses of power alone never stop a start, unless they leave NUL bytes or take a new file out of a folder that the gate could not sync (§7.2); a clean pair of files is not changed. Not claimed: anything where both files lost the same key, or where one byte within a key's own text was changed in the one file that still holds it. | `go test -count=1 ./core/internal/idempotency` (`TestUsedKeysComeFromBothFiles`, `TestAStartStopsOnALineItCannotRead`, `TestAPieceOfALineStopsNothing`, `TestReturnedKeysAreSynced`, `TestWhatAStartSyncs`, `TestAFolderThatIsNotSyncedStopsTheStart`, `TestAFolderThatNothingSyncsStopsNothing`), `./core/cmd/server` (`TestAUsedKeyStaysUsedInEveryOrderOfFaults`: each order of up to three events, and a sample of those of four, with the real handlers and stores), `./planetable` (`TestAGateDoesNotStartWhereAUsedKeyMayBeLost`: the gate as its own process). |
+| 29 | `control show`, `attest` and `promote` print the policy that the gate holds to (§2.6, 2026-12-30): every member of the payload with the value that `ParseSpecPayload` gives it; for `promote` the policy that is signed and not the draft; for a store that nobody changes meanwhile what the gate answers, apart from the policy; of a payload that is refused nothing but what the reason names, and no policy that no key of the root signed, though the reason can name, in quotation marks, the type of an envelope that nobody signed, or a member, unit, owner or specification of such a record; `show` writes nothing and makes no folder. Not claimed: that the policy is right, or what the scorer does under a criterion's name. | `go test -count=1 ./planetable/control` (`TestShowPrintsEveryMember`, taken from the Go types; `TestShowOfAStoreSaysWhatTheGateAnswers`; `TestShowRefusesWhatNobodySigned`; `TestAttestAndPromoteShowWhatTheySign`), `./plane` (`TestHashesListsWhatTheStoreFinds`) and `./planetable` (`TestMakerCheckerFlow`). |
 
 ---
 
@@ -2274,7 +2315,7 @@ seats live in the APPLICATION, and since the 2026-09-15 fold that application
 ships in this repo: the plane table `planetable/authority` (every
 private-key operation; production-importable ONLY from `planetable/control`,
 `TestKeyPossessionBoundary`), `planetable/control`
-(attest/publish/revoke/promote, and for unit records
+(attest/publish/revoke/promote/show, and for unit records
 attest-record/publish-record/stop), `planetable/authoring` (drafting chassis;
 holds no keys by import graph), `planetable/unitrecord` (the shape of a unit
 record's statement, and a read-only command; holds no keys by import graph),

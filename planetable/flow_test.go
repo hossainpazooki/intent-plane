@@ -22,6 +22,9 @@
 //     promote).
 //   - revocation kills exactly the revoked artifact: the promoted sibling
 //     still resolves (§2.6 tombstones).
+//   - whoever signs or runs a store sees the policy and not its hash alone: in
+//     what show says of the draft, of the envelope and of the store after each
+//     change, and in what attest and promote print (§2.6, §5.4 claim 29).
 //
 // These are pins over existing behavior; their non-vacuity is proven by
 // plant-red runs (inject the defect into a temp copy, watch this test fail),
@@ -38,6 +41,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -98,6 +102,22 @@ func writeFile(t *testing.T, path string, data []byte) {
 func sha(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+// saidOf returns the lines that show prints of one policy: the one that names
+// its hash and those after it, up to the next that begins at the margin.
+func saidOf(out, hash string) string {
+	var said strings.Builder
+	inside := false
+	for line := range strings.Lines(out) {
+		if !strings.HasPrefix(line, " ") {
+			inside = strings.Contains(line, hash)
+		}
+		if inside {
+			said.WriteString(line)
+		}
+	}
+	return said.String()
 }
 
 // verifyEnvelope reads an envelope file, verifies it against the trust root,
@@ -179,9 +199,32 @@ func TestMakerCheckerFlow(t *testing.T) {
 		t.Fatalf("trust root does not parse: %v", err)
 	}
 
+	// ---- what the operator is shown -----------------------------------------
+	// Asked at the steps below. The chain goes on where something is missing.
+	show := func(args ...string) string {
+		t.Helper()
+		out, ok := run(t, controlBin, append([]string{"show"}, args...)...)
+		if !ok {
+			t.Errorf("control show: %s", out)
+		}
+		return out
+	}
+	storeSays := func() string { t.Helper(); return show("-root", p("root.json"), "-store", p("store")) }
+	content := []string{`"flow.test"`, `"flow_ok"`, "1.5", `"manual_review"`, `"p3"`, sha(passCriterion), "never approves"}
+	says := func(when, out, hash string, want ...string) {
+		t.Helper()
+		said := saidOf(out, hash)
+		missing := slices.DeleteFunc(want, func(one string) bool { return strings.Contains(said, one) })
+		if len(missing) != 0 {
+			t.Errorf("%s: of %s it does not say %s:\n%s", when, hash, strings.Join(missing, ", "), out)
+		}
+	}
+
 	// ---- attest: the signed bytes ARE the draft bytes ----------------------
-	attestOut := mustRun(t, controlBin, "attest", "-key", p("key.json"), "-draft", p("draft.json"), "-out", p("env.json"))
 	hash := plane.SpecHash(draftBytes)
+	says("the draft, before it is signed", show("-draft", p("draft.json")), hash, slices.Concat(content, []string{"shadow"})...)
+	attestOut := mustRun(t, controlBin, "attest", "-key", p("key.json"), "-draft", p("draft.json"), "-out", p("env.json"))
+	says("what attest signs", attestOut, hash, slices.Concat(content, []string{"shadow"})...)
 	if !strings.Contains(attestOut, hash) {
 		t.Fatalf("attest output does not carry the draft's content address %s:\n%s", hash, attestOut)
 	}
@@ -191,6 +234,7 @@ func TestMakerCheckerFlow(t *testing.T) {
 	}
 
 	// ---- publish + resolve --------------------------------------------------
+	says("the envelope, before it is published", show("-root", p("root.json"), "-env", p("env.json")), hash, slices.Concat(content, []string{"shadow"})...)
 	mustRun(t, controlBin, "publish", "-root", p("root.json"), "-store", p("store"), "-env", p("env.json"))
 	store, err := plane.OpenStore(p("store"), root)
 	if err != nil {
@@ -212,6 +256,7 @@ func TestMakerCheckerFlow(t *testing.T) {
 	if len(res.Payload.HumanJudgment) != 1 {
 		t.Fatal("human-judgment entry did not survive attest→publish→resolve — attestation must not launder it")
 	}
+	says("the store", storeSays(), hash, slices.Concat(content, []string{"resolves", "shadow"})...)
 
 	// Refusal edge: an envelope signed by a key outside the trust root never
 	// enters a store. (Second key, second root, publish the FIRST envelope.)
@@ -220,15 +265,19 @@ func TestMakerCheckerFlow(t *testing.T) {
 	if out, ok := run(t, controlBin, "publish", "-root", p("root2.json"), "-store", p("store2"), "-env", p("env.json")); ok {
 		t.Fatalf("publish under a foreign trust root succeeded — fail-closed store entry is gone:\n%s", out)
 	}
+	if out, ok := run(t, controlBin, "show", "-root", p("root2.json"), "-env", p("env.json")); ok || strings.Contains(out, "flow_ok") || strings.Contains(out, "unknown subcommand") {
+		t.Errorf("show under a foreign trust root: ok = %v, want a refusal that shows nothing of the policy:\n%s", ok, out)
+	}
 
 	// ---- promote: a NEW authority act, never an edit in place ---------------
 	storeFileBefore, err := os.ReadFile(filepath.Join(p("store"), hash+".env.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	mustRun(t, controlBin, "promote", "-key", p("key.json"), "-draft", p("draft.json"), "-out", p("env2.json"))
+	promoteOut := mustRun(t, controlBin, "promote", "-key", p("key.json"), "-draft", p("draft.json"), "-out", p("env2.json"))
 	promoted := verifyEnvelope(t, p("env2.json"), root)
 	hash2 := plane.SpecHash(promoted)
+	says("what promote signs", promoteOut, hash2, slices.Concat(content, []string{"enforce"})...)
 	if hash2 == hash {
 		t.Fatal("promotion did not change the content address — it must produce a NEW artifact")
 	}
@@ -252,6 +301,9 @@ func TestMakerCheckerFlow(t *testing.T) {
 	if string(storeFileBefore) != string(storeFileAfter) {
 		t.Fatal("promotion touched the shadow artifact's stored bytes — the shadow artifact stays what it was")
 	}
+	both := storeSays()
+	says("the store, after the promotion", both, hash, "resolves", "shadow")
+	says("the store, after the promotion", both, hash2, slices.Concat(content, []string{"resolves", "enforce"})...)
 
 	// Refusal edge: promoting an already-enforce payload is refused.
 	writeFile(t, p("draft-enforce.json"), promoted)
@@ -272,6 +324,12 @@ func TestMakerCheckerFlow(t *testing.T) {
 	}
 	if _, err := store.Resolve(hash2, nil); err != nil {
 		t.Fatalf("promoted sibling stopped resolving after revocation of the shadow artifact: %v", err)
+	}
+	both = storeSays()
+	says("the store, after the revocation", both, hash, "revoked", `"flow-test"`)
+	says("the store, after the revocation", both, hash2, "resolves", "enforce")
+	if strings.Contains(saidOf(both, hash), "resolves") || strings.Contains(saidOf(both, hash2), "revoked") {
+		t.Errorf("show mixes up the revoked policy and its promoted sibling:\n%s", both)
 	}
 }
 

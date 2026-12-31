@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 func bytesReader(b []byte) io.Reader { return bytes.NewReader(b) }
@@ -78,6 +79,31 @@ func (s *Store) Pinned(hash string) bool {
 	}
 	_, err := os.Stat(s.path(hash, ".pin"))
 	return err == nil
+}
+
+// Hashes lists every hash of which the store has a file at an envelope's or a
+// pin's name, once each and in order. It does not say that any of them resolves:
+// Resolve does.
+func (s *Store) Hashes() ([]string, error) {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return nil, err
+	}
+	var hashes []string
+	for _, e := range entries {
+		hash, kind, _ := strings.Cut(strings.ToLower(e.Name()), ".")
+		if !hashRe.MatchString(hash) || kind != "env.json" && kind != "pin" {
+			continue
+		}
+		// Whether a name in capitals is the store's own is for the file system to
+		// say, as it is where Resolve opens the file.
+		if _, err := os.Lstat(s.path(hash, "."+kind)); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		hashes = append(hashes, hash)
+	}
+	slices.Sort(hashes)
+	return slices.Compact(hashes), nil
 }
 
 // Revoke verifies a revocation tombstone envelope and files it beside the spec

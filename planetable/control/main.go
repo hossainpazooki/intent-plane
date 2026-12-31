@@ -1,5 +1,5 @@
 // Command control is the CONTROL role of the plane: attest, publish, revoke,
-// promote, and for unit records attest-record, publish-record and stop
+// promote, show, and for unit records attest-record, publish-record and stop
 // (CONTRACT.md §2.6). It is the only production code allowed to import
 // planetable/authority (TestKeyPossessionBoundary pins this): the sole holder
 // of signing operations. The authoring role drafts; nothing becomes
@@ -22,6 +22,11 @@
 //	                                             NEW hash: promotion is an authority act)
 //	        [-unit-version <n>]                  for a unit specification: the greater version it
 //	                                             is re-issued under (its new hash is in no record)
+//	show    -draft <path>                        print the policy of a draft as the gate reads it,
+//	        | -root <path> -env <p>              or that of an envelope which a key of the root
+//	        | -root <path> -store <dir>          signed, or each one of a store and what the store
+//	                                             answers a gate for it now; needs no key, writes
+//	                                             nothing
 //	attest-record  -key <path> -draft <path>     sign a unit record draft; refuses a key that is
 //	        -out <p>                             not the draft's owner_keyid
 //	publish-record -root <path> -store <dir>     file a signed unit record, once
@@ -37,7 +42,8 @@
 // Each subcommand takes the flags above, each once and with a value. An argument
 // it cannot pair, a flag it does not know, a flag given twice, a blank value and
 // a missing flag that is not in brackets are refused before any key is read or
-// file written.
+// file written. attest and promote print the policy that they sign, in the form
+// of show, before their last line.
 package main
 
 import (
@@ -58,8 +64,8 @@ func fail(err error) {
 	os.Exit(1)
 }
 
-// required holds the flags each subcommand takes, all of them. promote takes
-// -unit-version beside them, for a unit specification.
+// required holds the flags each subcommand takes, all of them. show takes one of
+// three sets, and says itself which.
 var required = map[string][]string{
 	"keygen":         {"-key"},
 	"root":           {"-key", "-out"},
@@ -67,9 +73,17 @@ var required = map[string][]string{
 	"publish":        {"-root", "-store", "-env"},
 	"revoke":         {"-key", "-root", "-store", "-hash", "-ref"},
 	"promote":        {"-key", "-draft", "-out"},
+	"show":           {},
 	"attest-record":  {"-key", "-draft", "-out"},
 	"publish-record": {"-root", "-store", "-env"},
 	"stop":           {"-key", "-root", "-store", "-unit", "-version"},
+}
+
+// optional holds the flags that a subcommand can take beside those: promote takes
+// -unit-version for a unit specification.
+var optional = map[string][]string{
+	"promote": {"-unit-version"},
+	"show":    {"-draft", "-root", "-env", "-store"},
 }
 
 func loadRoot(path string) plane.TrustRoot {
@@ -258,17 +272,13 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 
 func main() {
 	if len(os.Args) < 2 {
-		fail(fmt.Errorf("usage: control <keygen|root|attest|publish|revoke|promote|attest-record|publish-record|stop> ..."))
+		fail(fmt.Errorf("usage: control <keygen|root|attest|publish|revoke|promote|show|attest-record|publish-record|stop> ..."))
 	}
 	names, known := required[os.Args[1]]
 	if !known {
 		fail(fmt.Errorf("unknown subcommand %q", os.Args[1]))
 	}
-	var optional []string
-	if os.Args[1] == "promote" {
-		optional = []string{"-unit-version"}
-	}
-	a, err := flags.Pair(os.Args[2:], names, optional)
+	a, err := flags.Pair(os.Args[2:], names, optional[os.Args[1]])
 	if err != nil {
 		fail(fmt.Errorf("%s: %w", os.Args[1], err))
 	}
@@ -328,7 +338,13 @@ func main() {
 			fail(err)
 		}
 		writeJSON(a["-out"], env)
+		printPolicy(hash, payload)
 		fmt.Printf("attested %s by %s -> %s\n", hash, kf.KeyID, a["-out"])
+
+	case "show":
+		if err := show(a); err != nil {
+			fail(fmt.Errorf("show: %s", ascii(err.Error())))
+		}
 
 	case "publish":
 		store, err := plane.OpenStore(a["-store"], loadRoot(a["-root"]))

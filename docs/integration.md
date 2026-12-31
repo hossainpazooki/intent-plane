@@ -144,19 +144,30 @@ leaves out the `threshold` of a criterion, which counted as 0. Before, the gate
 could hold to another policy than the one that your reader showed you. The drafts of
 `authoring` are in good form, but it writes a `threshold` of 0 where its source has none.
 
-- **Before you update a gate, look for such policies in its store.** Publish each of
-  its files with the new `control` into an empty folder, and the envelopes that your
-  callers send too. It refuses these and says why. In bash:
-  `for f in specs/*.env.json; do echo "$f"; control publish -root root.json -store /tmp/look -env "$f"; done`
-- Write each one that it names properly, sign it again, publish it and give your callers
-  the new hash. A policy of a unit needs a greater unit version and a new record. The
-  updated gate refuses the old one as `unevaluable:unattested-spec`, and its own log says why.
-- **This does not find a policy that `promote` made from such a draft.** What was
-  signed then is in good form. If you sign drafts that others wrote, read each enforced
-  policy once, from the files in the folder that you just published into: `payload` is the
-  policy in base64. Do not read it from the draft, or from another envelope, which can have
-  a second `Payload`.
-- `unit-record explain` says of an approval under such a policy that it cannot read the
+- **Before you update a gate, look for such policies in its store:**
+  `control show -root root.json -store specs`, with the new `control`. It writes nothing,
+  so it may run before the gates are updated. It says of each policy what the gate answers
+  for it now, prints it as the gate reads it, and of one that is refused says why. One that
+  somebody revoked is `revoked`, whatever its form: do not bring it back. Show the envelopes
+  that your callers send, too: `control show -root root.json -env <file>`.
+- Of those that are `refused`, write each one that you still want properly, sign it again,
+  publish it and give your callers the new hash. A policy of a unit needs a greater unit
+  version and a new record. The updated gate refuses the old one as
+  `unevaluable:unattested-spec`, and its own log says why.
+- **Revoke the old one too,** once your callers have the new hash: a gate that is not updated
+  yet still approves under it. `control revoke` does it, or `control stop` for a whole unit.
+  If the command says that the shared file holds no tombstone by this key, another key's
+  stands there. A gate of v0.1.1 or earlier that does not trust that other key then approves
+  on until you update it.
+- **Read each enforced policy once in that output.** A policy that `promote` made from such a
+  draft is in good form, so nothing refuses it, and it can hold another criterion than the
+  draft showed you.
+- For a line `pinned, not in the store` ask whoever holds the envelope for it, and show it
+  with `-env`. Its first line has to name the same hash. If it names a unit, publish it: no
+  caller can bring a policy of a unit.
+- `attest` and `promote` now print the policy that they sign. A script that reads their
+  output takes the last line.
+- `unit-record explain` says of an approval under a refused policy that it cannot read the
   policy, and why. If the approval has no `BOUND` record, its unit is not shown.
 
 ## The clients never follow a redirect (2026-08-20)

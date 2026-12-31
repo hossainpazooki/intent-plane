@@ -131,7 +131,7 @@ func (s *Store) honored(env Envelope, unit string, version int) (RecordView, err
 		return RecordView{}, err
 	}
 	if p.Unit != unit || p.Version != version {
-		return RecordView{}, fmt.Errorf("plane: the record names unit %s version %d, not %s version %d", p.Unit, p.Version, unit, version)
+		return RecordView{}, fmt.Errorf("plane: the record names unit %q version %d, not %q version %d", p.Unit, p.Version, unit, version)
 	}
 	if !env.signedBy(s.root, p.OwnerKeyID, payload) {
 		return RecordView{}, fmt.Errorf("plane: no signature by the record's owner_keyid %q verifies against the trust root", p.OwnerKeyID)
@@ -151,7 +151,7 @@ func (s *Store) Record(unit string, version int) (RecordView, error) {
 	}
 	raw, err := os.ReadFile(s.recordPath(unit, version))
 	if errors.Is(err, fs.ErrNotExist) {
-		return RecordView{}, fmt.Errorf("plane: the store has no record for unit %s version %d", unit, version)
+		return RecordView{}, fmt.Errorf("plane: the store has no record for unit %q version %d", unit, version)
 	}
 	if err != nil {
 		return RecordView{}, fmt.Errorf("plane: read record: %w", err)
@@ -213,17 +213,18 @@ func (s *Store) PublishRecord(env Envelope) (string, error) {
 	return rec.Address, nil
 }
 
-// storedSpec returns the specification the store's own envelope at hash holds,
+// StoredSpec returns the specification the store's own envelope at hash holds,
 // by the tests Resolve's store path applies: the envelope reads, verifies
 // against the trust root, hashes to its name and strict-parses. It asks nothing
-// about revocation or records.
-func (s *Store) storedSpec(hash string) (SpecPayload, error) {
+// about revocation or records. Where the file cannot be read, the error holds an
+// *fs.PathError.
+func (s *Store) StoredSpec(hash string) (SpecPayload, error) {
 	if !hashRe.MatchString(hash) {
 		return SpecPayload{}, fmt.Errorf("plane: %q is not a spec hash", hash)
 	}
 	raw, err := os.ReadFile(s.path(hash, ".env.json"))
 	if err != nil {
-		return SpecPayload{}, fmt.Errorf("plane: the store has no readable envelope for %s", hash)
+		return SpecPayload{}, fmt.Errorf("plane: the store has no readable envelope for %s: %w", hash, err)
 	}
 	var env Envelope
 	if err := json.Unmarshal(raw, &env); err != nil {
@@ -242,7 +243,7 @@ func (s *Store) storedSpec(hash string) (SpecPayload, error) {
 // issuedUnder refuses unless the store holds an unrevoked unit specification at
 // hash that names unit.
 func (s *Store) issuedUnder(hash string, unit UnitRef) error {
-	p, err := s.storedSpec(hash)
+	p, err := s.StoredSpec(hash)
 	if err != nil {
 		return err
 	}
@@ -320,7 +321,7 @@ func (s *Store) Units() ([]UnitRef, error) {
 // one that fails them is an error, and revocation, records and the wire are not
 // asked about.
 func (s *Store) StoredUnit(hash string) (unit UnitRef, named bool, err error) {
-	p, err := s.storedSpec(hash)
+	p, err := s.StoredSpec(hash)
 	if err != nil || p.Unit == nil {
 		return UnitRef{}, false, err
 	}
