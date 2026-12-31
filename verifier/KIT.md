@@ -28,7 +28,7 @@ unverifiable never passes), `2` usage/IO error.
 
 Proves today: the record's **hashes recompute** — every per-intent
 trajectory hash from the record bytes; terminal commitments are
-present where required; a grant's idempotency key is the one that its own hashed
+present where required, and a grant without one is refuted; a grant's idempotency key is the one that its own hashed
 records reserved; and a bound grant's specification hash and rule artifact hash
 are the ones they name. No line has two members of its own with
 one name, letter case aside, or a name of the record in another letter case, which two

@@ -51,6 +51,7 @@ The verifier detects a changed event when its hash no longer matches. It also re
 
 - Someone rewrites the feed along with its hashes.
 - Someone removes decisions from the end of the feed.
+- Someone moves a whole decision, or removes one from the middle, and numbers the lines anew. No hash covers `seq`, a line's number.
 - Someone changes the text of `scorer_id`, the label that says whether scores were forced.
 - Someone changes the policy hash on an older approval, whose decision hash did not cover it. The verifier marks such approvals `grant:unbound`.
 

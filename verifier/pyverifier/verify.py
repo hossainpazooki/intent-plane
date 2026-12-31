@@ -269,8 +269,11 @@ def verify_intent(intent_id: str, recs: list[dict]) -> tuple[str, str, str]:
     for r in srt[:-1]:
         if r.get("trajectory_hash", ""):
             return (intent_id, REFUTED, f"hash-on-nonterminal:{r['intent_seq']}")
-    # 5. Terminal hash present; abstain (never pass) when absent.
+    # 5. Terminal hash present; abstain (never pass) when absent, but an
+    # approval without its hash is no torn intent.
     if not last.get("trajectory_hash", ""):
+        if any(r["type"] == "ACHIEVED" for r in srt):
+            return (intent_id, REFUTED, "achieved-without-hash")
         return (intent_id, UNVERIFIABLE, "no-terminal-hash")
     if last["type"] not in TERMINAL_TYPES:
         return (intent_id, REFUTED, f"terminal-type:{last['type']}")

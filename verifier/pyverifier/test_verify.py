@@ -162,6 +162,42 @@ def test_unparseable_midfile_abstains():
     assert any(r.startswith("unparseable-line:") for _, _, r in rep["feed"])
 
 
+_APPROVAL = '"type":"ACHIEVED","idempotency_key":"k","intent_spec_hash":"h"'
+_REFUTED = (REFUTED, "achieved-without-hash")
+_TORN = (UNVERIFIABLE, "no-terminal-hash")
+
+
+@pytest.mark.parametrize("rest, want", [
+    (['"type":"SCORED"', _APPROVAL], _REFUTED),
+    ([_APPROVAL], _REFUTED),
+    ([_APPROVAL, '"type":"SCORED"', '"type":"FAILED","detail":"d"'], _REFUTED),
+    ([_APPROVAL.replace("ACHIEVED", r"\u0041CHIEVE\u0044")], _REFUTED),
+    ([_APPROVAL, _APPROVAL], _REFUTED),
+    (['"type":"ACHIEVED"'], _REFUTED),
+    ([_APPROVAL + ',"trajectory_hash":""'], _REFUTED),
+    (['"type":"SCORED","trajectory_hash":"x"', _APPROVAL], (REFUTED, "hash-on-nonterminal:1")),
+    (['"type":"OTHER"', _APPROVAL], (UNVERIFIABLE, "unknown-event-type:OTHER")),
+    (['"type":"SCORED"', '"type":"BOUND","detail":"k"'], _TORN),
+    (['"type":"SCORED","detail":"ACHIEVED"'], _TORN),
+    (['"type":"SHADOW_RECORDED","idempotency_key":"k","intent_spec_hash":"h"'], _TORN),
+])
+def test_an_approval_without_a_hash_refutes(rest, want):
+    # The Go lane has the same rows.
+    records = ['"type":"DECLARED","detail":"aa"', *rest]
+    feed = "".join(f'{{"seq":{i + 1},"intent_seq":{i},"intent_id":"aa",{r}}}\n' for i, r in enumerate(records))
+    rep = verify(feed.encode())
+    assert rep["intents"] == [("aa", *want)]
+    assert rep["overall"] == want[0]
+
+
+def test_the_approval_of_one_intent_says_nothing_of_another():
+    rep = verify((
+        '{"seq":1,"intent_seq":0,"intent_id":"aa","type":"DECLARED","detail":"aa"}\n'
+        '{"seq":2,"intent_seq":0,"intent_id":"bb","type":"DECLARED","detail":"bb"}\n'
+        '{"seq":3,"intent_seq":1,"intent_id":"bb",' + _APPROVAL + "}\n").encode())
+    assert rep["intents"] == [("aa", *_TORN), ("bb", *_REFUTED)]
+
+
 def test_empty_feed_unverifiable():
     rep = verify(b"")
     assert rep["overall"] == UNVERIFIABLE

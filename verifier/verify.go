@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -335,8 +336,12 @@ func verifyIntent(id string, recs []record) Finding {
 		}
 	}
 	// 5. Terminal hash present (absence = pre-amendment or torn intent:
-	// honest abstention, never a pass).
+	// honest abstention, never a pass). No gate since v0.1.0 writes an
+	// approval without its hash, so with one the intent is no torn one.
 	if last.TrajectoryHash == "" {
+		if slices.ContainsFunc(sorted, func(r record) bool { return r.Type == "ACHIEVED" }) {
+			return Finding{id, Refuted, "achieved-without-hash"}
+		}
 		return Finding{id, Unverifiable, "no-terminal-hash"}
 	}
 	if !terminalTypes[last.Type] {

@@ -136,19 +136,18 @@ folder, run `intent-verify` on `events.jsonl` before each start. (Before the fir
 is no such file, and it ends with exit 2.) Do not start where its last line says
 `RESULT: REFUTED`. `RESULT: UNVERIFIABLE` also ends with exit 1. Then read the lines above it:
 
-- `no-terminal-hash` names a run that has no hash. **If a line of that run in the feed says
-  `ACHIEVED`, do not start.** No gate since v0.1.0 writes an `ACHIEVED` without its
-  `trajectory_hash`, so somebody edited the feed, and the gate would give that approval to
-  your consumers. If none says so, the run broke off, or somebody took its approval out: the
-  file does not show which.
-- `unknown-event-type` or `bound-version`: do not start, unless your gate is newer than your
-  verifier.
+- `no-terminal-hash` names a run that has no hash and no approval. The run broke off, or
+  somebody took its approval out: the file does not show which.
+- `unknown-event-type` or `bound-version`: do not start. If your gate is newer than your
+  verifier, look again with the verifier of the gate's version.
 - `unparseable-line` can be a write that broke off. The gate gives out nothing from such a
   line, and an approval that stood there is gone.
 - `empty`: there is nothing to check yet.
 
 What you find so are edits by somebody who did not compute the hashes again. Who does gets
-`VERIFIED`, as the README says.
+`VERIFIED`, as the README says. So does who only moves a whole run, or takes one out, and
+numbers the lines anew: `seq` is under no hash. A consumer that reads on from a number then
+gets an approval twice, or never.
 
 The gate says in its own log at its start how many lines it could not read in full, and
 names the first five; that is a notice and no check, and an edited line that reads well gets
