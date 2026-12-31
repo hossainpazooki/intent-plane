@@ -9,7 +9,7 @@ intent 7a10968b4a3d34bc VERIFIED grant:unbound
 intent 9874a099f030616d VERIFIED
 intent c12cc101f5a0f823 VERIFIED
 intent bafdf2eadc0d55b8 VERIFIED
-intent 4b9e7acf0c0f6229 UNVERIFIABLE unknown-event-type:OTHER  
+intent 4b9e7acf0c0f6229 UNVERIFIABLE unknown-event-type:OTHER\u00a0\u0020
 intent 18e523bd8632291f UNVERIFIABLE no-terminal-hash
 intent 6eefa3f78088f82c UNVERIFIABLE no-terminal-hash
 intent fdaa1b8fce619ce7 UNVERIFIABLE no-terminal-hash

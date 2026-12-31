@@ -69,19 +69,21 @@ damaged, or the file is missing beside a feed with records, a used key may be lo
 then does not start, so that nothing is done twice. Its log names the lines.
 
 **Stop the gate before you change this file.** Many tools put a new file in its place, and a gate
-that runs goes on writing into the old one, so what it approves then is lost. In this order:
+that runs goes on writing into the old one. The feed still has what it approves then, and the next
+start writes it back, but only if the feed is whole. Keep each file that you replace. In this order:
 
 1. **Was this file, or the feed, copied or restored?** Then get a whole copy first. Back up and
    restore the two files together. The numbers in the log are not those of the copy's lines: do
    step 2, start the gate, and go on only if it stops again, by the lines that it names then.
 2. **Compare the approvals with what was done.** Write a line `{"key":"...","id":""}` for each key
-   that is missing, and begin on a new line. The file is UTF-8. Do not edit it with Windows
+   that is missing, and begin on a new line. The file is UTF-8, and a key is written as JSON writes a text. Do not edit it with Windows
    PowerShell 5: it garbles letters outside ASCII, and `>>` writes UTF-16. The keys that the feed
    still holds are back already, and so are those that the gate could read on a damaged line.
 3. **Look at the lines that the log names, before you take them out.** If you can read a key on
-   one of them, write a line for that key too, unless it also stands on a line that is not
-   named. The gate cannot read a key behind a damaged name.
-4. **Take those lines out.** The gate starts again. Do not start an older gate instead: it passes
+   one of them, write a line for that key too, unless it also stands on a whole line that
+   is not named. The gate cannot read a key behind a damaged name.
+4. **Take those lines out, all at once or from the last to the first:** the numbers move when a
+   line goes. The gate starts again. Do not start an older gate instead: it passes
    over such lines, and may approve a used key again.
 
 A line that broke off does not stop the gate. Its log names the first five at each start. You can
@@ -101,13 +103,18 @@ file. Two commands of v0.1.1 or earlier at the same moment can leave it damaged.
 this store then refuses under that policy, which is what whoever revoked it wanted. So:
 
 1. **Leave the file where it is, and let each key that revoked the policy repeat its `revoke`
-   or `stop` with the new command, at once.** An older command can still replace the file, and a
-   gate that holds only a key which has not repeated yet then approves. A
-   command that ends with exit 0 has given its key a file of its own, and updated gates that hold
-   this key give a reason again in place of `unreadable-tombstone`. If a `stop` ends otherwise, revoke the hash with `control revoke`
-   and the same key.
+   or `stop` with the new command, at once.** A command that ends with exit 0 has given
+   its key a file of its own, and updated gates that hold this key give a reason again in place of
+   `unreadable-tombstone`. If a `stop` ends otherwise, revoke the hash with `control revoke` and the
+   same key.
 
-That is all, unless a gate that trusts none of these keys has to approve under the policy. Only
+   **This protects updated gates alone.** A gate of v0.1.1 or earlier reads the shared file and no
+   other, and an older command can still replace that file. Then each such gate approves that does
+   not hold that command's key, whoever has repeated. An updated gate approves then if it holds only
+   a key which has not repeated yet. So the step is done when each key has repeated and neither an
+   older command nor an older gate is in use on this store any more.
+
+That is all then, unless a gate that trusts none of these keys has to approve under the policy. Only
 then take the file out, in this order:
 
 2. Update every gate that reads this store. An older one reads this file alone. It can approve
@@ -116,6 +123,7 @@ then take the file out, in this order:
    had revoked, leave the file.**
 4. Keep a copy of the file, `<hash>.revoked.json` in the store. Take it out, and repeat one of the
    commands of step 1. If it ends with exit 0, a file is at that name again.
+   If a `stop` does not, revoke the hash with `control revoke`.
 
 ## Retry semantics follow reservation position
 
@@ -138,12 +146,13 @@ scorer URL authorizes nothing.
 
 **The gate does not check its own feed when it starts.** It gives your consumers what
 stands in the file, also after somebody edited a line. If others can write in the data
-folder, run `intent-verify` on `events.jsonl` before each start. (Before the first one there
+folder, run the `intent-verify` of your gate's version on `events.jsonl` before each start; one of
+v0.1.1 or earlier lets more edited files pass here. (Before the first one there
 is no such file, and it ends with exit 2.) Do not start where its last line says
 `RESULT: REFUTED`. `RESULT: UNVERIFIABLE` also ends with exit 1. Then read the lines above it:
 
 - `no-terminal-hash` names a run that has no hash and no approval. The run broke off, or
-  somebody took its approval out: the file does not show which.
+  somebody took its end out, an approval or a refusal: the file does not show which.
 - `unknown-event-type` or `bound-version`: do not start. If your gate is newer than your
   verifier, look again with the verifier of the gate's version.
 - `unparseable-line` can be a write that broke off. The gate gives out nothing from such a
@@ -152,8 +161,8 @@ is no such file, and it ends with exit 2.) Do not start where its last line says
 
 What you find so are edits by somebody who did not compute the hashes again. Who does gets
 `VERIFIED`, as the README says. So does who only moves a whole run, or takes one out, and
-numbers the lines anew: `seq` is under no hash. A consumer that reads on from a number then
-gets an approval twice, or never.
+numbers the lines anew: `seq` is under no hash. Who puts in a run with no hash and no approval gets
+`no-terminal-hash`. A consumer that reads on from a number can then get an approval twice, or never.
 
 The gate says in its own log at its start how many lines it could not read in full, and
 names the first five; that is a notice and no check, and an edited line that reads well gets
@@ -175,7 +184,7 @@ your reader showed you. The drafts of `authoring` are in good form, but it write
 - **Before you update a gate, look for such policies in its store:**
   `control show -root root.json -store specs`, with the new `control`. `root.json` is the gate's
   own trust root, the file that its `INTENT_TRUST_ROOT` names: under another one a policy that
-  somebody revoked can be `refused` here. The command writes nothing,
+  somebody revoked can be `refused` here. Run it as a user who may read what the gate reads. The command writes nothing,
   so it may run before the gates are updated. It says of each policy what the updated gate
   will answer for it, prints it as that gate reads it, and of one that is refused says why. One that
   somebody revoked is `revoked`, whatever its form: do not bring it back. Show the envelopes
@@ -195,7 +204,9 @@ your reader showed you. The drafts of `authoring` are in good form, but it write
   draft is in good form, so nothing refuses it, and it can hold another criterion than the
   draft showed you.
 - For a line `pinned, not in the store` ask whoever holds the envelope for it, and show it
-  with `-env`. Its first line has to name the same hash. If it names a unit that nobody
+  with `-env`. Its first line has to name the same hash. If the command refuses the envelope for its
+  form, the policy is one of those to write anew. For `pinned, and its envelope cannot be read` look
+  first why the file in the store cannot be read. If the policy names a unit that nobody
   stopped, publish it: no caller can bring a policy of a unit. If somebody stopped the unit,
   revoke that hash and leave it unpublished.
 - `attest` and `promote` now print the policy that they sign. A script that reads their

@@ -95,8 +95,7 @@ func showStore(dir string, root plane.TrustRoot) error {
 }
 
 // ask returns what the store answers a gate for hash now, and the policy, or nil
-// where there is none to show. The first word of the answer stands nowhere else
-// outside quotation marks.
+// where there is none to show.
 func ask(store *plane.Store, hash string) (answer string, p *plane.SpecPayload) {
 	res, err := store.Resolve(hash, nil)
 	if err == nil {

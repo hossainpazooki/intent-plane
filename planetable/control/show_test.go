@@ -392,6 +392,7 @@ func TestShowPrintsEveryMember(t *testing.T) {
 				`posture "?enforce"?`, `action class "release"`, `unit none`, `criterion "loose" threshold 0 "?stable"?`},
 			`{"spec_version":0,"action_class":"","enforcement_posture":"","criteria":[]}`: {`posture "" unknown to the gate: this policy never approves`,
 				`action class ""`, `unit none`, `criterion none: this policy never approves`},
+			`{"spec_version":1,"action_class":"release","enforcement_posture":"shadow","criteria":[]}`: {`posture shadow`, `criterion none: this policy never approves`},
 		} {
 			out := d.showDraft([]byte(payload))
 			d.shows(d.lines(out), []byte(payload))

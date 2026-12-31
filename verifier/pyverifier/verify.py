@@ -37,12 +37,14 @@ TERMINAL_TYPES = {
 TRACE_TYPES = {"ACHIEVED", "SHADOW_RECORDED"}
 
 # The one form of a BOUND record's detail (CONTRACT.md section 2.3), character
-# by character: the same text as in the Go twin's binding.go. A repeat here is
-# possessive (*+, ++), which matches the same and keeps no state for each
-# character: a text can be some megabytes long.
+# by character: the same text as in the Go twin's binding.go, but for (?!). A repeat
+# here is possessive (*+, ++), which matches the same and keeps no state for each
+# character: a text can be some megabytes long. Before Python 3.11.5 such a repeat ends
+# where its last try broke off, inside an escape too; (?!), a last choice that never
+# matches, brings it back to where that try began.
 _CHAR = (
     r'(?:[ !#-\[\]-~]|\\["\\]|\\u(?:00(?:[01][0-9a-f]|7f|[89a-f][0-9a-f])|0[1-9a-f][0-9a-f]{2}|'
-    r"[1-9abcef][0-9a-f]{3}|d[0-7][0-9a-f]{2}|d[89ab][0-9a-f]{2}\\ud[c-f][0-9a-f]{2}))"
+    r"[1-9abcef][0-9a-f]{3}|d[0-7][0-9a-f]{2}|d[89ab][0-9a-f]{2}\\ud[c-f][0-9a-f]{2})|(?!))"
 )
 _BOUND_FORM = re.compile(
     r'\{"binding_version":1'
@@ -263,7 +265,7 @@ def verify_intent(intent_id: str, recs: list[dict]) -> tuple[str, str, str]:
     # 3. Closed event-type set.
     for r in srt:
         if r["type"] not in KNOWN_TYPES:
-            return (intent_id, UNVERIFIABLE, f"unknown-event-type:{r['type']}")
+            return (intent_id, UNVERIFIABLE, f"unknown-event-type:{_shown(r['type'])}")
     # 4. Hash placement: only the terminal-position record may carry one.
     last = srt[-1]
     for r in srt[:-1]:
@@ -315,7 +317,7 @@ def verify(raw: bytes) -> dict:
             continue
         key = r["idempotency_key"]
         if key in seen_keys:
-            feed.append(("feed", REFUTED, f"duplicate-achieved-key:{key}"))
+            feed.append(("feed", REFUTED, f"duplicate-achieved-key:{_shown(key)}"))
         seen_keys.add(key)
 
     # Per-intent checks, first-appearance order.
@@ -333,13 +335,27 @@ def verify(raw: bytes) -> dict:
     return {"feed": feed, "intents": intents, "overall": overall}
 
 
+def _shown(text: str) -> str:
+    """A text of the feed in printed signs alone: see the Go twin's shown."""
+    out = []
+    for c in text:
+        if c == "\\":
+            out.append("\\\\")
+        elif "!" <= c <= "~":
+            out.append(c)
+        else:
+            halves = c.encode("utf-16-be")
+            out += [f"\\u{halves[n:n + 2].hex()}" for n in range(0, len(halves), 2)]
+    return "".join(out)
+
+
 def render(rep: dict) -> str:
     """The canonical report - the byte surface the twins are held to."""
     out: list[str] = []
     for scope, verdict, reason in rep["feed"]:
         out.append(" ".join(filter(None, (scope, verdict, reason))))
     for intent_id, verdict, reason in rep["intents"]:
-        out.append(" ".join(filter(None, ("intent", intent_id, verdict, reason))))
+        out.append(" ".join(filter(None, ("intent", _shown(intent_id), verdict, reason))))
     v = sum(1 for _, x, _ in rep["intents"] if x == VERIFIED)
     r = sum(1 for _, x, _ in rep["intents"] if x == REFUTED)
     u = sum(1 for _, x, _ in rep["intents"] if x == UNVERIFIABLE)

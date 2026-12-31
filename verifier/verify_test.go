@@ -8,6 +8,7 @@ package verifier
 // flipped detail byte must refute, forever, in both languages.
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -215,11 +216,13 @@ func TestNoTerminalHashAbstains(t *testing.T) {
 	}
 }
 
-// An intent that holds an approval and no hash at its end is no torn one: no gate writes it so.
+// An intent that holds an approval and no hash at its end is no torn one: no gate since v0.1.0
+// writes it so.
 // The Python twin has the same rows.
 func TestAnApprovalWithoutAHashRefutes(t *testing.T) {
 	const declared = `"type":"DECLARED","detail":"aa"`
 	const approval = `"type":"ACHIEVED","idempotency_key":"k","intent_spec_hash":"h"`
+	const scored = `"type":"SCORED"`
 	for name, tc := range map[string]struct {
 		rest []string // the members of each record after DECLARED
 		want Finding
@@ -231,6 +234,10 @@ func TestAnApprovalWithoutAHashRefutes(t *testing.T) {
 		"two of them":                {[]string{approval, approval}, Finding{"aa", Refuted, "achieved-without-hash"}},
 		"without its key":            {[]string{`"type":"ACHIEVED"`}, Finding{"aa", Refuted, "achieved-without-hash"}},
 		"with a hash that is empty":  {[]string{approval + `,"trajectory_hash":""`}, Finding{"aa", Refuted, "achieved-without-hash"}},
+		"with a hash that is blank":  {[]string{approval + `,"trajectory_hash":"  "`}, Finding{"aa", Refuted, "hash-mismatch"}},
+		"as the second of seven":     {[]string{approval, scored, scored, scored, scored, scored}, Finding{"aa", Refuted, "achieved-without-hash"}},
+		"as the sixth of seven":      {[]string{scored, scored, scored, scored, approval, scored}, Finding{"aa", Refuted, "achieved-without-hash"}},
+		"before an unknown type":     {[]string{approval, `"type":"OTHER"`}, Finding{"aa", Unverifiable, "unknown-event-type:OTHER"}},
 		"its hash on another record": {[]string{`"type":"SCORED","trajectory_hash":"x"`, approval}, Finding{"aa", Refuted, "hash-on-nonterminal:1"}},
 		"beside an unknown type":     {[]string{`"type":"OTHER"`, approval}, Finding{"aa", Unverifiable, "unknown-event-type:OTHER"}},
 		"none, torn":                 {[]string{`"type":"SCORED"`, `"type":"BOUND","detail":"k"`}, Finding{"aa", Unverifiable, "no-terminal-hash"}},
@@ -253,6 +260,74 @@ func TestAnApprovalWithoutAHashRefutes(t *testing.T) {
 {"seq":3,"intent_seq":1,"intent_id":"bb",` + approval + "}\n"))
 	if len(rep.Intents) != 2 || rep.Intents[0] != (Finding{"aa", Unverifiable, "no-terminal-hash"}) || rep.Intents[1] != (Finding{"bb", Refuted, "achieved-without-hash"}) {
 		t.Errorf("intents %+v; want aa without an end and bb refuted", rep.Intents)
+	}
+}
+
+// What a report takes from the feed cannot hide a line of it, nor add one. The Python
+// twin has the same rows: a text as JSON writes it, and as the report shows it.
+func TestAReportShowsWhatTheFeedHolds(t *testing.T) {
+	for name, tc := range map[string]struct{ text, shown string }{
+		"a carriage return":                   {`\r`, `\u000d`},
+		"a line end":                          {`\n`, `\u000a`},
+		"an escape sign":                      {`\u001b[2K`, `\u001b[2K`},
+		"a NUL":                               {`\u0000`, `\u0000`},
+		"a DEL":                               {`\u007f`, `\u007f`},
+		"a next line sign":                    {`\u0085`, `\u0085`},
+		"a line separator":                    {`\u2028`, `\u2028`},
+		"a change of direction":               {`\u202e`, `\u202e`},
+		"half a pair":                         {`\ud83d`, `\ufffd`},
+		"a character of two halves":           {`\ud83d\udd11`, `\ud83d\udd11`},
+		"a letter outside ASCII":              {`\u00e9`, `\u00e9`},
+		"a space":                             {` `, `\u0020`},
+		"a backslash":                         {`\\`, `\\`},
+		"a backslash before a letter":         {`\\u000d`, `\\u000d`},
+		"the first and the last printed sign": {`!~`, `!~`},
+		"a tab":                               {`\t`, `\u0009`},
+		"a quotation mark":                    {`\"`, `"`},
+		"a sign that shows nothing":           {`\u200b`, `\u200b`},
+		"a long text":                         {strings.Repeat("a", 5000), strings.Repeat("a", 5000)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			id := "a" + tc.text + "b"
+			feed := `{"seq":1,"intent_seq":0,"intent_id":"` + id + `","type":"DECLARED","detail":"` + id + `"}
+{"seq":2,"intent_seq":0,"intent_id":"c","type":"DECLARED","detail":"c"}
+{"seq":3,"intent_seq":1,"intent_id":"c","type":"X` + tc.text + `Y"}
+{"seq":4,"intent_seq":0,"intent_id":"d","type":"ACHIEVED","idempotency_key":"k` + tc.text + `l"}
+{"seq":5,"intent_seq":0,"intent_id":"e","type":"ACHIEVED","idempotency_key":"k` + tc.text + `l"}
+`
+			want := "feed REFUTED duplicate-achieved-key:k" + tc.shown + "l\nintent a" + tc.shown + "b UNVERIFIABLE no-terminal-hash\nintent c UNVERIFIABLE unknown-event-type:X" + tc.shown +
+				"Y\nintent d REFUTED missing-declared\nintent e REFUTED missing-declared\nRESULT: REFUTED intents=4 verified=0 refuted=2 unverifiable=2\n"
+			if got := Render(Verify([]byte(feed))); got != want {
+				t.Errorf("the report is\n%q\nwant\n%q", got, want)
+			}
+		})
+	}
+}
+
+// A BOUND text that breaks off inside an escape has not the form, also where the hash
+// fits. The Python twin has the same rows; before Python 3.11.5 it took three of them.
+func TestABrokenEscapeIsNoBoundForm(t *testing.T) {
+	for _, text := range []string{`a\ud8`, `a\u01`, `a\u1`, `a\u`, `a\`, `a\u0001`} {
+		for _, broken := range []string{"approving_keyid", "owner_keyid"} {
+			id := map[string]string{"approving_keyid": "k", "owner_keyid": "o"}
+			id[broken] = text
+			bound, _ := json.Marshal(`{"binding_version":1,"intent_spec_hash":"h","rule_artifact_hash":"","approving_keyid":"` + id["approving_keyid"] +
+				`","unit":"u","unit_version":1,"unit_record":"` + strings.Repeat("2", 64) + `","owner_keyid":"` + id["owner_keyid"] + `","action_digest":""}`)
+			const approval = `"type":"ACHIEVED","detail":"i","idempotency_key":"k","intent_spec_hash":"h"`
+			feed := `{"seq":1,"intent_seq":0,"intent_id":"i","type":"DECLARED","detail":"i"}
+{"seq":2,"intent_seq":1,"intent_id":"i","type":"IDEMPOTENCY_RESERVED","detail":"k"}
+{"seq":3,"intent_seq":2,"intent_id":"i","type":"BOUND","detail":` + string(bound) + `}
+{"seq":4,"intent_seq":3,"intent_id":"i",` + approval + "}\n"
+			recs, _ := parseFeed([]byte(feed))
+			feed = strings.Replace(feed, approval, approval+`,"trajectory_hash":"`+trajectoryHash(recs)+`"`, 1)
+			want := "intent i REFUTED bound-form\n"
+			if text == `a\u0001` {
+				want = "intent i VERIFIED grant:bound\n"
+			}
+			if got := Render(Verify([]byte(feed))); !strings.HasPrefix(got, want) {
+				t.Errorf("%s in %s:\n%swant %s", text, broken, got, want)
+			}
+		}
 	}
 }
 

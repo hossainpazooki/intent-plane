@@ -9,11 +9,11 @@
 //
 // Verdicts are tri-state like the gate it audits: VERIFIED / REFUTED /
 // UNVERIFIABLE, and unevaluable never collapses into pass — an empty feed, an
-// unparseable non-trailing line, an unknown event type, or a missing terminal
-// hash is UNVERIFIABLE, never VERIFIED. REFUTED is reserved for positive
-// contradiction (a committed hash that fails recomputation, a sequence gap, a
-// hash on a non-terminal record, a duplicated ACHIEVED, a grant whose records
-// disagree on what it was made under).
+// unparseable non-trailing line, an unknown event type, or a run that holds no
+// hash and no approval is UNVERIFIABLE, never VERIFIED. REFUTED is reserved for
+// what contradicts itself (a committed hash that fails recomputation, an approval
+// without one, a sequence gap, a hash on a non-terminal record, a duplicated
+// ACHIEVED, a grant whose records disagree on what it was made under).
 package verifier
 
 import (
@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 )
 
 // Verdict is the tri-state outcome of one check scope.
@@ -325,7 +326,7 @@ func verifyIntent(id string, recs []record) Finding {
 	// 3. Closed event-type set.
 	for _, r := range sorted {
 		if !knownTypes[r.Type] {
-			return Finding{id, Unverifiable, "unknown-event-type:" + r.Type}
+			return Finding{id, Unverifiable, "unknown-event-type:" + shown(r.Type)}
 		}
 	}
 	// 4. Hash placement: only the terminal-position record may carry one.
@@ -412,7 +413,7 @@ func Verify(raw []byte) Report {
 			continue
 		}
 		if seenKey[r.IdempotencyKey] {
-			rep.Feed = append(rep.Feed, Finding{"feed", Refuted, "duplicate-achieved-key:" + r.IdempotencyKey})
+			rep.Feed = append(rep.Feed, Finding{"feed", Refuted, "duplicate-achieved-key:" + shown(r.IdempotencyKey)})
 		}
 		seenKey[r.IdempotencyKey] = true
 	}
@@ -445,6 +446,25 @@ func Verify(raw []byte) Report {
 	return rep
 }
 
+// shown writes a text of the feed in printed signs alone, so that none can hide a
+// part of the report on a terminal or add a line to it.
+func shown(text string) string {
+	var b strings.Builder
+	for _, c := range text {
+		switch {
+		case c == '\\':
+			b.WriteString(`\\`)
+		case '!' <= c && c <= '~':
+			b.WriteRune(c)
+		default:
+			for _, half := range utf16.AppendRune(nil, c) {
+				fmt.Fprintf(&b, `\u%04x`, half)
+			}
+		}
+	}
+	return b.String()
+}
+
 // Render prints the canonical report — the byte surface the twins are held
 // to: feed findings first, then one line per intent in first-appearance
 // order, then the RESULT line. LF line endings; a reason stands as it is.
@@ -464,7 +484,7 @@ func Render(rep Report) string {
 		line(f)
 	}
 	for _, f := range rep.Intents {
-		line(Finding{"intent " + f.Scope, f.Verdict, f.Reason})
+		line(Finding{"intent " + shown(f.Scope), f.Verdict, f.Reason})
 	}
 	v, r, u := 0, 0, 0
 	for _, f := range rep.Intents {

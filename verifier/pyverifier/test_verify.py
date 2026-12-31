@@ -8,6 +8,8 @@ against deletion is the Go generator test, which fails on absence).
 
 import hashlib
 import json
+import subprocess
+import sys
 import tracemalloc
 from pathlib import Path
 
@@ -42,6 +44,15 @@ def test_fixture_tampered_refutes():
     rep = verify(_fixture("events-tampered.jsonl"))
     assert rep["overall"] == REFUTED
     assert render(rep).encode("utf-8") == _fixture("report-tampered.txt")
+
+
+@pytest.mark.parametrize("name, code", [("good", 0), ("tampered", 1), ("odd-text", 1)])
+def test_the_command_writes_the_report_byte_for_byte(name, code):
+    # Its own output: in text mode Windows would write another line end than the Go twin.
+    want = _fixture(f"report-{name}.txt")
+    script = Path(__file__).with_name("verify.py")
+    r = subprocess.run([sys.executable, "-B", str(script), str(FIXTURE_DIR / f"events-{name}.jsonl")], capture_output=True)
+    assert (r.stdout, r.stderr, r.returncode) == (want, b"", code)
 
 
 def test_fixture_from_before_binding_verifies():
@@ -136,6 +147,24 @@ def test_a_long_text_costs_a_few_copies_of_itself(long):
     assert peak < 20 * len(raw)
 
 
+# A BOUND text that breaks off inside an escape has not the form, also where the hash
+# fits. The Go lane has the same rows. No Python since 3.11.5 can tell whether (?!) stands
+# in _CHAR: without it 3.11.4 takes the first three.
+@pytest.mark.parametrize("broken", ["approver", "owner"])
+@pytest.mark.parametrize("text", [r"a\ud8", r"a\u01", r"a\u1", r"a\u", "a\\", r"a\u0001"])
+def test_a_broken_escape_is_no_bound_form(text, broken):
+    ids = {"approver": "k", "owner": "o"} | {broken: text}
+    bound = (
+        '{"binding_version":1,"intent_spec_hash":"h","rule_artifact_hash":"","approving_keyid":"%s","unit":"u",'
+        '"unit_version":1,"unit_record":"%s","owner_keyid":"%s","action_digest":""}' % (ids["approver"], "2" * 64, ids["owner"])
+    )
+    steps = [("DECLARED", "i"), ("IDEMPOTENCY_RESERVED", "k"), ("BOUND", bound), ("ACHIEVED", "i")]
+    recs = [{"seq": n + 1, "intent_seq": n, "intent_id": "i", "type": t, "detail": d} for n, (t, d) in enumerate(steps)]
+    recs[-1] |= {"idempotency_key": "k", "intent_spec_hash": "h", "trajectory_hash": trajectory_hash(recs)}
+    want = "VERIFIED grant:bound" if text == r"a\u0001" else "REFUTED bound-form"
+    assert render(verify("".join(json.dumps(r) + "\n" for r in recs).encode())).startswith(f"intent i {want}\n")
+
+
 def test_hash_uses_byte_lengths_not_char_counts():
     # The named encoding trap (consumer-research memo section 2b): a detail
     # carrying non-ASCII has len(str) != len(bytes). The expected value is
@@ -175,6 +204,10 @@ _TORN = (UNVERIFIABLE, "no-terminal-hash")
     ([_APPROVAL, _APPROVAL], _REFUTED),
     (['"type":"ACHIEVED"'], _REFUTED),
     ([_APPROVAL + ',"trajectory_hash":""'], _REFUTED),
+    ([_APPROVAL + ',"trajectory_hash":"  "'], (REFUTED, "hash-mismatch")),
+    ([_APPROVAL, *['"type":"SCORED"'] * 5], _REFUTED),
+    ([*['"type":"SCORED"'] * 4, _APPROVAL, '"type":"SCORED"'], _REFUTED),
+    ([_APPROVAL, '"type":"OTHER"'], (UNVERIFIABLE, "unknown-event-type:OTHER")),
     (['"type":"SCORED","trajectory_hash":"x"', _APPROVAL], (REFUTED, "hash-on-nonterminal:1")),
     (['"type":"OTHER"', _APPROVAL], (UNVERIFIABLE, "unknown-event-type:OTHER")),
     (['"type":"SCORED"', '"type":"BOUND","detail":"k"'], _TORN),
@@ -196,6 +229,45 @@ def test_the_approval_of_one_intent_says_nothing_of_another():
         '{"seq":2,"intent_seq":0,"intent_id":"bb","type":"DECLARED","detail":"bb"}\n'
         '{"seq":3,"intent_seq":1,"intent_id":"bb",' + _APPROVAL + "}\n").encode())
     assert rep["intents"] == [("aa", *_TORN), ("bb", *_REFUTED)]
+
+
+@pytest.mark.parametrize("text, shown", [
+    (r"\r", r"\u000d"),  # a carriage return
+    (r"\n", r"\u000a"),  # a line end
+    (r"\u001b[2K", r"\u001b[2K"),  # an escape sign
+    (r"\u0000", r"\u0000"),  # a NUL
+    (r"\u007f", r"\u007f"),  # a DEL
+    (r"\u0085", r"\u0085"),  # a next line sign
+    (r"\u2028", r"\u2028"),  # a line separator
+    (r"\u202e", r"\u202e"),  # a change of direction
+    (r"\ud83d", r"\ufffd"),  # half a pair
+    (r"\ud83d\udd11", r"\ud83d\udd11"),  # a character of two halves
+    (r"\u00e9", r"\u00e9"),  # a letter outside ASCII
+    (r" ", r"\u0020"),  # a space
+    (r"\\", r"\\"),  # a backslash
+    (r"\\u000d", r"\\u000d"),  # a backslash before a letter
+    (r"!~", r"!~"),  # the first and the last printed sign
+    (r"\t", r"\u0009"),  # a tab
+    (r'\"', '"'),  # a quotation mark
+    (r"\u200b", r"\u200b"),  # a sign that shows nothing
+    ("a" * 5000, "a" * 5000),  # a long text
+])
+def test_a_report_shows_what_the_feed_holds(text, shown):
+    # A text as JSON writes it, and as the report shows it. The Go lane has the same rows.
+    feed = (
+        '{"seq":1,"intent_seq":0,"intent_id":"a%sb","type":"DECLARED","detail":"a%sb"}\n'
+        '{"seq":2,"intent_seq":0,"intent_id":"c","type":"DECLARED","detail":"c"}\n'
+        '{"seq":3,"intent_seq":1,"intent_id":"c","type":"X%sY"}\n'
+        '{"seq":4,"intent_seq":0,"intent_id":"d","type":"ACHIEVED","idempotency_key":"k%sl"}\n'
+        '{"seq":5,"intent_seq":0,"intent_id":"e","type":"ACHIEVED","idempotency_key":"k%sl"}\n'
+    ) % ((text,) * 5)
+    assert render(verify(feed.encode())) == (
+        f"feed REFUTED duplicate-achieved-key:k{shown}l\n"
+        f"intent a{shown}b UNVERIFIABLE no-terminal-hash\n"
+        f"intent c UNVERIFIABLE unknown-event-type:X{shown}Y\n"
+        "intent d REFUTED missing-declared\n"
+        "intent e REFUTED missing-declared\n"
+        "RESULT: REFUTED intents=4 verified=0 refuted=2 unverifiable=2\n")
 
 
 def test_empty_feed_unverifiable():

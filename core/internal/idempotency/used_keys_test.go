@@ -415,8 +415,8 @@ func startsWith(t *testing.T, dir string, used ...string) {
 
 // theSteps are what an owner has to do, in their order: get a whole copy where a
 // file was copied or restored, compare and write the missing keys, look for a key on
-// the lines, take them out.
-var theSteps = regexp.MustCompile(`(?is)(copy|copied|restor).*\bother ones\b.*compar.*\{"key":.*\blook\b.*\bread\b.*(\btak\w+\b.*\bout\b|remov|delet)`)
+// the lines that stands on no other whole one, take them out from the last to the first.
+var theSteps = regexp.MustCompile(`(?is)(copy|copied|restor).*\bother ones\b.*compar.*\{"key":.*\blook\b.*\bread\b.*\bwhole line that is not named\b.*(\btak\w+\b.*\bout\b|remov|delet).*\bfrom the last to the first\b`)
 
 // doesNotStart opens the store, which has to stop and to say so: the file, the
 // number of each line in question and the steps, and no key. It gives what
@@ -1475,6 +1475,22 @@ func TestReturnedKeysAreSynced(t *testing.T) {
 			if now := readStoreFile(t, dir); !bytes.Equal(now, after) {
 				t.Errorf("%s: a second start changed the list: %q", name, now)
 			}
+		}
+	})
+	// Each key of that line, where its name stands twice in other letters.
+	t.Run("behind a mark, two keys on one line", func(t *testing.T) {
+		before := "\ufeff" + `{"key":"rel-1","KEY":"rel-2","id":""}` + "\n"
+		lay(t, dir, []byte(before), nil)
+		startsWith(t, dir, "rel-1", "rel-2")
+		after := string(readStoreFile(t, dir))
+		for _, key := range []string{"rel-1", "rel-2"} {
+			if !strings.HasPrefix(after, before) || strings.Count(after, `{"key":"`+key+`","id":""}`+"\n") != 1 {
+				t.Errorf("%s has no line of its own, or not one alone: %q", key, after)
+			}
+		}
+		startsWith(t, dir, "rel-1", "rel-2")
+		if now := string(readStoreFile(t, dir)); now != after {
+			t.Errorf("a second start changed the list: %q", now)
 		}
 	})
 	t.Run("the store says how many", func(t *testing.T) {
