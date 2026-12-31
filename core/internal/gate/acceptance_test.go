@@ -214,6 +214,7 @@ func durabilityLanded(t *testing.T) bool {
 	feedDurable := len(f2.Since(0, "")) == 1
 	_ = f2.Close()
 
+	dir = t.TempDir() // beside a feed with records no list may be missing
 	s1, err := idempotency.OpenStore(dir)
 	if err != nil {
 		t.Fatalf("durability probe: idempotency.OpenStore: %v", err)

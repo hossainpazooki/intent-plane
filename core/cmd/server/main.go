@@ -421,6 +421,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("open idempotency store: %v", err)
 	}
+	if said := istore.Notice(); said != "" {
+		log.Print(said)
+	}
 
 	// The plane spec store + trust root (CONTRACT.md §2.6). No trust root =
 	// empty root = every resolution unattested = the gate refuses everything.

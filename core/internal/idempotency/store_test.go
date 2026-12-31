@@ -276,7 +276,7 @@ func TestOpenStoreInMemoryAndDurableSameContract(t *testing.T) {
 	}
 }
 
-// TestOpenStoreIgnoresTornTrailingLine: a torn (partial, unparseable) last line
+// TestOpenStoreIgnoresTornTrailingLine: a last line that broke off within its key
 // is ignored on recovery; everything before it is authoritative.
 func TestOpenStoreIgnoresTornTrailingLine(t *testing.T) {
 	dir := t.TempDir()
@@ -292,7 +292,7 @@ func TestOpenStoreIgnoresTornTrailingLine(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open for torn append: %v", err)
 	}
-	if _, err := f.WriteString(`{"key":"key-torn","id":"in`); err != nil {
+	if _, err := f.WriteString(`{"key":"key-tor`); err != nil {
 		t.Fatalf("torn append: %v", err)
 	}
 	if err := f.Close(); err != nil {
@@ -388,10 +388,10 @@ func failedWrite(t *testing.T, mode int) {
 		if _, err := file.WriteString(line[:n]); err != nil { // the part that reached the file
 			t.Fatal(err)
 		}
-		// The failed key at a start: taken if its whole line stands in the file,
-		// with or without its line end.
+		// The failed key at a start: taken if its whole text stands in the file,
+		// with or without the rest of the line.
 		again := mustOpen(t, dir)
-		if _, held := again.reserved["failed"]; held != (n >= len(line)-1) {
+		if _, held := again.reserved["failed"]; held != (n >= len(`{"key":"failed"`)) {
 			t.Errorf("%d of %d bytes: a start takes the failed key: %v", n, len(line), held)
 		}
 		again.Close()

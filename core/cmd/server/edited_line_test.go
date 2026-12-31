@@ -172,4 +172,15 @@ func TestTheServerSaysWhichLinesItDidNotRead(t *testing.T) {
 			t.Errorf("%s: %q\nsays of single lines %q\nwant %q, and before them that it is %s in all", c.name, notices[0], got, c.want, c.count)
 		}
 	}
+
+	// What the store of used keys has to say stands in the same log (§7.2).
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "idempotency.jsonl"), []byte("{\"key\":\"half"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin)
+	cmd.Env = append(os.Environ(), "INTENT_DATA_DIR="+dir, "INTENT_ADDR=127.0.0.1:99999", "INTENT_SPEC_DIR=", "INTENT_TRUST_ROOT=")
+	if out, _ := cmd.CombinedOutput(); !strings.Contains(string(out), "1 line(s) of idempotency.jsonl broke off") {
+		t.Errorf("the log does not say that a line of idempotency.jsonl broke off:\n%s", out)
+	}
 }

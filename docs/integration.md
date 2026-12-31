@@ -62,6 +62,33 @@ mint a new key to get past it. On an HTTP 500 the terminal is indeterminate
 (a key may be reserved with no `ACHIEVED` record): consult
 `GET /v2/intents/{id}/events` before deciding anything.
 
+## When the gate does not start over a used key
+
+The gate keeps used keys in `idempotency.jsonl` and in the feed. If a line of the first file is
+damaged, or the file is missing beside a feed with records, a used key may be lost. The gate
+then does not start, so that nothing is done twice. Its log names the lines. In this order:
+
+1. **Was this file, or the feed, copied or restored?** Then get a whole copy first. Back up and
+   restore the two files together.
+2. **Compare the approvals with what was done.** Write a line `{"key":"...","id":""}` for each key
+   that is missing, and begin on a new line. The file is UTF-8. Do not edit it with Windows
+   PowerShell 5: it garbles letters outside ASCII, and `>>` writes UTF-16. The keys that the feed
+   still holds are back already, and so are those that the gate could read on a damaged line.
+3. **Look at the lines that the log names, before you take them out.** If you can read a key on
+   one of them that stands on no other line of the file, write a line for that key too. The
+   gate cannot read a key behind a damaged name.
+4. **Take those lines out.** The gate starts again. Do not start an older gate instead: it passes
+   over such lines, and may approve a used key again.
+
+A line that broke off does not stop the gate, and its log names it at each start. You can take
+it out too: if it shows a key, that key stands on a line of its own.
+
+After you restored an older backup of both files, the gate cannot see that newer approvals are
+missing. Nor can it if both files are gone, as with a data folder that is not mounted: that is a
+first start. Compare with the systems that acted before you start it. **Copy the two files together,
+and if you set the feed aside to begin a new one, keep the old file:** it is the second copy of
+the older keys.
+
 ## Retry semantics follow reservation position
 
 The key is reserved at the dispatch edge, after the volatile re-check and

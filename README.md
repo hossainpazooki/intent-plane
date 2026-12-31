@@ -66,7 +66,7 @@ The gate approves nothing until you give the scorer facts. A fact is a number th
 
 To recognize a repeat, the declarant makes an *idempotency key* from the action, its scope, and the agent's run. If the LangChain adapter cannot make one, it refuses the call before it reaches the gate.
 
-Once the gate has approved a request, it approves no other with the same idempotency key, even after a restart. This holds for one gate process with its own data folder, not across gates.
+Once the gate has approved a request, it approves no other with the same idempotency key, even after a restart. If one of its two files is damaged or missing, it takes the used keys from the other, or it does not start and says what to do. This holds for one gate process with its own data folder, not across gates, and not if both files have lost the same key, for example after a restore from an older backup.
 
 The key of a regulatory report is made from what identifies the report, such as its entity, trade, and action type, and not from its numbers. The same report with new numbers is a repeat in the same run.
 

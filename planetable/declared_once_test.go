@@ -37,6 +37,10 @@ func TestASeedIsDeclaredOnceAcrossARestart(t *testing.T) {
 	if err := os.WriteFile(p("data/events.jsonl"), old, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// Its other file stands beside it, or this gate would not start (§7.2).
+	if err := os.WriteFile(p("data/idempotency.jsonl"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	g := startGate(t, gate, env...)
 	if out := ask(g, "seed-1", `{"n":1}`); !strings.Contains(out, "class=PROCEED") {

@@ -2123,7 +2123,8 @@ cross-repo signal.
 - Single-process server; a mutex-guarded single writer per durable store; reads
   take the same lock. No sleeps to paper over a race.
 - fsync after **every** durable append, before returning success.
-- Full-scan recovery on `Open`; recovery never rewrites or re-fsyncs.
+- Full-scan recovery on `Open`; recovery never rewrites a line. The feed is not synced
+  by it; `idempotency.jsonl` is, after the keys that it lacks were appended (§7.2).
 - **All test IO under `t.TempDir()` (wired through `INTENT_DATA_DIR`). No test
   may write `./data` or any repo-relative path.** The `./data` default is for
   `main` only.
@@ -2195,7 +2196,7 @@ first made, not a re-run.
 |---|---|---|
 | 1 | Feed durability/recovery: events survive process restart with `GlobalSeq` intact. | `go test ./core/internal/durable -run Recovery` — append N records across two intents, `Close`, `Open` same dir, assert `ByIntent`/`Since` return all N and `max(GlobalSeq)` is preserved; truncate the last line and assert everything before it still recovers. |
 | 2 | `GlobalSeq` is globally monotonic with no reset or gap, across intents and across reopen. | `go test ./core/internal/durable -run GlobalSeq` — interleave appends from two intent IDs, assert `seq` strictly increases 1,2,3,…; `Close`, `Open`, append once more, assert it continues at `prevMax+1`. |
-| 3 | Idempotency at-most-once holds ACROSS requests AND ACROSS process restart. | `go test ./core/internal/idempotency -run Restart` — `OpenStore`, `Reserve(k)==true`, `Close`, `OpenStore` same dir, `Reserve(k)==false`. Server probe: `POST /v2/intents` same key, reboot over the same `INTENT_DATA_DIR`, `POST` again ⟹ `FAILED_AT_DISPATCH` `idempotency-collision`. The store never writes outside `INTENT_DATA_DIR`, and no per-request store is constructed in `core/cmd/server/main.go`. |
+| 3 | Idempotency at-most-once holds ACROSS requests AND ACROSS process restart. | `go test ./core/internal/idempotency -run Restart` — `OpenStore`, `Reserve(k)==true`, `Close`, `OpenStore` same dir, `Reserve(k)==false`. Server probe: `POST /v2/intents` same key, reboot over the same `INTENT_DATA_DIR`, `POST` again ⟹ `FAILED_AT_DISPATCH` `idempotency-collision`. The store never writes outside `INTENT_DATA_DIR`, and no per-request store is constructed in `core/cmd/server/main.go`. Where a file is damaged or lost: claim 28. |
 | 4 | Per-intent determinism is preserved and independent of `GlobalSeq`. | `go test ./core/internal/gate -run Determinism` — two Gates over separate temp feeds, same intent ⟹ equal `Events` + `TrajectoryHash`; the two runs' `GlobalSeq` values may differ while the hash does not. |
 | 5 | Emit-and-observe: the gate never settles in-process, and settlement is at-most-once from the feed. | `grep -n "adapter" core/internal/gate/gate.go` returns **nothing** (no import, no `OnAchieved` call); exactly one ACHIEVED record per key in the feed; a `feedConsumer` that polls twice AND after a reopen records exactly one settlement per key. |
 | 6 | Cursor reads are correct and ordered. | `go test ./core/cmd/server` — `GET /v2/events?since=N` returns exactly `GlobalSeq>N` ascending; `type=ACHIEVED` filters to ACHIEVED only; `next_since` equals the max returned; `GET /v2/intents/{id}/events` returns ascending `intent_seq` with the ACHIEVED record after its `RECHECK` record. |
@@ -2219,6 +2220,7 @@ first made, not a re-run.
 | 25 | A key's revocation is not taken away by another key's command (§2.6, 2026-12-30), said of the commands `revoke` and `stop` of this tree, where they can read the store's files, and of an older command that writes the shared file as v0.1.1 does, for any specification, one of a unit or not: once `Store.Revoke` of this tree has filed a key's tombstone, a gate that holds that key and not the other refuses, whichever came last; a tombstone that several keys of the command's trust root signed counts for each of them at a gate that holds that one alone, also where a third key's stood there before; a later `revoke` or `stop` of this tree with the same key does not replace the tombstone in the key's own file, and where the key had none there and one in the shared file, that one is taken over as it stands, but for a `stop` in row S3 of §2.6; `revoke` says which reference the own file keeps; while the shared file holds a verified tombstone the gate gives that one's reference, which an older command can change; the commands of this tree write the shared file only where no file is at its name, and a repeated `revoke` or `stop` puts the key's tombstone there, but for a `stop` in row S3 of §2.6; a file that cannot be written is an error, and the others are written all the same; the reference that one gate gives is the same in every answer while the files stay as they are; and an own file that cannot be read revokes at a gate that holds its key, and says nothing to another. Whoever can write the store's folder can still remove or replace any of these files, and any key of the trust root can still revoke any specification. A gate of v0.1.1 or earlier reads the shared file alone. | `go test -count=1 ./plane`: `TestAKeysRevocationOutlivesAnothers`, `TestARevocationIsFiledForEveryKeyThatSignedIt`, `TestAFailedWriteIsAnErrorAndTheOthersAreTried`, `TestALaterRevocationKeepsTheOneInTheOwnFile` (after a `Revoke` and after an older command, and with an older command in between), `TestATombstoneOfTwoSignersOneOfWhomRevokedBefore`, `TestARevocationThatDoesNotReadBackIsAnError`, `TestTheReferenceGivenIsAlwaysTheSame`, `TestWhatStandsAtAKeysOwnName`, `TestAReadableReasonComesBeforeAnUnreadableFile`, `TestTheSharedFileIsFilledOnlyWhereNothingStands`, `TestTheOwnFileIsNoSecondNameOfTheSharedOne`, `TestOneKeyAtTheSameMoment` (eight revocations by one key at once, with hard links and without: one reason stands, and each names that one), `TestAHalfWrittenOwnFileIsWaitedFor`, `TestRevokeOnAFileSystemWithoutHardLinks` (the call that makes a link is replaced by one that fails). `go test -count=1 ./planetable/control`: `TestAStopOutlivesAnotherKeysRevocation`, `TestASecondRevocationSaysWhichReasonIsKept`, `TestTheCommandsSayWhereAnOlderGateDoesNotSeeThem`, and on Linux and macOS `TestTheCommandsFailWhereTheSharedFileCannotBeWritten`. Mutants, each planted in a copy of the tree: file nothing in the own file ⇒ `TestAKeysRevocationOutlivesAnothers` red; file it for the first signer alone ⇒ `TestARevocationIsFiledForEveryKeyThatSignedIt` red; name the file by 16 digits ⇒ `TestWhatStandsAtAKeysOwnName` red; make both names links to one file ⇒ `TestTheOwnFileIsNoSecondNameOfTheSharedOne` red; read the keys in no order ⇒ `TestTheReferenceGivenIsAlwaysTheSame` red; let the last of several commands with one key stand ⇒ `TestOneKeyAtTheSameMoment` red; do not wait for an own file that another command is writing ⇒ `TestAHalfWrittenOwnFileIsWaitedFor` red. Not tested: a real file system without hard links and an older command or gate as a program of its own (both were tried beside this tree, see [`docs/unit-record-probes.md`](docs/unit-record-probes.md)), a command killed between its files (the tests take a file away instead), two commands with one key that replace the same damaged own file at the same moment (in runs beside this tree the last one's reference stood, and the other had named its own or, on Windows, had ended with an error), a loss of power. |
 | 26 | A specification's payload has one reading (§2.6, 2026-12-30): a payload that something other than white space follows, or in which any member, at any depth, stands twice in its object or is spelled otherwise than §2.6 has it, or whose criterion lacks one of its three members or has it `null`, or whose bytes are no UTF-8, is refused by `ParseSpecPayload`, with the reason, and therefore by `control attest` and `promote`, which then write no file, by `Store.Publish` and `control publish`, which then write no file either, by `Store.PublishRecord` for a record that lists it, and by `Store.Resolve` from the store and from the wire, so that the gate asks no scorer, and where the payload's signature and hash are good and it is not revoked, refuses `unevaluable:unattested-spec` and names the reason in the server's own log; a revocation with a member spelled otherwise still revokes, and `stop` still revokes a unit's specification in each such form that the parser took before this rule. Not claimed: that an attester looked at the draft, that another reader takes each number as the gate does, that two names in a policy which look alike are the same name, that a `\u` escape which is half of a surrogate pair is read alike by every reader (Go reads U+FFFD), or anything of a policy that was promoted before this rule. | `go test -count=1 ./plane`: `TestASpecPayloadHasOneReading` (every member of every object, taken from the Go types), `TestASpecificationWithTwoReadingsNeverResolves`, `TestARevocationSpelledOtherwiseStillRevokes`. `./planetable/control`: `TestNoCommandSignsADraftWithTwoReadings`, `TestStopRevokesASpecificationFromBeforeTheRule`, `TestStopSignsNothingForWhatNoGateRead`. `./core/cmd/server`: `TestASpecificationWithTwoReadingsAsksNoScorer`, `TestTheServerSaysWhyAPolicyIsRefused`. |
 | 27 | A line of the feed has one reading (§2.3, §9.1, 2026-12-30): both verifiers refute a line in which a member of §2.3 stands in another letter case or any name stands twice, letter case aside (§9.1), as `member-name`, and one whose `scorer_id` is no text, as `bad-record`, with the same report; they pass over a name that is not known and stands once; and on each line for which a verifier reports nothing of the line itself, a gate that starts on the feed reads the members of §2.3 as the verifiers do, and it gives out nothing from a line that they report as `unparseable-line`; a gate built for 32 bits passes over a line with a number above 2³¹−1 (§2.3). Not claimed: that a gate notices an edited line. A gate checks no hash of its feed when it starts: a line whose `type` was plainly changed to `ACHIEVED` is given to consumers as an approval after the next start; a verifier refutes it, or answers `UNVERIFIABLE no-terminal-hash` where its `trajectory_hash` was taken out too. A gate of v0.1.1 or earlier also reads the names in any letter case. | `go test -count=1 ./verifier` (`TestFixtureMemberNamesRefute`, `TestMemberNameOnALastLineWithoutItsEnd`, `TestBadRecordOnALastLineWithoutItsEnd`, `TestALineIsReadToAHundredLevels`) and `verifier/pyverifier/test_verify.py` (`test_fixture_member_names_refute`, `test_member_name_on_a_last_line_without_its_end`, `test_bad_record_on_a_last_line_without_its_end`, `test_a_line_is_read_to_a_hundred_levels`), on the frozen `events-member-names.jsonl`; `./core/internal/durable` (`TestALineTooDeepIsPassedOver`; `TestRecoveryReadsWhatTheVerifiersRead`: with one odd member more on a line, for each name of §2.3, and on every line of the frozen feeds that its report does not name); `./core/cmd/server` (`TestAnEditedLineGivesNoApproval`: an approval under another key and a shadow run, before and after a restart; `TestTheServerSaysWhichLinesItDidNotRead`). |
+| 28 | A used key stays used across a restart where `idempotency.jsonl` or the feed is damaged, cut or lost, one of them and not both at the same key (§7.2, 2026-12-30): the key is refused, or the gate does not start and says why; a stop stands until its line is taken out, also where the gate is started again by itself; where one more byte of that line is damaged, the stop stands or the key is taken; losses of power alone never stop a start, unless they leave NUL bytes or take a new file out of a folder that the gate could not sync (§7.2); a clean pair of files is not changed. Not claimed: anything where both files lost the same key, or where one byte within a key's own text was changed in the one file that still holds it. | `go test -count=1 ./core/internal/idempotency` (`TestUsedKeysComeFromBothFiles`, `TestAStartStopsOnALineItCannotRead`, `TestAPieceOfALineStopsNothing`, `TestReturnedKeysAreSynced`, `TestWhatAStartSyncs`, `TestAFolderThatIsNotSyncedStopsTheStart`, `TestAFolderThatNothingSyncsStopsNothing`), `./core/cmd/server` (`TestAUsedKeyStaysUsedInEveryOrderOfFaults`: each order of up to three events, and a sample of those of four, with the real handlers and stores), `./planetable` (`TestAGateDoesNotStartWhereAUsedKeyMayBeLost`: the gate as its own process). |
 
 ---
 
@@ -2514,12 +2516,17 @@ type Store struct{ /* unexported */ }
 func NewStore() *Store
 
 // OpenStore opens (creating dir/file if absent) a durable, file-backed idempotency
-// store at <dir>/idempotency.jsonl, full-scans it to recover ALL previously
-// reserved keys, and returns a Store whose successful Reserve appends
+// store at <dir>/idempotency.jsonl, full-scans it and <dir>/events.jsonl to recover
+// ALL previously reserved keys, and returns a Store whose successful Reserve appends
 // {"key":..,"id":..} and fsyncs BEFORE returning ok=true. Reserve semantics are
 // unchanged (fresh ok; collision refused; empty refused). Reservations survive
-// process restart.
+// process restart. Where a used key may be lost it returns an error that says what
+// the owner has to do, and the server does not start.
 func OpenStore(dir string) (*Store, error)
+
+// Notice says in one line what OpenStore made good or could not read, or "" for a
+// clean pair of files. It holds no key.
+func (s *Store) Notice() string
 
 // Close closes the underlying file of a durable store; a no-op in-memory.
 func (s *Store) Close() error
@@ -2535,12 +2542,75 @@ non-empty key appends the line, `Sync()`s, then inserts into the map and returns
 `ok=true`. **A collision or empty key must never write to disk.** A durable
 write/fsync failure is fail-closed: `Reserve` returns `ok=false`, and the key is
 not reserved in the running gate. The gate answers `idempotency-collision` to that
-declaration too, though no action was granted. Where the whole line stands in the
-file at the next start, with or without its line end, the key is reserved from
-then on, and a declaration that uses it is refused. A part of the line can stand
-there too, so the next reservation starts on a line of its own; joined to that
+declaration too, though no action was granted. Where the key's whole text stands in
+the file at the next start, with or without the rest of the line, the key is reserved
+from then on, and a declaration that uses it is refused. A shorter part of the line can
+stand there too, so the next reservation starts on a line of its own; joined to that
 part it would be lost at a restart, and its key could be granted twice.
 `OpenStore` reads a line of any length, since `Reserve` writes one.
+
+**A used key stays used where one of the two files is damaged or lost (2026-12-30).**
+Before, `OpenStore` read `idempotency.jsonl` alone, in Go's own way, and passed over a line
+that did not parse. So one damaged byte, or a restore that left the file out, gave a used
+key free, and the same action could be approved again.
+
+- **Both files.** The keys are those of `idempotency.jsonl`, and of the feed the detail of
+  each `IDEMPOTENCY_RESERVED` record and the `idempotency_key` of each `ACHIEVED` record. A
+  `SHADOW_RECORDED` record gives none: nothing was reserved.
+- **Read widely, not by exact names.** For this purpose alone each member of a line's own object
+  (not of one within it) counts whose name is the one looked for, letter case aside (§9.1), also where it stands twice
+  or on a line that is nested deeper than §2.3 reads, and nothing else on the line is looked at. Records that a damaged line end joined
+  are read as one, so the key of a shadow run can be taken with them. A key too many refuses, a key too
+  few approves. For what the gate gives to consumers the reverse holds, and there §2.3 has
+  exact names.
+- **A whole line** of `idempotency.jsonl` is one object with a key that is not empty, in
+  UTF-8, with nothing but JSON's white space around it. A line of white space alone is passed over,
+  and so is a byte order mark at the start of the file, which some editors write.
+- **A piece of a line** is the beginning of a line as the gate writes one,
+  `{"key":"...","id":"..."}`, with these names in this order and no white space between them, that
+  ends too early, within a character too. Within the two texts each escape of JSON counts, since
+  versions of Go write some characters differently. A piece is what a write leaves that broke
+  off, and nobody was told of that approval. It stops nothing, and where the key's text is
+  complete the key is taken.
+- **Any other line is damaged,** also one in another form that ends too early, and while one stands in `idempotency.jsonl` the gate does not
+  start. Two lines that a damaged line end joined are one. So are NUL bytes, also where a loss
+  of power left them. The keys that it shows, read from its start as far as it can be read, are
+  taken all the same.
+- **Written back.** A key that stands on no whole line of `idempotency.jsonl` is written there
+  on a line of its own, whether the feed holds it or a piece or a damaged line shows it, and
+  also where the gate then does not start. So no key that the gate could read goes with a line
+  that somebody takes out. A person can see one that the gate cannot read, behind a damaged name.
+  The line has an `id` behind the key, an empty one: with nothing behind it, one damaged byte
+  at the key's end would make the line pass for a piece. No line that stands there is changed.
+- **Synced.** At every start the file is synced before the gate answers anything, since an
+  earlier sync can have failed, and so is its folder. The gate goes on without the folder's sync
+  on Windows, where a system says that it syncs no folder, and where the folder may not be listed.
+- **Where the file is missing** beside a feed in which anything stands but white space, the
+  gate does not start either. It writes the feed's keys and one line of plain text that begins
+  with `stop:` and says why, under another name. That line does not begin with `{`, so no cut of
+  it and no one damaged byte makes it a piece. It syncs that file, renames it into
+  place and syncs the folder. So after a loss of power the file is missing or whole, and the
+  next start stops either way.
+- **What the gate says.** The error names the file, each damaged line by its number and no
+  other line, and what to do, in the order below. The notice of a start says how many keys were
+  written back, how many pieces stand in the file, the numbers of the first five, and whether
+  the last piece shows its key. Neither holds a key.
+- **Whoever owns the gate settles a stop:** restore a whole copy if a file was copied or
+  restored; compare the approvals with what was done and write a line `{"key":"...","id":""}` for
+  each key that is missing, beginning on a new line; look at the lines that the message names, and
+  write such a line also for each key that can be read there and stands on no other line; then take
+  those lines out.
+  Nothing is hashed over this file. The feed is never mended by hand.
+- **What this does not hold off** needs two faults: `idempotency.jsonl` lost a key and no
+  damaged line shows it (cut exactly between two lines, replaced by an older copy, a line that
+  was damaged at the key's end and has nothing behind the key, or was cut there, a stretch lost
+  across a line end, so that what is left reads as one good line, or a copy that broke off
+  within a line, which looks like a write that broke off and loses every key behind the
+  break), and the feed lacks the same key (cut, set aside, restored from before, or damaged
+  at just that key). Both files restored from one older backup are the plain case. Both
+  files gone are a first start, also where the data folder is not mounted. Who
+  sets the feed aside has one copy of the older keys. An older gate passes over a line that stops
+  this one, so nobody starts it to get past a stop.
 
 ```go
 package adapter // core/internal/adapter — TEST-ONLY

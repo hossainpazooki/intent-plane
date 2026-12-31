@@ -11,15 +11,20 @@
 package idempotency
 
 import (
-	"bufio"
 	"encoding/json"
-	"io"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
+	"syscall"
 
 	"github.com/hossainpazooki/intent-plane/core/internal/intent"
 )
+
+// syncFile is how OpenStore syncs. A variable, so that a test can stand in for it.
+var syncFile = (*os.File).Sync
 
 // reservation is one durable JSONL line: {"key":..,"id":..}.
 type reservation struct {
@@ -35,6 +40,7 @@ type Store struct {
 	reserved map[intent.IdempotencyKey]string
 	f        *os.File // nil for in-memory stores
 	needsNL  bool     // the file ends, or after a failed write or sync can end, in a piece of a line; prepend \n on next append
+	notice   string   // see Notice; written by OpenStore alone
 }
 
 // NewStore returns a fresh, empty in-memory store (no file IO).
@@ -43,61 +49,126 @@ func NewStore() *Store {
 }
 
 // OpenStore opens (creating dir/file if absent) a durable, file-backed
-// idempotency store at <dir>/idempotency.jsonl, full-scans it to recover ALL
-// previously reserved keys, and returns a Store whose successful Reserve appends
-// {"key":..,"id":..} and fsyncs BEFORE returning ok=true. Reserve semantics are
-// unchanged (fresh ok; collision refused; empty refused). Reservations survive
-// process restart.
+// idempotency store at <dir>/idempotency.jsonl, full-scans it and
+// <dir>/events.jsonl to recover ALL previously reserved keys, and returns a Store
+// whose successful Reserve appends {"key":..,"id":..} and fsyncs BEFORE returning
+// ok=true. Reserve semantics are unchanged (fresh ok; collision refused; empty
+// refused). Reservations survive process restart. Where a used key may be lost it
+// returns an error that says what the owner has to do.
+//
+// A key that stands on no whole line of idempotency.jsonl is written back there,
+// also where it then returns that error: so no key goes with a line that the
+// owner takes out. No line that stands there is changed.
 func OpenStore(dir string) (*Store, error) {
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, err
-	}
 	path := filepath.Join(dir, "idempotency.jsonl")
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o644)
+	used, err := readUsedKeys(path, filepath.Join(dir, "events.jsonl"))
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{reserved: make(map[intent.IdempotencyKey]string), f: f}
-	if err := s.recover(); err != nil {
-		f.Close()
+	s := &Store{reserved: used.onWholeLine, needsNL: used.needsNL}
+	var back []byte
+	n := 0
+	for _, key := range used.others {
+		if _, held := s.reserved[intent.IdempotencyKey(key)]; !held {
+			s.reserved[intent.IdempotencyKey(key)] = ""
+			back = append(back, asLine(key)...)
+			n++
+		}
+	}
+	if used.missing && !used.feedIsBlank {
+		// Plain text: whatever is cut from it, it is not the beginning of a key's line.
+		back = append(back, "stop: this file was missing beside a feed that is not empty, so a used key may be lost\n"...)
+		if err := writeWhole(path, back); err != nil {
+			return nil, err
+		}
+		return nil, stopError(path, []string{strconv.Itoa(n + 1)})
+	}
+
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
+	s.f, err = os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return nil, err
+	}
+	err = s.writeBack(back)
+	if err == nil {
+		err = syncFolder(dir)
+	}
+	if err == nil && len(used.damaged) > 0 {
+		err = stopError(path, used.damaged)
+	}
+	if err != nil {
+		s.f.Close()
+		return nil, err
+	}
+	s.notice = used.notice(n)
 	return s, nil
 }
 
-// recover full-scans the file start-to-end and loads every reserved key.
-// A trailing partial/blank line (torn last write) is ignored; everything before
-// it is authoritative. Recovery never rewrites or re-fsyncs existing lines.
-func (s *Store) recover() error {
-	if _, err := s.f.Seek(0, 0); err != nil {
-		return err
-	}
-	br := bufio.NewReader(s.f) // not a bufio.Scanner: a line can have any length
-	last := byte('\n')
-	for {
-		line, err := br.ReadBytes('\n')
-		if err != nil && err != io.EOF {
+// asLine is a key's line, with an id behind the key here too, an empty one: as
+// the last text on its line, one damaged byte at its end would make the line pass
+// for a piece that shows no key.
+func asLine(key string) []byte {
+	line, _ := json.Marshal(reservation{Key: key}) // no text fails
+	return append(line, '\n')
+}
+
+// writeBack appends lines and syncs the file, also where there are none: the sync
+// of an earlier start can have failed, and what it wrote is read all the same.
+func (s *Store) writeBack(lines []byte) error {
+	if len(lines) > 0 {
+		if s.needsNL {
+			lines = append([]byte{'\n'}, lines...)
+		}
+		if _, err := s.f.Write(lines); err != nil {
 			return err
 		}
-		if len(line) > 0 {
-			last = line[len(line)-1]
-		}
-		// A blank or torn line does not parse and is ignored, and an empty key is
-		// never a valid reservation.
-		var r reservation
-		if json.Unmarshal(line, &r) == nil && r.Key != "" {
-			s.reserved[intent.IdempotencyKey(r.Key)] = r.ID
-		}
-		if err == io.EOF {
-			break
-		}
+		s.needsNL = false
 	}
-	// If the file ends in a torn (non-newline-terminated) write, the next append
-	// must start on a fresh line or it would fuse with the garbage fragment and
-	// be lost to the NEXT recovery. Recovery itself never rewrites bytes.
-	s.needsNL = last != '\n'
-	return nil
+	return syncFile(s.f)
 }
+
+// writeWhole makes a file that is missing under another name and renames it. So
+// after a loss of power it is missing or whole, and never a part that would pass
+// for all of it.
+func writeWhole(path string, text []byte) error {
+	f, err := os.OpenFile(path+".new", os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(text)
+	if err == nil {
+		err = syncFile(f)
+	}
+	if err = errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	return syncFolder(filepath.Dir(path))
+}
+
+// syncFolder puts the names in a folder on the disk, where it can. It does nothing
+// on Windows, since os.Open opens a folder for reading alone and Windows syncs
+// nothing that is open so; on a file system that syncs no folder; and, on every
+// system, where the folder may not be listed.
+func syncFolder(dir string) error {
+	f, err := os.Open(dir)
+	if err == nil {
+		err = syncFile(f)
+		f.Close()
+	}
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EINVAL) || errors.Is(err, errors.ErrUnsupported) {
+		return nil
+	}
+	return err
+}
+
+// Notice says in one line what OpenStore made good or could not read, or "" for a
+// clean pair of files. It holds no key.
+func (s *Store) Notice() string { return s.notice }
 
 // Close closes the underlying file of a durable store. On an in-memory store it
 // is a no-op.
@@ -120,8 +191,9 @@ func (s *Store) Close() error {
 // On a durable store, a successful Reserve appends {"key":..,"id":..} and
 // fsyncs BEFORE returning ok=true. A collision or empty key never writes to
 // disk. A durable write/fsync failure is fail-closed: Reserve returns ok=false,
-// and the key is not reserved in this process. If the whole line stands in the
-// file at the next start, it is reserved from then on.
+// and the key is not reserved in this process. If the key's whole text stands in
+// the file at the next start, with or without the rest of the line, it is reserved
+// from then on.
 func (s *Store) Reserve(id string, key intent.IdempotencyKey) (ok bool) {
 	if key == "" {
 		return false
