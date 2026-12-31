@@ -92,9 +92,28 @@ of its own.
 
 After you restored an older backup of both files, the gate cannot see that newer approvals are
 missing. Nor can it if both files are gone, as with a data folder that is not mounted: that is a
-first start. Compare with the systems that acted before you start it. **Copy the two files together,
-and if you set the feed aside to begin a new one, keep the old file:** it is the second copy of
-the older keys.
+first start. Compare with the systems that acted before you start it. **Copy the two files together.**
+
+**To set the feed aside and begin a new one:**
+
+1. Keep your callers away until step 5. Stop the gate and back up both files. An old gate that goes on
+   beside the new one, at another address, would approve the same keys.
+2. Start a gate of v0.1.2 or later on the old feed once. It writes the keys that stand in the feed
+   alone into `idempotency.jsonl`; without that they could be approved again. If it does not start, do
+   the four steps at the head of this section first, and then this one again.
+
+   If its log says that lines of the feed were not read in full, look for a key on each of them. The
+   log names only the first five; `intent-verify` names each one, but for a last line that broke off,
+   so look at the end of the file too. Stop the gate, write a line for each such key into
+   `idempotency.jsonl`, as in those steps, and start it once more. Its log names the same lines again;
+   go on. An approval on such a line may never reach a consumer: compare it with the systems that acted.
+3. Let each consumer go on from the number that it saved until an answer has no more records, and act
+   once for each key. What it has not read by then, it misses. Then stop the consumers.
+4. Stop the gate, move `events.jsonl` away and keep it: it is the second copy of the older keys.
+   Leave `idempotency.jsonl` where it is.
+5. Start the same gate again, then each consumer at 0, with its own list of what it has already done,
+   and then let the callers back. The new feed counts from 1, and the gate gives no record of a call that
+   was made before: for those, the old file answers.
 
 ## When a policy's shared revocation file cannot be read
 
@@ -149,7 +168,8 @@ stands in the file, also after somebody edited a line. If others can write in th
 folder, run the `intent-verify` of your gate's version on `events.jsonl` before each start; one of
 v0.1.1 or earlier lets more edited files pass here. (Before the first one there
 is no such file, and it ends with exit 2.) Do not start where its last line says
-`RESULT: REFUTED`. `RESULT: UNVERIFIABLE` also ends with exit 1. Then read the lines above it:
+`RESULT: REFUTED`, but for the one case below. `RESULT: UNVERIFIABLE` also ends with exit 1. Then read
+the lines above it:
 
 - `no-terminal-hash` names a run that has no hash and no approval. The run broke off, or
   somebody took its end out, an approval or a refusal: the file does not show which.
@@ -158,6 +178,11 @@ is no such file, and it ends with exit 2.) Do not start where its last line says
 - `unparseable-line` can be a write that broke off. The gate gives out nothing from such a
   line, and an approval that stood there is gone.
 - `empty`: there is nothing to check yet.
+
+**The one case:** `REFUTED duplicate-achieved-key` can be true of a feed that nobody touched: an older
+gate may have approved that key twice. Compare each such approval with the systems that acted, and
+never repeat an action because a second approval is there. If that is the feed's only fault, set it
+aside and begin a new one, as the end of "When the gate does not start over a used key" says.
 
 What you find so are edits by somebody who did not compute the hashes again. Who does gets
 `VERIFIED`, as the README says. So does who only moves a whole run, or takes one out, and
@@ -190,10 +215,11 @@ your reader showed you. The drafts of `authoring` are in good form, but it write
   somebody revoked is `revoked`, whatever its form: do not bring it back. Show the envelopes
   that your callers send, too: `control show -root root.json -env <file>`.
 - Of those that are `refused` for their form, write each one that you still want properly, sign it
-  again, publish it and give your callers the new hash. Where the reason is another one, such as a
-  record or a signature that is missing, that is what to mend. A policy of a unit needs a greater unit
-  version and a new record. The updated gate refuses the old one as
+  again, publish it and give your callers the new hash. A policy of a unit needs a greater unit
+  version and a new record then. The updated gate refuses the old one as
   `unevaluable:unattested-spec`, and its own log says why.
+- Where the reason is another one, such as a record that is missing or no signature by a trusted key,
+  find out why before you mend it: somebody may have wanted that.
 - **Revoke the old one too,** once your callers have the new hash: a gate that is not updated
   yet still approves under it. `control revoke` does it, or `control stop` for a whole unit.
   If the command says that the shared file holds no tombstone by this key, another key's or
@@ -205,7 +231,9 @@ your reader showed you. The drafts of `authoring` are in good form, but it write
   draft showed you.
 - For a line `pinned, not in the store` ask whoever holds the envelope for it, and show it
   with `-env`. Its first line has to name the same hash. If the command refuses the envelope for its
-  form, the policy is one of those to write anew. For `pinned, and its envelope cannot be read` look
+  form, it prints no hash: then take the SHA-256 of the bytes that its `payload` holds in Base64, as
+  they are. If that is the hash of the line, the policy is one of those to write anew, and this is the
+  hash to revoke. For `pinned, and its envelope cannot be read` look
   first why the file in the store cannot be read. If the policy names a unit that nobody
   stopped, publish it: no caller can bring a policy of a unit. If somebody stopped the unit,
   revoke that hash and leave it unpublished.

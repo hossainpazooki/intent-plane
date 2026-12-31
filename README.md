@@ -111,7 +111,9 @@ The claims and their limits are in `CONTRACT.md` §2.6 and §5.4, claims 22, 24 
 
 ### Updating from v0.1.1 or earlier
 
-For each policy, each key's revocation now has a file of its own in the policy store, beside the one file that all keys share. Older gates and commands know only the shared file, so the order matters:
+For each policy, each key's revocation now has a file of its own in the policy store, beside the one file that all keys share. Older gates and commands know only the shared file, so the order matters.
+
+**Update every gate that uses the store before you rely on the new `stop` or `revoke`.** The new `control show` writes nothing, so you can run it before. Even if every command is new and a `stop` succeeds, a gate of v0.1.1 or earlier can still approve under the stopped policy. It reads only the shared file, which can hold a revocation by a key that this gate does not trust.
 
 1. Update every gate.
 2. Update the commands.
