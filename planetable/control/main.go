@@ -139,11 +139,16 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 	p.Unit.Version = next
 }
 
-// sayShared prints a line where the shared file can be read and holds no
-// tombstone for hash by the command's key. No command replaces what stands
-// there, so a gate that reads that file alone may not see the key's tombstone.
-func sayShared(hash string, shared plane.TombstoneState) {
-	if shared == plane.TombstoneOther {
+// sayShared prints a line where the shared file for hash cannot be read, and for
+// a hash that is secured also where it holds no tombstone by the command's key.
+// No command replaces what stands there: one that cannot be read may have held
+// another key's tombstone, and a gate that reads that file alone may not see
+// this key's.
+func sayShared(hash string, shared plane.TombstoneState, secured bool) {
+	switch {
+	case shared == plane.TombstoneUnreadable:
+		fmt.Printf("the shared file for %s cannot be read, so every gate on this store refuses under this policy. Leave it where it is; docs/integration.md says how to clear it\n", hash)
+	case shared == plane.TombstoneOther && secured:
 		fmt.Printf("the shared file for %s holds no tombstone by this key, and was left as it is; a gate of v0.1.1 or earlier reads that file alone\n", hash)
 	}
 }
@@ -231,8 +236,9 @@ func stop(kf authority.KeyFile, store *plane.Store, unit string, version int) er
 		if inOwn != plane.TombstoneCounts && slices.Contains(ownSpecs, hash) {
 			ownLacking = append(ownLacking, hash)
 		}
-		if inOwn == plane.TombstoneCounts && inShared != plane.TombstoneAbsent {
-			sayShared(hash, inShared)
+		secured := inOwn == plane.TombstoneCounts && inShared != plane.TombstoneAbsent
+		sayShared(hash, inShared, secured)
+		if secured {
 			continue
 		}
 		lacking = append(lacking, hash)
@@ -378,17 +384,28 @@ func main() {
 		if err != nil {
 			fail(err)
 		}
-		rp, err := store.Revoke(tomb)
+		// What was signed is not always the text of -ref: a byte that is no UTF-8 is
+		// signed as U+FFFD.
+		payload, err := tomb.PayloadBytes()
 		if err != nil {
 			fail(err)
 		}
-		if rp.Ref != a["-ref"] {
+		signed, err := plane.ParseRevocationPayload(payload)
+		if err != nil {
+			fail(err)
+		}
+		rp, err := store.Revoke(tomb)
+		_, shared := store.SharedTombstoneBy(signed.Revoke, kf.KeyID)
+		if err != nil {
+			sayShared(signed.Revoke, shared, false)
+			fail(err)
+		}
+		if rp.Ref != signed.Ref {
 			fmt.Printf("already revoked %s by this key: its own file keeps the earlier revocation (ref %q), and the new one was not filed\n", rp.Revoke, rp.Ref)
 		} else {
 			fmt.Printf("revoked %s (ref %s)\n", rp.Revoke, rp.Ref)
 		}
-		_, shared := store.SharedTombstoneBy(rp.Revoke, kf.KeyID)
-		sayShared(rp.Revoke, shared)
+		sayShared(rp.Revoke, shared, true)
 
 	case "attest-record":
 		kf, err := authority.LoadKey(a["-key"])

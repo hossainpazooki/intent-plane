@@ -542,6 +542,34 @@ func TestShowSaysUnattested(t *testing.T) {
 		"specification "+w.h1+"\n    Resolve answers: unattested\n", "specification "+w.h2+"\n    Resolve answers: resolves\n")
 }
 
+// One whose form the plane refuses is unattested too, and show says why: a gate from
+// before that rule still approves under it.
+func TestShowSaysWhyAPolicyIsUnattested(t *testing.T) {
+	w := newWorld(t)
+	odd := []byte(`{"spec_version":1,"action_class":"a","enforcement_posture":"enforce","criteria":[],"Criteria":[],"unit":{"name":"desk-3","version":1}}`)
+	hash := plane.SpecHash(odd)
+	draft, err := unitrecord.Draft("desk-3", 1, w.owner.KeyID, []string{hash}, []byte(statement))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// By hand, since the store files neither.
+	for name, of := range map[string]struct {
+		payloadType string
+		payload     []byte
+	}{hash + ".env.json": {plane.PayloadType, odd}, "unit.desk-3.1.record.json": {plane.UnitRecordPayloadType, draft}} {
+		env, err := w.owner.Sign(of.payloadType, of.payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.write(filepath.Join("store", name), string(raw))
+	}
+	w.has(w.show("desk-3"), "specification "+hash+"\n    Resolve answers: unattested: \"plane: unattested spec: plane: spec payload: \\\"Criteria\\\" is not \\\"criteria\\\"\"\n")
+}
+
 // The unit asked for is one unit, not every unit whose name begins so.
 func TestShowMatchesTheWholeUnitName(t *testing.T) {
 	w := newWorld(t)

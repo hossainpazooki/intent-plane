@@ -128,6 +128,7 @@ func TestARevocationIsFiledForEveryKeyThatSignedIt(t *testing.T) {
 	hash := publish(t, s, specText("plain", `}`), ap)
 	revoke(t, s, revocation(t, hash, "by c", c))
 	both := revocation(t, hash, "by a and b", stranger, a, b)
+	both.Signatures[2].KeyID = "some other name" // b's: who signed is asked of the key, not of the id
 	revoke(t, s, both)
 	for name, k := range map[string]testKeyFile{"a": a, "b": b} {
 		if got := answer(openAt(t, dir, ap, k), hash, nil); got != "revoked:by a and b" {
@@ -231,6 +232,19 @@ func TestALaterRevocationKeepsTheOneInTheOwnFile(t *testing.T) {
 		"given with an older command, in the shared file alone": func(t *testing.T, dir string, _ *plane.Store, hash string) string {
 			return string(oldCommand(t, dir, hash, "the first reason", a))
 		},
+		"in the shared file alone, and its signature states another key id": func(t *testing.T, dir string, _ *plane.Store, hash string) string {
+			renamed := a
+			renamed.KeyID = "some other name"
+			return string(oldCommand(t, dir, hash, "the first reason", renamed))
+		},
+		"in the shared file, and the own file is torn": func(t *testing.T, dir string, _ *plane.Store, hash string) string {
+			put(t, ownFile(dir, hash, a), []byte(`{"payl`))
+			return string(oldCommand(t, dir, hash, "the first reason", a))
+		},
+		"in the shared file, and the own file names another hash": func(t *testing.T, dir string, _ *plane.Store, hash string) string {
+			put(t, ownFile(dir, hash, a), bytesOf(t, revocation(t, strings.Repeat("e", 64), "why", a)))
+			return string(oldCommand(t, dir, hash, "the first reason", a))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -262,14 +276,19 @@ func TestALaterRevocationKeepsTheOneInTheOwnFile(t *testing.T) {
 }
 
 // The reference given does not change from one question to the next: the shared
-// file's, then the first own file's in the order of the keys' sha256.
+// file's, then the first own file's in the order of the keys' sha256. The trust
+// root names the keys in the opposite order.
 func TestTheReferenceGivenIsAlwaysTheSame(t *testing.T) {
 	keys := newKeys(t, 9)
 	ap, signers := keys[0], keys[1:]
+	slices.SortFunc(signers, func(x, y testKeyFile) int { return strings.Compare(digest(x), digest(y)) })
+	for i := range signers {
+		signers[i].KeyID = string(rune('z' - i))
+	}
 	dir := t.TempDir()
 	s := openAt(t, dir, keys...)
 	hash := publish(t, s, specText("plain", `}`), ap)
-	for _, k := range signers {
+	for _, k := range slices.Backward(signers) {
 		revoke(t, s, revocation(t, hash, "by "+digest(k), k))
 	}
 	say := func(want string) {
@@ -283,9 +302,8 @@ func TestTheReferenceGivenIsAlwaysTheSame(t *testing.T) {
 			}
 		}
 	}
-	say("by " + digest(signers[0]))
+	say("by " + digest(signers[len(signers)-1]))
 	remove(t, sharedFile(dir, hash))
-	slices.SortFunc(signers, func(x, y testKeyFile) int { return strings.Compare(digest(x), digest(y)) })
 	say("by " + digest(signers[0]))
 	remove(t, ownFile(dir, hash, signers[0]))
 	say("by " + digest(signers[1]))
@@ -400,6 +418,7 @@ func TestTheSharedFileIsFilledOnlyWhereNothingStands(t *testing.T) {
 		"b's tombstone":               func(hash string) []byte { return bytesOf(t, revocation(t, hash, "by b", b)) },
 		"one by a key it cannot know": func(hash string) []byte { return bytesOf(t, revocation(t, hash, "not yours", stranger)) },
 		"half a file":                 func(string) []byte { return []byte(`{"payl`) },
+		"an empty file":               func(string) []byte { return []byte{} },
 	} {
 		hash := publish(t, s, specText(strings.ReplaceAll(name, "'", ""), `}`), ap)
 		before := raw(hash)

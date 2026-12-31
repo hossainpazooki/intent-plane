@@ -119,14 +119,15 @@ func (s *Store) OwnTombstone(hash, keyid string) (ref string, state TombstoneSta
 }
 
 // SharedTombstoneBy says what stands in the shared file, where only a tombstone
-// that carries a signature under keyid which verifies counts. It reads no other
-// file.
+// counts that the key which the trust root holds as keyid signed, whatever key id
+// its signature states. It reads no other file.
 func (s *Store) SharedTombstoneBy(hash, keyid string) (ref string, state TombstoneState) {
+	pub, known := s.root.Keys[keyid]
 	if !hashRe.MatchString(hash) {
 		return "", TombstoneAbsent
 	}
 	_, ref, state = readTombstone(s.sharedPath(hash), hash, func(e Envelope, payload []byte) bool {
-		return e.signedBy(s.root, keyid, payload)
+		return known && madeBy(pub)(e, payload)
 	})
 	return ref, state
 }
@@ -237,10 +238,15 @@ func (s *Store) file(tomb Envelope, payload []byte, rp RevocationPayload, raw []
 var link = os.Link
 
 // place puts raw at path, whole, if no file is at that name, and returns an
-// fs.ErrExist otherwise. On a file system without hard links the file is made
+// fs.ErrExist otherwise. It looks at the name first, so that where a file stands
+// the folder needs no room for a temporary one. Of two commands that both find
+// none the link decides. On a file system without hard links the file is made
 // under its name. One that is cut off there, or read before it is whole, is an
 // unreadable tombstone, and a gate refuses on it.
 func (s *Store) place(path string, raw []byte) error {
+	if _, err := os.Lstat(path); err == nil {
+		return fs.ErrExist
+	}
 	return s.byTemporary(raw, func(tmp string) error {
 		if err := link(tmp, path); err == nil || errors.Is(err, fs.ErrExist) {
 			return err

@@ -42,9 +42,13 @@ func (d desk) gone(name string) (raw []byte) {
 
 func envelopeFile(hash string) string { return filepath.Join("store", hash+".env.json") }
 
+func (d desk) revokeArgs(key, hash, ref string) []string {
+	return []string{"revoke", "-key", d.path(key), "-root", d.path("root.json"), "-store", d.path("store"), "-hash", hash, "-ref", ref}
+}
+
 func (d desk) revoke(key, hash, ref string) (string, bool) {
 	d.t.Helper()
-	return d.run("revoke", "-key", d.path(key), "-root", d.path("root.json"), "-store", d.path("store"), "-hash", hash, "-ref", ref)
+	return d.run(d.revokeArgs(key, hash, ref)...)
 }
 
 func (d desk) answers(store *plane.Store, hash, want string) {
@@ -303,7 +307,8 @@ func TestTheCommandsSayWhereAnOlderGateDoesNotSeeThem(t *testing.T) {
 	}
 	check := func(out string, ok bool) {
 		t.Helper()
-		// An older gate refuses on a file that it cannot read, so of that one nothing is said.
+		// An older gate refuses on a file that it cannot read, so of that one this is not
+		// said; what is said of it, shared_file_test.go asks.
 		if !ok || strings.Count(out, line(byB)) != 1 || strings.Count(out, line(byStranger)) != 1 || strings.Count(out, olderGate) != 2 {
 			t.Errorf("ok = %v:\n%s", ok, out)
 		}

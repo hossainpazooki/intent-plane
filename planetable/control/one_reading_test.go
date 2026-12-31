@@ -78,7 +78,8 @@ func TestStopRevokesASpecificationFromBeforeTheRule(t *testing.T) {
 	good := string(d.spec("one", 1))
 	const loose = `[{"name":"beta","threshold":0,"volatility":"stable"}],`
 	forms := [][2]string{{`"criteria":`, `"Criteria":`}, {`"criteria":`, `"Criteria":` + loose + `"criteria":`}, {`"criteria":`, `"criteria":` + loose + `"criteria":`},
-		{`"threshold":1,`, ``}, {`"threshold":1,`, `"threshold":null,`}, {`"alpha"`, "\"alpha\xff\""}}
+		{`"threshold":1,`, ``}, {`"threshold":1,`, `"threshold":null,`}, {`"alpha"`, "\"alpha\xff\""},
+		{`"criteria":`, `"enforcement_posture":"shadow","criteria":`}, {`"criteria":`, `"Human_Judgment":[],"criteria":`}}
 	var listed []string
 	for _, f := range forms {
 		payload := strings.Replace(good, f[0], f[1], 1)

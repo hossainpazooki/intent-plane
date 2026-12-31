@@ -177,6 +177,7 @@ func TestASpecPayloadHasOneReading(t *testing.T) {
 	for _, tc := range []struct{ payload, says string }{
 		{strings.Replace(plain, "{", `{"Zz":1,`, 1), `unknown field "Zz"`},
 		{part + "{}", `"Threshold" is not "threshold"`},
+		{strings.Replace(plain, `}]`, `},{"name":"beta","threshold":null,"volatility":"stable"}]`, 1), `criteria[1]: member "threshold" is null`},
 		{strings.Replace(plain, `"volatility":"stable"`, `"volatility":null`, 1) + "{}", "follows"},
 	} {
 		if _, err := plane.ParseSpecPayload([]byte(tc.payload)); err == nil || !strings.Contains(err.Error(), tc.says) {
@@ -184,9 +185,14 @@ func TestASpecPayloadHasOneReading(t *testing.T) {
 		}
 	}
 
+	// A threshold of 0 is one like another; what is refused is one that is not there.
+	if p, err := plane.ParseSpecPayload([]byte(strings.Replace(plain, `"threshold":1`, `"threshold":0`, 1))); err != nil || p.Criteria[0].Threshold != 0 {
+		t.Errorf("a threshold of 0: %+v, %v", p, err)
+	}
+
 	// Go reads a byte that is no UTF-8 as U+FFFD, which may stand there itself.
 	for _, text := range []string{`"action_class":"a`, `"name":"alpha`} {
-		for more, taken := range map[string]bool{"\xff": false, "\ufffd": true} {
+		for more, taken := range map[string]bool{"\xff": false, "\x80": false, "\xc0\x80": false, "\xe2\x82": false, "\xed\xa0\x80": false, "\ufffd": true} {
 			_, err := plane.ParseSpecPayload([]byte(strings.Replace(plain, text, text+more, 1)))
 			if (err == nil) != taken || err != nil && !strings.Contains(err.Error(), "UTF-8") {
 				t.Errorf("%s, then %q: err = %v; want it taken = %v, or a reason that says UTF-8", text, more, err, taken)
@@ -273,6 +279,7 @@ func TestARevocationSpelledOtherwiseStillRevokes(t *testing.T) {
 	key := newKeys(t, 1)[0]
 	for name, tc := range map[string]struct{ text, want string }{
 		"with capitals":           {`{"Revoke":"HASH","Ref":"why"}`, "revoked:why"},
+		"one with a capital":      {`{"revoke":"HASH","Ref":"why"}`, "revoked:why"},
 		"a member twice":          {`{"revoke":"HASH","revoke":"HASH","ref":"why"}`, "revoked:why"},
 		"something follows it":    {`{"revoke":"HASH","ref":"why"}{}`, "revoked:why"},
 		"a byte that is no UTF-8": {"{\"revoke\":\"HASH\",\"ref\":\"why\xff\"}", "revoked:why\ufffd"},

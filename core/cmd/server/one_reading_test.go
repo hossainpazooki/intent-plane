@@ -142,18 +142,30 @@ func TestTheServerSaysWhyAPolicyIsRefused(t *testing.T) {
 			declare("store", "")
 			removeStored(t, dir, tc.hash)
 			declare("wire", `,"spec_envelope":`+envelope)
+
+			// Anybody can send a policy that is not pinned.
+			if err := os.Remove(filepath.Join(dir, "specs", tc.hash+".pin")); err != nil {
+				t.Fatal(err)
+			}
+			said.Reset()
+			ts.declareUnder(tc.hash, tc.name+"not pinned", `,"spec_envelope":`+envelope)
+			if said.Len() != 0 {
+				t.Errorf("from the wire, not pinned, the log says %q; want nothing", &said)
+			}
 		})
 	}
 
-	// Of a revoked policy the gate itself says why.
-	t.Run("one reading, revoked", func(t *testing.T) {
-		laidIn(t, dir, oneHash, one)
-		if _, err := ts.specs.Revoke(ts.key.signAs(t, plane.RevocationPayloadType, plane.RevocationPayload{Revoke: oneHash, Ref: "why"})); err != nil {
-			t.Fatal(err)
-		}
-		said.Reset()
-		if resp := ts.declareUnder(oneHash, "revoked", ""); resp.Reason != "revoked:why" || said.Len() != 0 {
-			t.Errorf("reason %q, and the log says %q; want revoked:why and nothing", resp.Reason, &said)
-		}
-	})
+	// Of a revoked policy the gate itself says why, whatever its form.
+	for hash, env := range map[string]plane.Envelope{oneHash: one, twoHash: two} {
+		t.Run("revoked, "+hash, func(t *testing.T) {
+			laidIn(t, dir, hash, env)
+			if _, err := ts.specs.Revoke(ts.key.signAs(t, plane.RevocationPayloadType, plane.RevocationPayload{Revoke: hash, Ref: "why"})); err != nil {
+				t.Fatal(err)
+			}
+			said.Reset()
+			if resp := ts.declareUnder(hash, "revoked "+hash, ""); resp.Reason != "revoked:why" || said.Len() != 0 {
+				t.Errorf("reason %q, and the log says %q; want revoked:why and nothing", resp.Reason, &said)
+			}
+		})
+	}
 }

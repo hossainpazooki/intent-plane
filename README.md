@@ -116,6 +116,8 @@ For each policy, each key's revocation now has a file of its own in the policy s
 2. Update the commands.
 3. Repeat each `stop` at once, and each `revoke` with the key that made it. Do not wait until the old commands are gone: until you repeat a stop, an old command with another key can still replace it, and a gate that does not trust that key then approves again.
 
+If a command says that a policy's shared file cannot be read, leave that file where it is and repeat each revocation of that policy with the new command. [The guide](docs/integration.md#when-a-policys-shared-revocation-file-cannot-be-read) says why, and how to clear it.
+
 If you go back to an older gate, it can approve requests under a policy that was stopped, because it does not read the new files.
 
 ## Run the tests

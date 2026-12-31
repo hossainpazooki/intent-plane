@@ -89,6 +89,28 @@ first start. Compare with the systems that acted before you start it. **Copy the
 and if you set the feed aside to begin a new one, keep the old file:** it is the second copy of
 the older keys.
 
+## When a policy's shared revocation file cannot be read
+
+`control stop` or `control revoke` says so. See first whether you have the right to read the
+file. Two commands of v0.1.1 or earlier at the same moment can leave it damaged. Every gate on
+this store then refuses under that policy, which is what whoever revoked it wanted. So:
+
+1. **Leave the file where it is, and let each key that revoked the policy repeat its `revoke`
+   or `stop` with the new command, at once.** An older command can still replace the file. A
+   command that ends with exit 0 has given its key a file of its own, and gates that hold this
+   key show its reason again. If a `stop` ends otherwise, revoke the hash with `control revoke`
+   and the same key.
+
+That is all, unless a gate that trusts none of these keys has to approve under the policy. Only
+then take the file out, in this order:
+
+2. Update every gate that reads this store. An older one reads this file alone. It approves as
+   soon as the file is out, and it goes on if it does not trust the key that fills the name again.
+3. See that each key that revoked has done step 1 with exit 0. **If you cannot say which keys
+   had revoked, leave the file.**
+4. Keep a copy of the file, `<hash>.revoked.json` in the store. Take it out, and repeat one of the
+   commands of step 1. It fills the name again.
+
 ## Retry semantics follow reservation position
 
 The key is reserved at the dispatch edge, after the volatile re-check and
@@ -139,10 +161,11 @@ arguments or, for a report or a CDM step, of the report's identifiers. Simple
 values can be found by trying.
 
 **A policy written by hand (2026-12-30).** A policy in which a member stands twice or
-is not spelled exactly, or that something follows, is refused now, and so is one that
-leaves out the `threshold` of a criterion, which counted as 0. Before, the gate
-could hold to another policy than the one that your reader showed you. The drafts of
-`authoring` are in good form, but it writes a `threshold` of 0 where its source has none.
+is not spelled exactly, that something follows, or that is not in UTF-8 is refused now,
+and so is one that leaves out the `threshold` of a criterion, which counted as 0, or its
+`name` or `volatility`. Before, the gate could hold to another policy than the one that
+your reader showed you. The drafts of `authoring` are in good form, but it writes a
+`threshold` of 0 where its source has none.
 
 - **Before you update a gate, look for such policies in its store:**
   `control show -root root.json -store specs`, with the new `control`. It writes nothing,
@@ -167,8 +190,8 @@ could hold to another policy than the one that your reader showed you. The draft
   caller can bring a policy of a unit.
 - `attest` and `promote` now print the policy that they sign. A script that reads their
   output takes the last line.
-- `unit-record explain` says of an approval under a refused policy that it cannot read the
-  policy, and why. If the approval has no `BOUND` record, its unit is not shown.
+- `unit-record show` gives the reason behind `unattested`, and `unit-record explain` says of
+  an approval under a refused policy that it cannot read the policy, and why. If the approval has no `BOUND` record, its unit is not shown.
 
 ## The clients never follow a redirect (2026-08-20)
 

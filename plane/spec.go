@@ -100,7 +100,8 @@ func (u UnitRef) check() error {
 // the refusal classifier (§2.7) or hide a duplicate under the thin-spec
 // defense. Zero criteria still parse: thinness is the gate's refusal.
 // The rule that a payload has one reading (§2.6, 2026-12-30) is enforced here
-// too, so that what an attester reads in a draft is what the gate is held to.
+// too: whoever reads a draft in another program finds the members and lists that
+// count at the gate. §5.4, claim 26, says what this leaves open.
 func ParseSpecPayload(b []byte) (SpecPayload, error) {
 	return parseSpec(b, oneReading)
 }

@@ -148,6 +148,8 @@ func (r reader) resolves(hash string) string {
 		return "resolves"
 	case errors.As(err, &revoked):
 		return "revoked"
+	case err != plane.ErrUnattested: // the policy's own form is refused, and an older gate can take it
+		return fmt.Sprintf("unattested: %+q", err.Error())
 	}
 	return "unattested"
 }

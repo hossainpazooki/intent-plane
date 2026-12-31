@@ -49,9 +49,13 @@ func (d desk) revokedEarlier(key authority.KeyFile, hash, ref string) string {
 	return string(raw)
 }
 
+func (d desk) stopArgs(key, rootFile string) []string {
+	return []string{"stop", "-key", d.path(key), "-root", d.path(rootFile), "-store", d.path("store"), "-unit", "desk-1", "-version", "1"}
+}
+
 func (d desk) stopUnder(key, rootFile string) (string, bool) {
 	d.t.Helper()
-	return d.run("stop", "-key", d.path(key), "-root", d.path(rootFile), "-store", d.path("store"), "-unit", "desk-1", "-version", "1")
+	return d.run(d.stopArgs(key, rootFile)...)
 }
 
 // What a gate answers after a stop does not depend on the trust root the stop
