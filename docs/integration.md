@@ -86,6 +86,27 @@ approved and shadow calls. The adapters end a key in a plain SHA-256 of the call
 arguments or, for a report or a CDM step, of the report's identifiers. Simple
 values can be found by trying.
 
+**A policy written by hand (2026-12-30).** A policy in which a member stands twice or
+is not spelled exactly, or that something follows, is refused now, and so is one that
+leaves out the `threshold` of a criterion, which counted as 0. Before, the gate
+could hold to another policy than the one that your reader showed you. The drafts of
+`authoring` are in good form, but it writes a `threshold` of 0 where its source has none.
+
+- **Before you update a gate, look for such policies in its store.** Publish each of
+  its files with the new `control` into an empty folder, and the envelopes that your
+  callers send too. It refuses these and says why. In bash:
+  `for f in specs/*.env.json; do echo "$f"; control publish -root root.json -store /tmp/look -env "$f"; done`
+- Write each one that it names properly, sign it again, publish it and give your callers
+  the new hash. A policy of a unit needs a greater unit version and a new record. The
+  updated gate refuses the old one as `unevaluable:unattested-spec`, and its own log says why.
+- **This does not find a policy that `promote` made from such a draft.** What was
+  signed then is in good form. If you sign drafts that others wrote, read each enforced
+  policy once, from the files in the folder that you just published into: `payload` is the
+  policy in base64. Do not read it from the draft, or from another envelope, which can have
+  a second `Payload`.
+- `unit-record explain` says of an approval under such a policy that it cannot read the
+  policy, and why. If the approval has no `BOUND` record, its unit is not shown.
+
 ## The clients never follow a redirect (2026-08-20)
 
 Both SDK clients decline HTTP redirects. If you front the gate with a proxy

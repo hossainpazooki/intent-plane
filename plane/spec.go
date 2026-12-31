@@ -1,6 +1,7 @@
 package plane
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // Posture is the enforcement posture carried INSIDE the signed payload.
@@ -97,18 +99,28 @@ func (u UnitRef) check() error {
 // attest, publish, resolve — can carry a payload whose names would defeat
 // the refusal classifier (§2.7) or hide a duplicate under the thin-spec
 // defense. Zero criteria still parse: thinness is the gate's refusal.
+// The rule that a payload has one reading (§2.6, 2026-12-30) is enforced here
+// too, so that what an attester reads in a draft is what the gate is held to.
 func ParseSpecPayload(b []byte) (SpecPayload, error) {
+	return parseSpec(b, oneReading)
+}
+
+// parseSpec parses a payload that passes reading: oneReading, or for PayloadUnit
+// readingBefore.
+func parseSpec(b []byte, reading func([]byte) error) (SpecPayload, error) {
 	var p SpecPayload
 	dec := jsonDecoderStrict(b)
 	if err := dec.Decode(&p); err != nil {
+		return SpecPayload{}, fmt.Errorf("plane: spec payload: %w", err)
+	}
+	if err := reading(b); err != nil {
 		return SpecPayload{}, fmt.Errorf("plane: spec payload: %w", err)
 	}
 	if err := validateNames(p); err != nil {
 		return SpecPayload{}, err
 	}
 	// The unit member has one strict form (§2.6, rows P1 to P3). The decoder
-	// alone is not enough: it matches names in any letter case and lets the
-	// last of a repeated member win, so a null could hide a unit.
+	// alone is not enough: it reads a null as no unit.
 	if err := checkUnitMember(b); err != nil {
 		return SpecPayload{}, fmt.Errorf("plane: spec payload: %w", err)
 	}
@@ -157,51 +169,130 @@ func objectMembers(b []byte) (members []member, trailing bool, err error) {
 	return members, err != io.EOF, nil
 }
 
-// checkUnitMember refuses a payload of row P3: one whose object names a member
-// "unit" in any letter case without holding it in the one form of row P2. A
-// payload that names none is row P1 and is left to the other rules, whatever
-// follows its object.
-func checkUnitMember(b []byte) error {
-	members, trailing, err := objectMembers(b)
+// oneReading refuses a payload that another reader could take for another policy
+// (§2.6): the decoder takes a name in any letter case, of two it takes the last
+// or mixes both, it does not read on after the object, a threshold that is not
+// there it reads as 0, and a byte that is not UTF-8 as U+FFFD.
+func oneReading(b []byte) error {
+	if !utf8.Valid(b) {
+		return errors.New("the payload is not valid UTF-8")
+	}
+	if err := exactNames(b); err != nil {
+		return err
+	}
+	members, follows, err := objectMembers(b)
+	switch {
+	case err != nil:
+		return err
+	case follows:
+		return errors.New("something follows the policy")
+	case !bytes.HasPrefix(bytes.TrimSpace(b), []byte("{")): // null, which the decoder takes
+		return errors.New("the payload is not a JSON object")
+	}
+	for _, m := range members {
+		if m.name != "criteria" {
+			continue
+		}
+		var criteria []json.RawMessage
+		if err := json.Unmarshal(m.value, &criteria); err != nil {
+			return err
+		}
+		for i, c := range criteria {
+			if err := exactMembers(c, "name", "threshold", "volatility"); err != nil {
+				return fmt.Errorf("criteria[%d]: %w", i, err)
+			}
+		}
+	}
+	return nil
+}
+
+// exactNames refuses the first JSON value in raw if a member, at any depth, is
+// not spelled as §2.6 has it or stands twice in its object.
+func exactNames(raw []byte) error {
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) == nil {
+		for _, value := range list {
+			if err := exactNames(value); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	members, _, err := objectMembers(raw)
 	if err != nil {
 		return err
 	}
-	var units []member
+	seen := map[string]bool{}
 	for _, m := range members {
-		if strings.EqualFold(m.name, "unit") {
-			units = append(units, m)
+		if right := rightName(m.name); m.name != right {
+			return fmt.Errorf("%q is not %q", m.name, right)
+		}
+		if seen[m.name] {
+			return fmt.Errorf("%q stands twice", m.name)
+		}
+		seen[m.name] = true
+		if err := exactNames(m.value); err != nil {
+			return err
 		}
 	}
-	switch {
-	case len(units) == 0:
-		return nil
-	case len(units) > 1:
-		return errors.New("the unit member repeats")
-	case units[0].name != "unit":
-		return fmt.Errorf("member %q is not spelled \"unit\"", units[0].name)
-	case trailing:
-		return errors.New("a value follows a payload that carries a unit member")
-	}
-	if err := exactMembers(units[0].value, "name", "version"); err != nil {
-		return fmt.Errorf("unit member: %w", err)
-	}
-	return checkSpecVersion(members)
+	return nil
 }
 
-// checkSpecVersion refuses a unit specification unless exactly one of its
-// members is named spec_version, spelled so, and holds the digit 1 (§2.6, row
-// P2). It reads the member as written: what the decoder makes of another number
-// depends on the size of an int, and of a repeated member it keeps the last.
-// EqualFold matches every spelling the decoder does.
-func checkSpecVersion(members []member) error {
-	var found []member
+// rightName is the name of §2.6 that the strict decoder took name for. All of
+// them are in lower case, and it takes no others. By way of the upper case,
+// since U+017F, which it takes for an s, is a small letter itself.
+func rightName(name string) string { return strings.ToLower(strings.ToUpper(name)) }
+
+// readingBefore is what stood in the place of oneReading before 2026-12-30. It
+// holds a unit specification alone to one reading, and of that only the members
+// unit and spec_version and what follows the object.
+func readingBefore(b []byte) error {
+	members, follows, err := objectMembers(b)
+	if err != nil {
+		return err
+	}
+	spelled := map[string][]string{}
 	for _, m := range members {
-		if strings.EqualFold(m.name, "spec_version") {
-			found = append(found, m)
+		right := rightName(m.name)
+		spelled[right] = append(spelled[right], m.name)
+	}
+	if spelled["unit"] == nil {
+		return nil
+	}
+	for _, name := range []string{"unit", "spec_version"} {
+		if !slices.Equal(spelled[name], []string{name}) {
+			return fmt.Errorf("%q does not stand there once, spelled so", name)
 		}
 	}
-	if len(found) != 1 || found[0].name != "spec_version" || string(found[0].value) != "1" {
-		return errors.New("a unit specification has exactly one member \"spec_version\", the digit 1")
+	if follows {
+		return errors.New("something follows the policy")
+	}
+	return nil
+}
+
+// checkUnitMember refuses a payload of row P3 (§2.6): one with a member unit
+// that is not in the form of row P2. Where unit is named, neither it nor
+// spec_version repeats or is spelled otherwise: parseSpec has asked reading first.
+func checkUnitMember(b []byte) error {
+	members, _, err := objectMembers(b)
+	if err != nil {
+		return err
+	}
+	values := map[string]json.RawMessage{}
+	for _, m := range members {
+		values[m.name] = m.value
+	}
+	unit, named := values["unit"]
+	if !named {
+		return nil
+	}
+	if err := exactMembers(unit, "name", "version"); err != nil {
+		return fmt.Errorf("unit member: %w", err)
+	}
+	// As written: what the decoder makes of another number depends on the size
+	// of an int.
+	if string(values["spec_version"]) != "1" {
+		return errors.New("a unit specification has the member \"spec_version\", the digit 1")
 	}
 	return nil
 }
@@ -228,8 +319,10 @@ func exactMembers(raw []byte, want ...string) error {
 		}
 		seen[m.name] = true
 	}
-	if len(seen) != len(want) {
-		return fmt.Errorf("want an object with the members %s", strings.Join(want, ", "))
+	for _, name := range want {
+		if !seen[name] {
+			return fmt.Errorf("no member %q; want an object with the members %s", name, strings.Join(want, ", "))
+		}
 	}
 	return nil
 }

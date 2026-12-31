@@ -12,9 +12,10 @@ import (
 // because some values do not fit an int on every build. unit says whether a
 // unit specification that holds it so is accepted (§2.6, row P2: the digit 1,
 // once, spelled so). plain is what a plain specification that holds it so
-// parses to, "" when it is refused: the decoder's own answer, which the
-// amendment does not change. wide marks a value that only a 64-bit int holds,
-// so there the plain answer is the build's.
+// parses to, "" when it is refused: the decoder's own answer, but for a name
+// that stands twice or is spelled otherwise, which every payload is refused
+// for. wide marks a value that only a 64-bit int holds, so there the plain
+// answer is the build's.
 var specVersionForms = []struct {
 	name, members string
 	unit          bool
@@ -33,13 +34,13 @@ var specVersionForms = []struct {
 	{name: "1e0", members: `"spec_version":1e0,`},
 	{name: "2147483648", members: `"spec_version":2147483648,`, plain: "2147483648", wide: true},
 	{name: "-2147483649", members: `"spec_version":-2147483649,`, plain: "-2147483649", wide: true},
-	{name: "repeated, 1 twice", members: `"spec_version":1,"spec_version":1,`, plain: "1"},
-	{name: "repeated, 1 first", members: `"spec_version":1,"spec_version":2,`, plain: "2"},
-	{name: "repeated, 1 last", members: `"spec_version":2,"spec_version":1,`, plain: "1"},
-	{name: "another letter case", members: `"Spec_Version":1,`, plain: "1"},
-	{name: "both letter cases", members: `"spec_version":1,"SPEC_VERSION":2,`, plain: "2"},
+	{name: "repeated, 1 twice", members: `"spec_version":1,"spec_version":1,`},
+	{name: "repeated, 1 first", members: `"spec_version":1,"spec_version":2,`},
+	{name: "repeated, 1 last", members: `"spec_version":2,"spec_version":1,`},
+	{name: "another letter case", members: `"Spec_Version":1,`},
+	{name: "both letter cases", members: `"spec_version":1,"SPEC_VERSION":2,`},
 	// The decoder also reads U+017F, the long s, as an s.
-	{name: "1, then a long s", members: `"spec_version":1,"\u017fpec_version":2147483648,`, plain: "2147483648", wide: true},
+	{name: "1, then a long s", members: `"spec_version":1,"\u017fpec_version":2147483648,`},
 }
 
 // withSpecVersion is specText with members in the place of its spec_version.
@@ -65,8 +66,8 @@ func TestUnitSpecificationSpecVersion(t *testing.T) {
 	}
 }
 
-// Row P1: a plain specification answers for spec_version as it did before the
-// amendment, whatever the value.
+// Row P1: a plain specification with one reading answers for spec_version as it
+// did before the amendment, whatever the value.
 func TestPlainSpecificationSpecVersionIsAsBefore(t *testing.T) {
 	for _, f := range specVersionForms {
 		want := f.plain

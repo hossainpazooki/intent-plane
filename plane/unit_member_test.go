@@ -82,6 +82,8 @@ func answer(s *plane.Store, hash string, wire []byte) string {
 	return "error: " + err.Error()
 }
 
+// "none" marks payloads of no row, which are refused before the rows: they do
+// not have one reading, or they are no object.
 func TestUnitMemberRows(t *testing.T) {
 	const unit = `"unit":{"name":"desk-1","version":1}`
 	cases := []struct {
@@ -89,31 +91,31 @@ func TestUnitMemberRows(t *testing.T) {
 		payload   []byte
 	}{
 		{"P1", "no such member", specText("a", `}`)},
-		{"P1", "no such member, then another object that holds one", specText("a", `}{`+unit+`}`)},
-		{"P1", "no such member, then text that is not JSON", specText("a", `} x`)},
-		{"P1", "a payload that is the literal null", []byte(`null`)},
+		{"none", "no such member, then another object that holds one", specText("a", `}{`+unit+`}`)},
+		{"none", "no such member, then text that is not JSON", specText("a", `} x`)},
+		{"none", "a payload that is the literal null", []byte(`null`)},
 		{"P2", "the one form", specText("a", `,`+unit+`}`)},
 		{"P2", "the one form, then white space", specText("a", `,`+unit+"} \n")},
 		{"P2", "the same name through a JSON escape", specText("a", `,"\u0075nit":{"name":"desk-1","version":1}}`)},
 		{"P2", "the longest name", specText("a", `,"unit":{"name":"`+strings.Repeat("a", 63)+`","version":1}}`)},
 		{"P3", "null", specText("a", `,"unit":null}`)},
-		{"P3", "repeated, a null last", specText("a", `,`+unit+`,"unit":null}`)},
-		{"P3", "repeated, a null first", specText("a", `,"unit":null,`+unit+`}`)},
-		{"P3", "repeated, two objects", specText("a", `,`+unit+`,`+unit+`}`)},
-		{"P3", "upper case", specText("a", `,"UNIT":{"name":"desk-1","version":1}}`)},
-		{"P3", "mixed case", specText("a", `,"Unit":{"name":"desk-1","version":1}}`)},
-		{"P3", "both spellings", specText("a", `,`+unit+`,"Unit":{"name":"desk-2","version":1}}`)},
-		{"P3", "followed by another object", specText("a", `,`+unit+`}{}`)},
-		{"P3", "followed by text that is not JSON", specText("a", `,`+unit+`} x`)},
+		{"none", "repeated, a null last", specText("a", `,`+unit+`,"unit":null}`)},
+		{"none", "repeated, a null first", specText("a", `,"unit":null,`+unit+`}`)},
+		{"none", "repeated, two objects", specText("a", `,`+unit+`,`+unit+`}`)},
+		{"none", "upper case", specText("a", `,"UNIT":{"name":"desk-1","version":1}}`)},
+		{"none", "mixed case", specText("a", `,"Unit":{"name":"desk-1","version":1}}`)},
+		{"none", "both spellings", specText("a", `,`+unit+`,"Unit":{"name":"desk-2","version":1}}`)},
+		{"none", "followed by another object", specText("a", `,`+unit+`}{}`)},
+		{"none", "followed by text that is not JSON", specText("a", `,`+unit+`} x`)},
 		{"P3", "a string", specText("a", `,"unit":"desk-1"}`)},
 		{"P3", "an array", specText("a", `,"unit":[{"name":"desk-1","version":1}]}`)},
 		{"P3", "an empty object", specText("a", `,"unit":{}}`)},
 		{"P3", "no version", specText("a", `,"unit":{"name":"desk-1"}}`)},
 		{"P3", "no name", specText("a", `,"unit":{"version":1}}`)},
 		{"P3", "an extra inner member", specText("a", `,"unit":{"name":"desk-1","version":1,"x":1}}`)},
-		{"P3", "a repeated inner member", specText("a", `,"unit":{"name":"desk-1","name":"desk-2","version":1}}`)},
-		{"P3", "a mis-cased inner member", specText("a", `,"unit":{"Name":"desk-1","version":1}}`)},
-		{"P3", "a null inner member", specText("a", `,"unit":{"name":"desk-1","version":1,"version":null}}`)},
+		{"none", "a repeated inner member", specText("a", `,"unit":{"name":"desk-1","name":"desk-2","version":1}}`)},
+		{"none", "a mis-cased inner member", specText("a", `,"unit":{"Name":"desk-1","version":1}}`)},
+		{"none", "a null inner member", specText("a", `,"unit":{"name":"desk-1","version":1,"version":null}}`)},
 		{"P3", "an inner member that is only null", specText("a", `,"unit":{"name":null,"version":1}}`)},
 		{"P3", "version zero", specText("a", `,"unit":{"name":"desk-1","version":0}}`)},
 		{"P3", "a fractional version", specText("a", `,"unit":{"name":"desk-1","version":1.5}}`)},
@@ -136,7 +138,7 @@ func TestUnitMemberRows(t *testing.T) {
 				if err != nil || p.Unit == nil || p.Unit.Version != 1 {
 					t.Fatalf("err = %v, unit = %+v; want a unit specification", err, p.Unit)
 				}
-			case "P3":
+			case "P3", "none":
 				if err == nil {
 					t.Fatalf("parsed with unit = %+v; want a refusal", p.Unit)
 				}
@@ -148,10 +150,11 @@ func TestUnitMemberRows(t *testing.T) {
 // Row P2 decides the member only: every other rule of the payload still holds.
 func TestUnitMemberLeavesTheOtherRules(t *testing.T) {
 	const unit = `"unit":{"name":"desk-1","version":1}`
+	const a, ab = `{"name":"a","threshold":1,"volatility":"stable"}`, `{"name":"a:b","threshold":1,"volatility":"stable"}`
 	for name, payload := range map[string]string{
 		"an unknown member":           `{"spec_version":1,"bogus":1,` + unit + `}`,
-		"a colon in a criterion name": `{"spec_version":1,"criteria":[{"name":"a:b"}],` + unit + `}`,
-		"a repeated criterion name":   `{"spec_version":1,"criteria":[{"name":"a"},{"name":"a"}],` + unit + `}`,
+		"a colon in a criterion name": `{"spec_version":1,"criteria":[` + ab + `],` + unit + `}`,
+		"a repeated criterion name":   `{"spec_version":1,"criteria":[` + a + `,` + a + `],` + unit + `}`,
 		"a wrong-typed spec_version":  `{"spec_version":"one",` + unit + `}`,
 	} {
 		if _, err := plane.ParseSpecPayload([]byte(payload)); err == nil {
@@ -160,20 +163,24 @@ func TestUnitMemberLeavesTheOtherRules(t *testing.T) {
 	}
 }
 
-// The plane does not read what follows a payload's object: a plain payload
-// followed by an object that carries a unit member is row P1, and resolves as
-// it did before the amendment.
-func TestPlainPayloadFollowedByAUnitObjectIsRowP1(t *testing.T) {
+// A plain payload followed by an object that carries a unit member is neither a
+// plain specification nor one of that unit: it is not published, and one that
+// stands in the store resolves by neither path.
+func TestPlainPayloadFollowedByAUnitObjectIsRefused(t *testing.T) {
 	key := newKeys(t, 1)[0]
-	s := openAt(t, t.TempDir(), key)
+	dir := t.TempDir()
+	s := openAt(t, dir, key)
 	payload := specText("a", `}{"unit":{"name":"desk-1","version":1}}`)
-	hash := publish(t, s, payload, key)
-	if got := answer(s, hash, nil); got != "resolves from store" {
+	if _, err := s.Publish(signedBy(plane.PayloadType, payload, key)); err == nil {
+		t.Error("published")
+	}
+	hash := filedByHand(t, dir, payload, key)
+	if got := answer(s, hash, nil); got != "unattested" {
 		t.Errorf("store path: %s", got)
 	}
 	plane.RemoveEnvFileForTest(t, s, hash)
 	wire, _ := json.Marshal(signedBy(plane.PayloadType, payload, key))
-	if got := answer(s, hash, wire); got != "resolves from wire" {
+	if got := answer(s, hash, wire); got != "unattested" {
 		t.Errorf("wire path: %s", got)
 	}
 }

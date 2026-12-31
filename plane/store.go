@@ -161,7 +161,9 @@ type Resolution struct {
 // ErrUnattested means no verified, pinned spec exists for the claimed hash:
 // not in the store, and no wire envelope that verifies AND is pinned, or a unit
 // specification with no honored record that lists it. The gate maps this to
-// `unevaluable:unattested-spec` — unevaluable never passes.
+// `unevaluable:unattested-spec` — unevaluable never passes. Where the signature
+// and the hash are good and ParseSpecPayload refuses the payload, Resolve wraps
+// it with that reason, and in no other case.
 var ErrUnattested = errors.New("plane: unattested spec")
 
 // RevokedError carries the ref that RevokedRef gave: a verified tombstone's, or
@@ -197,7 +199,7 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 		}
 		p, err := ParseSpecPayload(payload)
 		if err != nil {
-			return Resolution{}, ErrUnattested
+			return Resolution{}, fmt.Errorf("%w: %w", ErrUnattested, err)
 		}
 		var record *RecordView
 		if p.Unit != nil {
@@ -223,7 +225,10 @@ func (s *Store) Resolve(hash string, wireEnv []byte) (Resolution, error) {
 			return Resolution{}, ErrUnattested
 		}
 		p, err := ParseSpecPayload(payload)
-		if err != nil || p.Unit != nil {
+		if err != nil {
+			return Resolution{}, fmt.Errorf("%w: %w", ErrUnattested, err)
+		}
+		if p.Unit != nil {
 			// Row C4 (§2.6): a unit specification never resolves from the wire.
 			return Resolution{}, ErrUnattested
 		}

@@ -47,17 +47,21 @@ func TestAnotherRecordDoesNotCarryASpecification(t *testing.T) {
 
 // Row P2 for forms the table in unit_forms_test.go leaves out: a long s whose
 // member holds 1, which an int holds on every build, and two numbers that a
-// test of the first digit, or of the size alone, would let through.
+// test of the first digit, or of the size alone, would let through. plain says
+// whether a plain specification is accepted: with the long s it has two readings.
 func TestUnitSpecificationSpecVersionFurtherForms(t *testing.T) {
-	for name, members := range map[string]string{
-		"1, then a long s holding 1": `"spec_version":1,"\u017fpec_version":1,`,
-		"10":                         `"spec_version":10,`,
-		"2147483647":                 `"spec_version":2147483647,`,
+	for name, f := range map[string]struct {
+		members string
+		plain   bool
+	}{
+		"1, then a long s holding 1": {`"spec_version":1,"\u017fpec_version":1,`, false},
+		"10":                         {`"spec_version":10,`, true},
+		"2147483647":                 {`"spec_version":2147483647,`, true},
 	} {
-		if _, err := plane.ParseSpecPayload(withSpecVersion(t, members, `}`)); err != nil {
-			t.Errorf("spec_version %s: a plain specification is refused: %v", name, err)
+		if _, err := plane.ParseSpecPayload(withSpecVersion(t, f.members, `}`)); (err == nil) != f.plain {
+			t.Errorf("spec_version %s: a plain specification: err = %v, want accepted = %v", name, err, f.plain)
 		}
-		if p, err := plane.ParseSpecPayload(withSpecVersion(t, members, unitTail("desk-1", "1"))); err == nil {
+		if p, err := plane.ParseSpecPayload(withSpecVersion(t, f.members, unitTail("desk-1", "1"))); err == nil {
 			t.Errorf("spec_version %s: a unit specification is accepted as %+v", name, p)
 		}
 	}

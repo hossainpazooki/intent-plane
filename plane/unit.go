@@ -352,11 +352,14 @@ func (s *Store) TombstoneBy(hash, keyid string) (ref string, ok bool) {
 
 // PayloadUnit says what the store's own envelope at hash shows by its bytes.
 // shown is true only if that file reads, is an envelope of the specification
-// type whose payload hashes to hash, and the payload passes the parser Resolve
-// uses; named then says whether it names a unit, and unit which. It asks for no
-// signature and consults no trust root, where StoredUnit does: the hash fixes the
-// bytes, so whatever resolves at hash, at any gate, is this payload. It does
-// not say whether hash resolves anywhere.
+// type whose payload hashes to hash, and the payload reads as ParseSpecPayload
+// read it before the rule of one reading (§2.6), with odd names, a criterion
+// that is not complete or bytes that are not UTF-8: a gate from before that rule
+// still resolves such a payload, and stop, which alone asks here, signs nothing
+// where it cannot see whose it is. named then says whether it names a unit, and
+// unit which. It asks for no signature and consults no trust root, where
+// StoredUnit does: the hash fixes the bytes, so whatever resolves at hash, at
+// any gate, is this payload. It does not say whether hash resolves anywhere.
 func (s *Store) PayloadUnit(hash string) (unit UnitRef, named, shown bool) {
 	if !hashRe.MatchString(hash) {
 		return UnitRef{}, false, false
@@ -373,7 +376,7 @@ func (s *Store) PayloadUnit(hash string) (unit UnitRef, named, shown bool) {
 	if err != nil || SpecHash(payload) != hash {
 		return UnitRef{}, false, false
 	}
-	p, err := ParseSpecPayload(payload)
+	p, err := parseSpec(payload, readingBefore)
 	if err != nil {
 		return UnitRef{}, false, false
 	}

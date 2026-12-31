@@ -315,7 +315,14 @@ func handleIntents(feed *durable.Store, istore *idempotency.Store, live scoring.
 			if errors.As(err, &rv) {
 				i.Resolution = intent.Resolution{RevokedRef: rv.Ref}
 			}
-			// else: zero Resolution — the gate refuses unattested-spec.
+			// else: zero Resolution — the gate refuses unattested-spec. That
+			// answer sends an owner to look for a bad signature, so where the
+			// signature and the hash are good and the policy's form is not, the
+			// log says so. Only then does the error say more than ErrUnattested,
+			// and it has every name of the payload in quotes.
+			if errors.Is(err, plane.ErrUnattested) && err != plane.ErrUnattested {
+				log.Printf("policy %s: %v", req.IntentSpecHash, err)
+			}
 		}
 
 		var scorer scoring.Scorer = live
