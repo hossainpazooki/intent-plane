@@ -66,22 +66,27 @@ mint a new key to get past it. On an HTTP 500 the terminal is indeterminate
 
 The gate keeps used keys in `idempotency.jsonl` and in the feed. If a line of the first file is
 damaged, or the file is missing beside a feed with records, a used key may be lost. The gate
-then does not start, so that nothing is done twice. Its log names the lines. In this order:
+then does not start, so that nothing is done twice. Its log names the lines.
+
+**Stop the gate before you change this file.** Many tools put a new file in its place, and a gate
+that runs goes on writing into the old one, so what it approves then is lost. In this order:
 
 1. **Was this file, or the feed, copied or restored?** Then get a whole copy first. Back up and
-   restore the two files together.
+   restore the two files together. The numbers in the log are not those of the copy's lines: do
+   step 2, start the gate, and go on only if it stops again, by the lines that it names then.
 2. **Compare the approvals with what was done.** Write a line `{"key":"...","id":""}` for each key
    that is missing, and begin on a new line. The file is UTF-8. Do not edit it with Windows
    PowerShell 5: it garbles letters outside ASCII, and `>>` writes UTF-16. The keys that the feed
    still holds are back already, and so are those that the gate could read on a damaged line.
 3. **Look at the lines that the log names, before you take them out.** If you can read a key on
-   one of them that stands on no other line of the file, write a line for that key too. The
-   gate cannot read a key behind a damaged name.
+   one of them, write a line for that key too, unless it also stands on a line that is not
+   named. The gate cannot read a key behind a damaged name.
 4. **Take those lines out.** The gate starts again. Do not start an older gate instead: it passes
    over such lines, and may approve a used key again.
 
-A line that broke off does not stop the gate, and its log names it at each start. You can take
-it out too: if it shows a key, that key stands on a line of its own.
+A line that broke off does not stop the gate. Its log names the first five at each start. You can
+take them out too, with the gate stopped: a key that the gate could read there stands on a line
+of its own.
 
 After you restored an older backup of both files, the gate cannot see that newer approvals are
 missing. Nor can it if both files are gone, as with a data folder that is not mounted: that is a
@@ -96,20 +101,21 @@ file. Two commands of v0.1.1 or earlier at the same moment can leave it damaged.
 this store then refuses under that policy, which is what whoever revoked it wanted. So:
 
 1. **Leave the file where it is, and let each key that revoked the policy repeat its `revoke`
-   or `stop` with the new command, at once.** An older command can still replace the file. A
-   command that ends with exit 0 has given its key a file of its own, and gates that hold this
-   key show its reason again. If a `stop` ends otherwise, revoke the hash with `control revoke`
+   or `stop` with the new command, at once.** An older command can still replace the file, and a
+   gate that holds only a key which has not repeated yet then approves. A
+   command that ends with exit 0 has given its key a file of its own, and updated gates that hold
+   this key give a reason again in place of `unreadable-tombstone`. If a `stop` ends otherwise, revoke the hash with `control revoke`
    and the same key.
 
 That is all, unless a gate that trusts none of these keys has to approve under the policy. Only
 then take the file out, in this order:
 
-2. Update every gate that reads this store. An older one reads this file alone. It approves as
-   soon as the file is out, and it goes on if it does not trust the key that fills the name again.
+2. Update every gate that reads this store. An older one reads this file alone. It can approve
+   as soon as the file is out, and it goes on if it does not trust the key that fills the name again.
 3. See that each key that revoked has done step 1 with exit 0. **If you cannot say which keys
    had revoked, leave the file.**
 4. Keep a copy of the file, `<hash>.revoked.json` in the store. Take it out, and repeat one of the
-   commands of step 1. It fills the name again.
+   commands of step 1. If it ends with exit 0, a file is at that name again.
 
 ## Retry semantics follow reservation position
 
@@ -167,29 +173,35 @@ your reader showed you. The drafts of `authoring` are in good form, but it write
 `threshold` of 0 where its source has none.
 
 - **Before you update a gate, look for such policies in its store:**
-  `control show -root root.json -store specs`, with the new `control`. It writes nothing,
-  so it may run before the gates are updated. It says of each policy what the gate answers
-  for it now, prints it as the gate reads it, and of one that is refused says why. One that
+  `control show -root root.json -store specs`, with the new `control`. `root.json` is the gate's
+  own trust root, the file that its `INTENT_TRUST_ROOT` names: under another one a policy that
+  somebody revoked can be `refused` here. The command writes nothing,
+  so it may run before the gates are updated. It says of each policy what the updated gate
+  will answer for it, prints it as that gate reads it, and of one that is refused says why. One that
   somebody revoked is `revoked`, whatever its form: do not bring it back. Show the envelopes
   that your callers send, too: `control show -root root.json -env <file>`.
-- Of those that are `refused`, write each one that you still want properly, sign it again,
-  publish it and give your callers the new hash. A policy of a unit needs a greater unit
+- Of those that are `refused` for their form, write each one that you still want properly, sign it
+  again, publish it and give your callers the new hash. Where the reason is another one, such as a
+  record or a signature that is missing, that is what to mend. A policy of a unit needs a greater unit
   version and a new record. The updated gate refuses the old one as
   `unevaluable:unattested-spec`, and its own log says why.
 - **Revoke the old one too,** once your callers have the new hash: a gate that is not updated
   yet still approves under it. `control revoke` does it, or `control stop` for a whole unit.
-  If the command says that the shared file holds no tombstone by this key, another key's
-  stands there. A gate of v0.1.1 or earlier that does not trust that other key then approves
-  on until you update it.
+  If the command says that the shared file holds no tombstone by this key, another key's or
+  something else stands there. A gate of v0.1.1 or earlier for which that does not count then
+  approves on until you update it. The command does not say so where the shared file holds your
+  own key's tombstone under a key id that an older gate does not hold; that gate approves on too.
 - **Read each enforced policy once in that output.** A policy that `promote` made from such a
   draft is in good form, so nothing refuses it, and it can hold another criterion than the
   draft showed you.
 - For a line `pinned, not in the store` ask whoever holds the envelope for it, and show it
-  with `-env`. Its first line has to name the same hash. If it names a unit, publish it: no
-  caller can bring a policy of a unit.
+  with `-env`. Its first line has to name the same hash. If it names a unit that nobody
+  stopped, publish it: no caller can bring a policy of a unit. If somebody stopped the unit,
+  revoke that hash and leave it unpublished.
 - `attest` and `promote` now print the policy that they sign. A script that reads their
   output takes the last line.
-- `unit-record show` gives the reason behind `unattested`, and `unit-record explain` says of
+- `unit-record show` gives the reason behind `unattested` where the policy's form is that
+  reason, and `unit-record explain` says of
   an approval under a refused policy that it cannot read the policy, and why. If the approval has no `BOUND` record, its unit is not shown.
 
 ## The clients never follow a redirect (2026-08-20)

@@ -86,12 +86,16 @@ var optional = map[string][]string{
 	"show":    {"-draft", "-root", "-env", "-store"},
 }
 
-func loadRoot(path string) plane.TrustRoot {
+func readRoot(path string) (plane.TrustRoot, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		fail(err)
+		return plane.TrustRoot{}, err
 	}
-	root, err := plane.ParseTrustRoot(raw)
+	return plane.ParseTrustRoot(raw)
+}
+
+func loadRoot(path string) plane.TrustRoot {
+	root, err := readRoot(path)
 	if err != nil {
 		fail(err)
 	}
@@ -147,7 +151,7 @@ func reissue(p *plane.SpecPayload, a map[string]string) {
 func sayShared(hash string, shared plane.TombstoneState, secured bool) {
 	switch {
 	case shared == plane.TombstoneUnreadable:
-		fmt.Printf("the shared file for %s cannot be read, so every gate on this store refuses under this policy. Leave it where it is; docs/integration.md says how to clear it\n", hash)
+		fmt.Printf("this command cannot read the shared file for %s. A gate that cannot read it either refuses under this policy. Leave it where it is; docs/integration.md says how to clear it\n", hash)
 	case shared == plane.TombstoneOther && secured:
 		fmt.Printf("the shared file for %s holds no tombstone by this key, and was left as it is; a gate of v0.1.1 or earlier reads that file alone\n", hash)
 	}

@@ -31,10 +31,15 @@ func show(a map[string]string) error {
 		}
 		printPolicy(plane.SpecHash(draft), p)
 		return nil
-	case "-env -root":
-		return showEnvelope(a["-env"], loadRoot(a["-root"]))
-	case "-root -store":
-		return showStore(a["-store"], loadRoot(a["-root"]))
+	case "-env -root", "-root -store":
+		root, err := readRoot(a["-root"])
+		if err != nil {
+			return err
+		}
+		if dir, given := a["-store"]; given {
+			return showStore(dir, root)
+		}
+		return showEnvelope(a["-env"], root)
 	}
 	return errors.New("want -draft, or -root and -env, or -root and -store, and no other flags beside them")
 }
@@ -131,6 +136,9 @@ func printPolicy(hash string, p plane.SpecPayload) {
 	printMembers(p)
 }
 
+// never ends a line by which the gate refuses every call under the policy.
+const never = "this policy never approves"
+
 // printMembers prints every member of p, and each entry of a list on a line of
 // its own.
 func printMembers(p plane.SpecPayload) {
@@ -142,7 +150,7 @@ func printMembers(p plane.SpecPayload) {
 		row("unit", quote(p.Unit.Name), "version", strconv.Itoa(p.Unit.Version))
 	}
 	if len(p.Criteria) == 0 {
-		row("criterion", "none")
+		row("criterion", "none:", never)
 	}
 	for _, c := range p.Criteria {
 		row("criterion", quote(c.Name), "threshold", strconv.FormatFloat(c.Threshold, 'f', -1, 64), word(c.Volatility, "stable", "volatile"))
@@ -154,7 +162,7 @@ func printMembers(p plane.SpecPayload) {
 		row("named unknown", quote(u.ProvisionID), "passage", quote(u.PassageSHA256), "note", quote(u.Note))
 	}
 	for _, h := range p.HumanJudgment {
-		row("human judgment", quote(h.Name), "passage", quote(h.PassageSHA256), "a person decides: this policy never approves")
+		row("human judgment", quote(h.Name), "passage", quote(h.PassageSHA256), "a person decides:", never)
 	}
 	row("spec version", strconv.Itoa(p.SpecVersion))
 }
@@ -163,13 +171,13 @@ func row(what string, values ...string) {
 	fmt.Printf("  %-13s %s\n", what, strings.Join(values, " "))
 }
 
-// word writes s as it is where it is one of known, and any other text in
-// quotation marks.
+// word writes s, a posture or a volatility, as it is where it is one of known. The
+// gate refuses every call under a policy that has another one.
 func word(s string, known ...string) string {
 	if slices.Contains(known, s) {
 		return s
 	}
-	return quote(s)
+	return quote(s) + " unknown to the gate: " + never
 }
 
 // quote writes s as a JSON text in plain ASCII, so that it cannot look like

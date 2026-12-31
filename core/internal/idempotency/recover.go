@@ -40,14 +40,18 @@ func readUsedKeys(list, feed string) (u usedKeys, err error) {
 	there, err := eachLine(list, func(line []byte) {
 		n++
 		u.needsNL = line[len(line)-1] != '\n'
-		if n == 1 { // a mark that some editors write at the start of a file
-			line = bytes.TrimPrefix(line, []byte("\ufeff"))
+		marked := n == 1 && bytes.HasPrefix(line, []byte("\ufeff")) // some editors write it at the start of a file
+		if marked {
+			line = line[len("\ufeff"):]
 		}
 		keys := textsUnder("key", line)
 		switch line = trimSpace(line); {
 		case len(line) == 0:
 			return
 		case line[0] == '{' && len(keys) > 0 && json.Valid(line) && utf8.Valid(line):
+			if marked {
+				break // an older gate reads no key here, so they are written back
+			}
 			for _, key := range keys {
 				u.onWholeLine[intent.IdempotencyKey(key)] = ""
 			}
@@ -188,6 +192,6 @@ func (u usedKeys) notice(writtenBack int) string {
 
 // stopError says why the gate does not start, and what its owner has to do.
 func stopError(list string, damaged []string) error {
-	return fmt.Errorf(`%s, line(s) %s: damaged, or a note that the file was missing. A used key may be lost, so the gate does not start. First, if this file or the feed was copied or restored, get a whole copy. Then compare the approvals with what was done, and write a line {"key":"...","id":""} in plain UTF-8 for each key that is missing, beginning on a new line. Look at the line(s) named here, and write one also for each key that you can read there and that stands on no other line. Last, take out the line(s) named here, and start the gate again`,
+	return fmt.Errorf(`%s, line(s) %s: damaged, or a note that the file was missing. A used key may be lost, so the gate does not start. First, if this file or the feed was copied or restored, get a whole copy; its lines are other ones than those named here, so after the next step start the gate and go by what it says. Then compare the approvals with what was done, and write a line {"key":"...","id":""} in plain UTF-8 for each key that is missing, beginning on a new line. Look at the line(s) named here, and write one also for each key that you can read there, unless it also stands on a line that is not named. Last, take out the line(s) named here, and start the gate again`,
 		list, strings.Join(damaged, ", "))
 }

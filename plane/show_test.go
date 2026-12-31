@@ -43,6 +43,7 @@ func TestHashesListsWhatTheStoreFinds(t *testing.T) {
 	}
 	revoke(t, s, revocation(t, all[0], "why", key)) // a tombstone's name is none of these
 	put(t, filepath.Join(dir, "notes"+env), []byte("no envelope"))
+	put(t, name(strings.Repeat("ab", 32), env+".bak"), []byte("a copy that an editor left"))
 
 	var want []string
 	for _, hash := range all {

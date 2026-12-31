@@ -77,7 +77,7 @@ func parseUnitRecordPayload(b []byte) (UnitRecordPayload, error) {
 			return p, fmt.Errorf("spec %q is not a spec hash", h)
 		}
 		if seen[h] {
-			return p, fmt.Errorf("spec %s repeats", h)
+			return p, fmt.Errorf("spec %q repeats", h)
 		}
 		seen[h] = true
 	}
@@ -340,10 +340,10 @@ func (s *Store) TombstoneOf(hash string) (ref, keyid string, ok bool) {
 
 // TombstoneBy returns the reference of a tombstone for hash that the key which
 // the trust root holds as keyid signed, whatever key id the signature states, in
-// the shared file or in the key's own file. A tombstone may carry several
-// signatures, and TombstoneOf names only the first signer it can check, so
-// whether one key signed is asked here. A tombstone it cannot read it does not
-// find.
+// the shared file or in the key's own file; so it can find one where RevokedRef
+// does not. A tombstone may carry several signatures, and TombstoneOf names only
+// the first signer it can check, so whether one key signed is asked here. A
+// tombstone it cannot read it does not find.
 func (s *Store) TombstoneBy(hash, keyid string) (ref string, ok bool) {
 	if ref, state := s.SharedTombstoneBy(hash, keyid); state == TombstoneCounts {
 		return ref, true

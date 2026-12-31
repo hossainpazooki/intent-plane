@@ -2,6 +2,7 @@ package main_test
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,7 +19,7 @@ import (
 
 // damaged is the line for a shared file that cannot be read.
 func damaged(hash string) string {
-	return "the shared file for " + hash + " cannot be read, so every gate on this store refuses under this policy. " +
+	return "this command cannot read the shared file for " + hash + ". A gate that cannot read it either refuses under this policy. " +
 		"Leave it where it is; docs/integration.md says how to clear it\n"
 }
 
@@ -38,7 +39,7 @@ func (d desk) names(when, out string, hashes ...string) {
 	if len(wrong) > 0 {
 		d.t.Errorf("%s: no line, or not one alone, for the damaged shared file of %s:\n%s", when, strings.Join(wrong, ", "), out)
 	}
-	if n := strings.Count(out, "cannot be read, so every gate"); n > len(hashes) {
+	if n := strings.Count(out, "this command cannot read the shared file"); n > len(hashes) {
 		d.t.Errorf("%s: %d shared files are said to be damaged, want %d:\n%s", when, n, len(hashes), out)
 	}
 	if word := takingItOut.FindString(out); word != "" {
@@ -54,18 +55,39 @@ func (d desk) damage(kind, hash string) (untouched func(when string)) {
 	if err := os.RemoveAll(d.path(file)); err != nil {
 		d.t.Fatal(err)
 	}
-	text := map[string]string{"torn": `{"payl`, "empty": ""}[kind]
-	if kind == "a folder" {
+	text, mode := map[string]string{"torn": `{"payl`, "no right to read": `{"payl`}[kind], fs.FileMode(0)
+	switch kind {
+	case "a folder":
+		mode = fs.ModeDir
 		if err := os.Mkdir(d.path(file), 0o755); err != nil {
 			d.t.Fatal(err)
 		}
-	} else {
+	case "a link to nothing":
+		mode = fs.ModeSymlink
+		if err := os.Symlink("nothing", d.path(file)); err != nil {
+			d.t.Skip("no such link can be made here")
+		}
+	default:
 		d.write(file, []byte(text))
+	}
+	if kind == "no right to read" {
+		if err := os.Chmod(d.path(file), 0); err != nil {
+			d.t.Fatal(err)
+		}
+		if _, err := os.ReadFile(d.path(file)); err == nil {
+			d.t.Skip("this account reads every file")
+		}
 	}
 	return func(when string) {
 		d.t.Helper()
+		if kind == "no right to read" { // taken for the look alone
+			if err := os.Chmod(d.path(file), 0o600); err != nil {
+				d.t.Fatal(err)
+			}
+			defer os.Chmod(d.path(file), 0)
+		}
 		info, err := os.Lstat(d.path(file))
-		if err != nil || info.IsDir() != (kind == "a folder") || d.there(file) != text {
+		if err != nil || info.Mode().Type() != mode || d.there(file) != text {
 			d.t.Errorf("%s: the damaged shared file was changed (%v)", when, err)
 		}
 	}
@@ -94,7 +116,7 @@ func (d desk) keygen(name string) authority.KeyFile {
 	return key
 }
 
-var damages = []string{"torn", "empty", "a folder"}
+var damages = []string{"torn", "empty", "a folder", "a link to nothing", "no right to read"}
 
 // revoke names a shared file that cannot be read, for a key that had not
 // revoked and for one that had, and leaves it. What else it says and its exit
@@ -121,6 +143,21 @@ func TestRevokeNamesADamagedSharedFile(t *testing.T) {
 			d.names("a policy whose shared file is whole", d.good(d.revokeArgs("owner.json", whole, "why")...))
 		})
 	}
+	// Nor does a key that the root does not hold write anything there, and whoever used
+	// it hears of the file too.
+	t.Run("a key that the root does not hold", func(t *testing.T) {
+		d := newDesk(t)
+		hash := d.publish(d.spec("one", 0))
+		untouched, stranger := d.damage("torn", hash), d.keygen("stranger.json")
+		out, errs, code := d.told(d.revokeArgs("stranger.json", hash, "why")...)
+		if code != 1 || !strings.HasPrefix(errs, "control: ") || out != damaged(hash) {
+			t.Errorf("exit %d, %q, want 1 and one line, on the damaged file:\n%s", code, errs, out)
+		}
+		untouched("a stranger's revocation")
+		if _, err := os.Lstat(d.path(d.ownFile(hash, stranger))); err == nil {
+			t.Error("the stranger's key has a file of its own")
+		}
+	})
 	// Then the owner of the store has two things to know, and hears both.
 	t.Run("the key's own file cannot be written either", func(t *testing.T) {
 		d := newDesk(t)

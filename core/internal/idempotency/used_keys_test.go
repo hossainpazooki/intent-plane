@@ -416,7 +416,7 @@ func startsWith(t *testing.T, dir string, used ...string) {
 // theSteps are what an owner has to do, in their order: get a whole copy where a
 // file was copied or restored, compare and write the missing keys, look for a key on
 // the lines, take them out.
-var theSteps = regexp.MustCompile(`(?is)(copy|copied|restor).*compar.*\{"key":.*\blook\b.*\bread\b.*(\btak\w+\b.*\bout\b|remov|delet)`)
+var theSteps = regexp.MustCompile(`(?is)(copy|copied|restor).*\bother ones\b.*compar.*\{"key":.*\blook\b.*\bread\b.*(\btak\w+\b.*\bout\b|remov|delet)`)
 
 // doesNotStart opens the store, which has to stop and to say so: the file, the
 // number of each line in question and the steps, and no key. It gives what
@@ -565,6 +565,10 @@ func TestUsedKeysComeFromBothFiles(t *testing.T) {
 			}
 		}
 	}
+
+	// Two records that lost the line end between them: each gives its key.
+	rows = append(rows, row{"in the feed, a reservation and an approval on one line", []byte{},
+		[]byte(`{"type":"IDEMPOTENCY_RESERVED","detail":"rel-1"}{"type":"ACHIEVED","idempotency_key":"other"}` + "\n"), []string{"rel-1", "other"}, nil})
 
 	// A line of the list too, and the feed is not there to help.
 	line := string(listOf(t, "rel-1"))
@@ -1040,6 +1044,18 @@ func TestAStartStopsOnALineItCannotRead(t *testing.T) {
 			}
 		}
 	})
+	// Nor where it may not be opened: a link that leads to itself.
+	t.Run("the feed cannot be opened", func(t *testing.T) {
+		lay(t, dir, list, nil)
+		if err := os.Symlink("events.jsonl", feedFile(dir)); err != nil {
+			t.Skip("no such link can be made here")
+		}
+		defer remove(t, feedFile(dir))
+		if s, err := OpenStore(dir); err == nil {
+			s.Close()
+			t.Error("the store opens on a feed that it could not open")
+		}
+	})
 	t.Run("the list is written under another name", func(t *testing.T) { writtenAside(t, seven) })
 }
 
@@ -1440,6 +1456,27 @@ func TestReturnedKeysAreSynced(t *testing.T) {
 			}
 		})
 	}
+	// An older gate reads no key on the first line behind a mark. So that line's key
+	// comes back too, once; the mark stays, since no line is changed.
+	t.Run("behind a mark at the start of the file", func(t *testing.T) {
+		for name, first := range map[string]string{"a whole line": `{"key":"rel-1","id":"1"}` + "\n", "a piece": `{"key":"rel-1","i` + "\n"} {
+			before := "\ufeff" + first + `{"key":"rel-3","id":"3"}` + "\n"
+			lay(t, dir, []byte(before), nil)
+			s := starts(t, dir)
+			if said := notice(t, s); !strings.Contains(said, "1 used key(s) written back") {
+				t.Errorf("%s: the store says %q", name, said)
+			}
+			s.Close()
+			after := readStoreFile(t, dir)
+			if want := before + `{"key":"rel-1","id":""}` + "\n"; string(after) != want {
+				t.Errorf("%s: the list is\n%q\nwant\n%q", name, after, want)
+			}
+			startsWith(t, dir, "rel-1", "rel-3")
+			if now := readStoreFile(t, dir); !bytes.Equal(now, after) {
+				t.Errorf("%s: a second start changed the list: %q", name, now)
+			}
+		}
+	})
 	t.Run("the store says how many", func(t *testing.T) {
 		// Two pieces stand there as well, as the lines 8 and 9.
 		lay(t, dir, append(bytes.Clone(list), strings.Repeat("\n", 6)+`{"key":"half`+"\n"+`{"key":"half`...), feed)

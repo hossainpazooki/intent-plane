@@ -390,7 +390,8 @@ func TestShowPrintsEveryMember(t *testing.T) {
 		for payload, lines := range map[string][]string{
 			`{"spec_version":1,"action_class":"release","enforcement_posture":"enforce","criteria":[{"name":"loose","threshold":0,"volatility":"stable"}]}`: {
 				`posture "?enforce"?`, `action class "release"`, `unit none`, `criterion "loose" threshold 0 "?stable"?`},
-			`{"spec_version":0,"action_class":"","enforcement_posture":"","criteria":[]}`: {`posture ""`, `action class ""`, `unit none`, `criterion none`},
+			`{"spec_version":0,"action_class":"","enforcement_posture":"","criteria":[]}`: {`posture "" unknown to the gate: this policy never approves`,
+				`action class ""`, `unit none`, `criterion none: this policy never approves`},
 		} {
 			out := d.showDraft([]byte(payload))
 			d.shows(d.lines(out), []byte(payload))
@@ -458,11 +459,11 @@ func TestShowPrintsEveryMember(t *testing.T) {
 	t.Run("human judgment", func(t *testing.T) {
 		d := newDesk(t)
 		p := full(t, false, 2)
-		if out := d.showDraft(d.text(p)); !strings.Contains(out, "never approves") {
+		if out := d.showDraft(d.text(p)); !strings.Contains(out, "a person decides: this policy never approves") {
 			t.Errorf("it does not say that a policy with human judgment never approves:\n%s", out)
 		}
 		p.HumanJudgment = nil
-		if out := d.showDraft(d.text(p)); strings.Contains(out, "never approves") {
+		if out := d.showDraft(d.text(p)); strings.Contains(out, "a person decides") {
 			t.Errorf("it says so of a policy without:\n%s", out)
 		}
 	})
@@ -588,6 +589,9 @@ func TestShowOfAStoreSaysWhatTheGateAnswers(t *testing.T) {
 			t.Errorf("a file that has no policy's name is told of as one:\n%s", out)
 		}
 		said := d.of(out, rows)
+		if len(said[""]) > 0 {
+			t.Errorf("a line that stands under no policy: %s", said[""][0].raw)
+		}
 		for name, r := range rows {
 			words, ref := d.answer(r.hash)
 			if words != r.want {
@@ -613,6 +617,9 @@ func TestShowOfAStoreSaysWhatTheGateAnswers(t *testing.T) {
 				payload, _ := d.signedIn(envelopeFile(r.hash))
 				d.shows(all, payload)
 				continue
+			}
+			if len(all) != 2 {
+				t.Errorf("%s: %d lines, want its hash and the answer alone:\n%s", name, len(all), &text)
 			}
 			for _, one := range []string{r.action, "alpha", "beta", "threshold", "shadow"} {
 				if strings.Contains(text.String(), one) {
@@ -672,6 +679,8 @@ func TestShowOfAStoreSaysWhatTheGateAnswers(t *testing.T) {
 	// The file has this unit's name, and the record in it names the other one.
 	add("of a unit whose record names another", lay(d.specUnder("act-other-record", of("moved")), d.owner), "act-other-record", "refused", `names unit "resolves" version 1, not "moved"`, false)
 	d.write(recordFile(*of("moved")), d.recordOf(*of("resolves"), good))
+	add("of a unit whose record lists one twice", lay(d.specUnder("act-twice", of("twice")), d.owner), "act-twice", "refused", `spec "[0-9a-f]{64}" repeats`, false)
+	d.write(recordFile(*of("twice")), d.recordOf(*of("twice"), good, good))
 	add("of a unit named pinned, its record cannot be read", lay(d.specUnder("act-no-record", of("pinned")), d.owner), "act-no-record", "refused", "record", false)
 	if err := os.Mkdir(d.path(recordFile(*of("pinned"))), 0o755); err != nil {
 		t.Fatal(err)

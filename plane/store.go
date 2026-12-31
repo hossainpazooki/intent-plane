@@ -189,7 +189,8 @@ type Resolution struct {
 // specification with no honored record that lists it. The gate maps this to
 // `unevaluable:unattested-spec` — unevaluable never passes. Where the store has
 // the envelope or the pin, the signature and the hash are good and
-// ParseSpecPayload refuses the payload, Resolve wraps it with that reason, and in no other case: so compare with errors.Is.
+// ParseSpecPayload refuses the payload, Resolve wraps it with that reason, and in no
+// other case: so compare with errors.Is. A hash that is revoked gives a RevokedError first.
 var ErrUnattested = errors.New("plane: unattested spec")
 
 // RevokedError carries the ref that RevokedRef gave: a verified tombstone's, or
